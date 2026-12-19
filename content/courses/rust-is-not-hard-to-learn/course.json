@@ -1,0 +1,27 @@
+{
+  "id": "rust-is-not-hard-to-learn",
+  "title": "Rust 其实并不难学 —— Francesco Ciulla",
+  "institution": "Francesco Ciulla（YouTube）",
+  "term": "2026",
+  "description": "Francesco Ciulla 在 Rust Nation UK 的演讲中文笔记：把「难」改写成「不同、诚实、可陪伴」，讲所有权、借用、生命周期，以及如何开始学 Rust。",
+  "tags": [
+    "Rust",
+    "ownership",
+    "borrow checker"
+  ],
+  "source_url": "https://www.youtube.com/watch?v=5JIc5av34hI",
+  "featured": false,
+  "items": [
+    {
+      "file": "rust_is_not_hard_to_learn_francesco_ciulla_zh.pdf",
+      "title": "Rust 其实并不难学 —— Francesco Ciulla",
+      "order": 1,
+      "expected_pages": 26,
+      "duration_minutes": 43,
+      "instructor": "Francesco Ciulla",
+      "source_url": "https://www.youtube.com/watch?v=5JIc5av34hI",
+      "source_label": "YouTube",
+      "meta": "Francesco Ciulla · 43min · 26页"
+    }
+  ]
+}

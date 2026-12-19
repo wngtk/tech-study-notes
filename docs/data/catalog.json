@@ -260,6 +260,27 @@
       ],
       "term": "2026",
       "title": "用 mattpocock/skills 交付一个 21,000 行的功能"
+    },
+    {
+      "bundle_count": 0,
+      "description": "Francesco Ciulla 在 Rust Nation UK 的演讲中文笔记：把「难」改写成「不同、诚实、可陪伴」，讲所有权、借用、生命周期，以及如何开始学 Rust。",
+      "featured": false,
+      "id": "rust-is-not-hard-to-learn",
+      "institution": "Francesco Ciulla（YouTube）",
+      "item_count": 1,
+      "item_ids": [
+        "rust-is-not-hard-to-learn-1-70f9afc7"
+      ],
+      "lecture_count": 1,
+      "page_count": 26,
+      "source_url": "https://www.youtube.com/watch?v=5JIc5av34hI",
+      "tags": [
+        "Rust",
+        "ownership",
+        "borrow checker"
+      ],
+      "term": "2026",
+      "title": "Rust 其实并不难学 —— Francesco Ciulla"
     }
   ],
   "generated_at": "2026-11-15T14:15:00Z",
@@ -1323,15 +1344,35 @@
       "thumbnail": "thumbnails/44e37a54cd16469e.webp",
       "title": "用 mattpocock/skills 交付一个 21,000 行的功能",
       "title_source": "first_page"
+    },
+    {
+      "bytes": 4857937,
+      "course_id": "rust-is-not-hard-to-learn",
+      "detected_title": "Rust 其实并不难学——Francesco Ciulla",
+      "duration_minutes": 43,
+      "id": "rust-is-not-hard-to-learn-1-70f9afc7",
+      "instructor": "Francesco Ciulla",
+      "kind": "lecture",
+      "legacy_id": "",
+      "meta": "Francesco Ciulla · 43min · 26页",
+      "order": 1,
+      "pages": 26,
+      "pdf": "pdfs/rust_is_not_hard_to_learn_francesco_ciulla_zh.pdf",
+      "sha256": "70f9afc7aac4e9f5c0eac452da01d5d170e0e8f4a7d19ef1b8f4494bfae76805",
+      "source_label": "YouTube",
+      "source_url": "https://www.youtube.com/watch?v=5JIc5av34hI",
+      "thumbnail": "thumbnails/70f9afc7aac4e9f5.webp",
+      "title": "Rust 其实并不难学 —— Francesco Ciulla",
+      "title_source": "source"
     }
   ],
   "papers": [],
   "schema_version": 1,
   "stats": {
-    "course_count": 10,
-    "lecture_count": 53,
-    "page_count": 1391,
+    "course_count": 11,
+    "lecture_count": 54,
+    "page_count": 1417,
     "paper_count": 0,
-    "pdf_bytes": 230823878
+    "pdf_bytes": 235681815
   }
 }

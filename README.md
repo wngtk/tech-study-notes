@@ -2,7 +2,7 @@
 
 Static study notes for [wngtk/tech-study-notes](https://github.com/wngtk/tech-study-notes). The site title is **Tony Study Notes**. Pages are served from the `docs/` directory so the same relative links work on a local Python web server and on the GitHub project site at `/tech-study-notes/`.
 
-The reader shell (HTML, CSS, and JavaScript) comes from [lecture-to-notes](https://github.com/ysyecust/lecture-to-notes). This repository publishes Ssali Jonathan’s FastAPI Beyond CRUD series (26 Chinese lecture PDFs, 777 pages), Lauren Tan’s standalone talk “All Code Is Slop (Except Mine)” (1 PDF, 29 pages), Corey Schafer’s FastAPI Tutorials (19 Chinese lecture PDFs, 433 pages), Zoran Petrovic’s OAuth 2 and OIDC course with Keycloak (1 merged Chinese PDF, 35 pages), Mitchell Hashimoto’s interview “How To Be A Great Engineer In The AI Era” (1 Chinese PDF, 20 pages), Matt Palmer’s interview with Lauren Tan on software factories (1 PDF, 20 pages), Matt Pocock’s live conversation with Robert C. Martin on software fundamentals in the age of AI (1 Chinese PDF, 12 pages), the Syntax interview with Lauren Tan / Poteto, “Poteto's secret to quality AI Code” (1 Chinese PDF, 10 pages), Andrew Kelley’s standalone talk “Making Systems Programming Accessible” (1 PDF, 23 pages), and Matt Pocock’s walkthrough “Watch me ship a 21,000-line feature with mattpocock/skills” (1 PDF, 32 pages). The published catalogue is `docs/data/catalog.json`. Course records live under `content/courses/`.
+The reader shell (HTML, CSS, and JavaScript) comes from [lecture-to-notes](https://github.com/ysyecust/lecture-to-notes). This repository publishes Ssali Jonathan’s FastAPI Beyond CRUD series (26 Chinese lecture PDFs, 777 pages), Lauren Tan’s standalone talk “All Code Is Slop (Except Mine)” (1 PDF, 29 pages), Corey Schafer’s FastAPI Tutorials (19 Chinese lecture PDFs, 433 pages), Zoran Petrovic’s OAuth 2 and OIDC course with Keycloak (1 merged Chinese PDF, 35 pages), Mitchell Hashimoto’s interview “How To Be A Great Engineer In The AI Era” (1 Chinese PDF, 20 pages), Matt Palmer’s interview with Lauren Tan on software factories (1 PDF, 20 pages), Matt Pocock’s live conversation with Robert C. Martin on software fundamentals in the age of AI (1 Chinese PDF, 12 pages), the Syntax interview with Lauren Tan / Poteto, “Poteto's secret to quality AI Code” (1 Chinese PDF, 10 pages), Andrew Kelley’s standalone talk “Making Systems Programming Accessible” (1 PDF, 23 pages), Matt Pocock’s walkthrough “Watch me ship a 21,000-line feature with mattpocock/skills” (1 PDF, 32 pages), and Francesco Ciulla’s standalone talk “Rust is NOT hard to learn!” (1 PDF, 26 pages). The published catalogue is `docs/data/catalog.json`. Course records live under `content/courses/`.
 
 ## Clone and read locally
 
@@ -16,10 +16,10 @@ python3 -m http.server 8000 --directory docs
 
 Open [http://127.0.0.1:8000/](http://127.0.0.1:8000/).
 
-Before a pull request is merged, preview that branch instead of `main`. For the Matt Pocock 21,000-line feature notes:
+Before a pull request is merged, preview that branch instead of `main`. For the Rust is NOT hard to learn notes:
 
 ```bash
-git clone --branch cursor/matt-pocock-21k-feature-notes-81dd https://github.com/wngtk/tech-study-notes.git
+git clone --branch cursor/rust-is-not-hard-to-learn-abef https://github.com/wngtk/tech-study-notes.git
 cd tech-study-notes
 python3 -m http.server 8000 --directory docs
 ```
@@ -185,6 +185,20 @@ This is a separate talk, not a FastAPI lecture and not a paper. The speaker is A
 | Video | https://youtu.be/jVBlkOF8sHk |
 
 This is a separate talk, not a FastAPI lecture and not a paper. The YouTube video was published on 2026-11-18. The PDF cover records the length as 1 hour 9 minutes 30 seconds (4170 seconds). The catalogue stores that length as 70 minutes and the term as 2026. The PDF filename is English; `_zh` marks the Chinese notes. The catalogue and course record keep the Chinese display title from the first page.
+
+## Rust is NOT hard to learn
+
+| Field | Value |
+| --- | --- |
+| Catalogue id | `rust-is-not-hard-to-learn` |
+| Lectures | 1 |
+| Pages | 26 |
+| PDF | `docs/pdfs/rust_is_not_hard_to_learn_francesco_ciulla_zh.pdf` |
+| Thumbnail | `docs/thumbnails/70f9afc7aac4e9f5.webp` |
+| Source course record | `content/courses/rust-is-not-hard-to-learn/course.json` |
+| Video | https://www.youtube.com/watch?v=5JIc5av34hI |
+
+This is a separate talk, not a FastAPI lecture and not a paper. The speaker is Francesco Ciulla; the channel is Rust Nation UK. The video length is 42 minutes 37 seconds (2557 seconds). The catalogue stores that length as 43 minutes and the term as 2026. The PDF filename is English; `_zh` marks the Chinese notes. The catalogue and course record keep the Chinese display title.
 
 ## Adding a course
 
