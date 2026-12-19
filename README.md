@@ -2,7 +2,7 @@
 
 Static study notes for [wngtk/tech-study-notes](https://github.com/wngtk/tech-study-notes). The site title is **Tony Study Notes**. Pages are served from the `docs/` directory so the same relative links work on a local Python web server and on the GitHub project site at `/tech-study-notes/`.
 
-The reader shell (HTML, CSS, and JavaScript) comes from [lecture-to-notes](https://github.com/ysyecust/lecture-to-notes). This repository publishes Ssali Jonathan’s FastAPI Beyond CRUD series (26 Chinese lecture PDFs, 777 pages), Lauren Tan’s standalone talk “All Code Is Slop (Except Mine)” (1 PDF, 29 pages), Corey Schafer’s FastAPI Tutorials (19 Chinese lecture PDFs, 433 pages), and Zoran Petrovic’s OAuth 2 and OIDC course with Keycloak (1 merged Chinese PDF, 35 pages). The published catalogue is `docs/data/catalog.json`. Course records live under `content/courses/`.
+The reader shell (HTML, CSS, and JavaScript) comes from [lecture-to-notes](https://github.com/ysyecust/lecture-to-notes). This repository publishes Ssali Jonathan’s FastAPI Beyond CRUD series (26 Chinese lecture PDFs, 777 pages), Lauren Tan’s standalone talk “All Code Is Slop (Except Mine)” (1 PDF, 29 pages), Corey Schafer’s FastAPI Tutorials (19 Chinese lecture PDFs, 433 pages), Zoran Petrovic’s OAuth 2 and OIDC course with Keycloak (1 merged Chinese PDF, 35 pages), and Mitchell Hashimoto’s interview “How To Be A Great Engineer In The AI Era” (1 Chinese PDF, 20 pages). The published catalogue is `docs/data/catalog.json`. Course records live under `content/courses/`.
 
 ## Clone and read locally
 
@@ -16,10 +16,10 @@ python3 -m http.server 8000 --directory docs
 
 Open [http://127.0.0.1:8000/](http://127.0.0.1:8000/).
 
-Before a pull request is merged, preview that branch instead of `main`. For the OAuth 2 and OIDC Keycloak notes:
+Before a pull request is merged, preview that branch instead of `main`. For the Mitchell Hashimoto interview notes:
 
 ```bash
-git clone --branch cursor/oauth2-oidc-keycloak-notes-308e https://github.com/wngtk/tech-study-notes.git
+git clone --branch cursor/mitchell-hashimoto-ai-era-engineer-9293 https://github.com/wngtk/tech-study-notes.git
 cd tech-study-notes
 python3 -m http.server 8000 --directory docs
 ```
@@ -101,6 +101,20 @@ This is a separate course from FastAPI Beyond CRUD. Lecture lengths in minutes a
 | Video | https://www.bilibili.com/video/BV1J5v4BhEay/ |
 
 The 12 Bilibili parts were merged into one PDF, so this is one catalogue item and one course, like the standalone talk “All Code Is Slop”. The original lecturer is Zoran Petrovic; the Bilibili uploader is lmt831. The cover records the Bilibili upload date as 2025-12-29 and the combined length as about 44 minutes 29 seconds (2669 seconds). The catalogue stores that length as 44 minutes and the term as 2025. The PDF filename is English; the catalogue and course record keep the Chinese display title.
+
+## How To Be A Great Engineer In The AI Era
+
+| Field | Value |
+| --- | --- |
+| Catalogue id | `how-to-be-a-great-engineer-in-the-ai-era` |
+| Lectures | 1 |
+| Pages | 20 |
+| PDF | `docs/pdfs/how_to_be_a_great_engineer_in_the_ai_era_mitchell_hashimoto_zh.pdf` |
+| Thumbnail | `docs/thumbnails/bace77167cf148cc.webp` |
+| Source course record | `content/courses/how-to-be-a-great-engineer-in-the-ai-era/course.json` |
+| Video | https://www.youtube.com/watch?v=qHrXR1KYVjg |
+
+This is a separate talk, not a FastAPI lecture and not a paper. Ryan Peterman interviews Mitchell Hashimoto on The Peterman Pod. The cover records the publish date as 2026-12-14 and the length as 73 minutes 16 seconds (4396 seconds). The catalogue stores that length as 73 minutes and the term as 2026. The PDF filename is English; `_zh` marks the Chinese notes. The catalogue and course record keep the Chinese display title.
 
 ## Adding a course
 

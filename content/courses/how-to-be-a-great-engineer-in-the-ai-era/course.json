@@ -1,0 +1,28 @@
+{
+  "id": "how-to-be-a-great-engineer-in-the-ai-era",
+  "title": "AI 时代如何成为优秀工程师：Mitchell Hashimoto 访谈",
+  "institution": "Mitchell Hashimoto（YouTube）",
+  "term": "2026",
+  "description": "Ryan Peterman 访谈 Mitchell Hashimoto 的中文笔记：AI 时代如何成为优秀工程师，涵盖代码审查分级、软件工厂、判断力、基础知识与职业能力。",
+  "tags": [
+    "AI",
+    "software engineering",
+    "code review",
+    "agents"
+  ],
+  "source_url": "https://www.youtube.com/watch?v=qHrXR1KYVjg",
+  "featured": false,
+  "items": [
+    {
+      "file": "how_to_be_a_great_engineer_in_the_ai_era_mitchell_hashimoto_zh.pdf",
+      "title": "AI 时代如何成为优秀工程师：Mitchell Hashimoto 访谈",
+      "order": 1,
+      "expected_pages": 20,
+      "duration_minutes": 73,
+      "instructor": "Mitchell Hashimoto",
+      "source_url": "https://www.youtube.com/watch?v=qHrXR1KYVjg",
+      "source_label": "YouTube",
+      "meta": "Mitchell Hashimoto · 73min · 20页"
+    }
+  ]
+}
