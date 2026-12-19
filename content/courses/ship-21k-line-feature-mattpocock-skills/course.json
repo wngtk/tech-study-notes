@@ -1,0 +1,28 @@
+{
+  "id": "ship-21k-line-feature-mattpocock-skills",
+  "title": "用 mattpocock/skills 交付一个 21,000 行的功能",
+  "institution": "Matt Pocock（YouTube）",
+  "term": "2026",
+  "description": "Matt Pocock 用 mattpocock/skills 交付缩略图图表编辑功能的中文笔记：从 grilling 对齐问题与领域语言，到原型、规格与票据、自主实现、堆叠 PR 审查和 retro。",
+  "tags": [
+    "AI agents",
+    "skills",
+    "grilling",
+    "code review"
+  ],
+  "source_url": "https://youtu.be/jVBlkOF8sHk",
+  "featured": false,
+  "items": [
+    {
+      "file": "ship_21k_line_feature_mattpocock_skills_zh.pdf",
+      "title": "用 mattpocock/skills 交付一个 21,000 行的功能",
+      "order": 1,
+      "expected_pages": 32,
+      "duration_minutes": 70,
+      "instructor": "Matt Pocock",
+      "source_url": "https://youtu.be/jVBlkOF8sHk",
+      "source_label": "YouTube",
+      "meta": "Matt Pocock · 70min · 32页"
+    }
+  ]
+}

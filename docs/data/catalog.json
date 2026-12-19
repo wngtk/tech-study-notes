@@ -238,6 +238,28 @@
       ],
       "term": "2023",
       "title": "让系统编程变得可及"
+    },
+    {
+      "bundle_count": 0,
+      "description": "Matt Pocock 用 mattpocock/skills 交付缩略图图表编辑功能的中文笔记：从 grilling 对齐问题与领域语言，到原型、规格与票据、自主实现、堆叠 PR 审查和 retro。",
+      "featured": false,
+      "id": "ship-21k-line-feature-mattpocock-skills",
+      "institution": "Matt Pocock（YouTube）",
+      "item_count": 1,
+      "item_ids": [
+        "ship-21k-line-feature-mattpocock-skills-1-44e37a54"
+      ],
+      "lecture_count": 1,
+      "page_count": 32,
+      "source_url": "https://youtu.be/jVBlkOF8sHk",
+      "tags": [
+        "AI agents",
+        "skills",
+        "grilling",
+        "code review"
+      ],
+      "term": "2026",
+      "title": "用 mattpocock/skills 交付一个 21,000 行的功能"
     }
   ],
   "generated_at": "2026-11-15T14:15:00Z",
@@ -1281,15 +1303,35 @@
       "thumbnail": "thumbnails/5e1d5ba7aaebe0ed.webp",
       "title": "让系统编程变得可及",
       "title_source": "first_page"
+    },
+    {
+      "bytes": 6900425,
+      "course_id": "ship-21k-line-feature-mattpocock-skills",
+      "detected_title": "用 mattpocock/skills 交付一个 21,000 行的功能",
+      "duration_minutes": 70,
+      "id": "ship-21k-line-feature-mattpocock-skills-1-44e37a54",
+      "instructor": "Matt Pocock",
+      "kind": "lecture",
+      "legacy_id": "",
+      "meta": "Matt Pocock · 70min · 32页",
+      "order": 1,
+      "pages": 32,
+      "pdf": "pdfs/ship_21k_line_feature_mattpocock_skills_zh.pdf",
+      "sha256": "44e37a54cd16469e0e9aacfe7a038d90bf76ea4f67efdf487ef447ef74515df9",
+      "source_label": "YouTube",
+      "source_url": "https://youtu.be/jVBlkOF8sHk",
+      "thumbnail": "thumbnails/44e37a54cd16469e.webp",
+      "title": "用 mattpocock/skills 交付一个 21,000 行的功能",
+      "title_source": "first_page"
     }
   ],
   "papers": [],
   "schema_version": 1,
   "stats": {
-    "course_count": 9,
-    "lecture_count": 52,
-    "page_count": 1359,
+    "course_count": 10,
+    "lecture_count": 53,
+    "page_count": 1391,
     "paper_count": 0,
-    "pdf_bytes": 223923453
+    "pdf_bytes": 230823878
   }
 }
