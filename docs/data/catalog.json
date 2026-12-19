@@ -195,6 +195,27 @@
       ],
       "term": "2026",
       "title": "AI 时代的软件基础：Uncle Bob 谈代理、约束与变更成本"
+    },
+    {
+      "bundle_count": 0,
+      "description": "Syntax 访谈 Lauren Tan（Poteto）的中文笔记：用类型、lint、目录约定和验证等确定性约束投资 Agent 环境，同时提高交付数量与代码质量。主持 Scott Tolinski、CJ Reynolds。",
+      "featured": false,
+      "id": "potetos-secret-to-quality-ai-code",
+      "institution": "Syntax（YouTube）",
+      "item_count": 1,
+      "item_ids": [
+        "potetos-secret-to-quality-ai-code-1-7acf1a28"
+      ],
+      "lecture_count": 1,
+      "page_count": 10,
+      "source_url": "https://www.youtube.com/watch?v=oUxt3qG3QvE",
+      "tags": [
+        "AI agents",
+        "reliability",
+        "environment"
+      ],
+      "term": "2026",
+      "title": "Poteto 的高质量 AI 代码秘诀"
     }
   ],
   "generated_at": "2026-11-15T14:15:00Z",
@@ -1198,15 +1219,35 @@
       "thumbnail": "thumbnails/332a81cdf34cb0d8.webp",
       "title": "AI 时代的软件基础：Uncle Bob 谈代理、约束与变更成本",
       "title_source": "first_page"
+    },
+    {
+      "bytes": 686321,
+      "course_id": "potetos-secret-to-quality-ai-code",
+      "detected_title": "Poteto 的高质量 AI 代码秘诀",
+      "duration_minutes": 28,
+      "id": "potetos-secret-to-quality-ai-code-1-7acf1a28",
+      "instructor": "Lauren Tan",
+      "kind": "lecture",
+      "legacy_id": "",
+      "meta": "Lauren Tan · 28min · 10页",
+      "order": 1,
+      "pages": 10,
+      "pdf": "pdfs/potetos_secret_to_quality_ai_code_zh.pdf",
+      "sha256": "7acf1a28a9a04250e9aaf00066294dcb5e68a7ccb24b40523eb98c10d6923e9a",
+      "source_label": "YouTube",
+      "source_url": "https://www.youtube.com/watch?v=oUxt3qG3QvE",
+      "thumbnail": "thumbnails/7acf1a28a9a04250.webp",
+      "title": "Poteto 的高质量 AI 代码秘诀",
+      "title_source": "first_page"
     }
   ],
   "papers": [],
   "schema_version": 1,
   "stats": {
-    "course_count": 7,
-    "lecture_count": 50,
-    "page_count": 1326,
+    "course_count": 8,
+    "lecture_count": 51,
+    "page_count": 1336,
     "paper_count": 0,
-    "pdf_bytes": 219211969
+    "pdf_bytes": 219898290
   }
 }
