@@ -2,7 +2,7 @@
 
 Static study notes for [wngtk/tech-study-notes](https://github.com/wngtk/tech-study-notes). The site title is **Tony Study Notes**. Pages are served from the `docs/` directory so the same relative links work on a local Python web server and on the GitHub project site at `/tech-study-notes/`.
 
-The reader shell (HTML, CSS, and JavaScript) comes from [lecture-to-notes](https://github.com/ysyecust/lecture-to-notes). This repository publishes Ssali Jonathan’s FastAPI Beyond CRUD series (26 Chinese lecture PDFs, 777 pages), Lauren Tan’s standalone talk “All Code Is Slop (Except Mine)” (1 PDF, 29 pages), Corey Schafer’s FastAPI Tutorials (19 Chinese lecture PDFs, 433 pages), Zoran Petrovic’s OAuth 2 and OIDC course with Keycloak (1 merged Chinese PDF, 35 pages), Mitchell Hashimoto’s interview “How To Be A Great Engineer In The AI Era” (1 Chinese PDF, 20 pages), Matt Palmer’s interview with Lauren Tan on software factories (1 PDF, 20 pages), Matt Pocock’s live conversation with Robert C. Martin on software fundamentals in the age of AI (1 Chinese PDF, 12 pages), the Syntax interview with Lauren Tan / Poteto, “Poteto's secret to quality AI Code” (1 Chinese PDF, 10 pages), and Andrew Kelley’s standalone talk “Making Systems Programming Accessible” (1 PDF, 23 pages). The published catalogue is `docs/data/catalog.json`. Course records live under `content/courses/`.
+The reader shell (HTML, CSS, and JavaScript) comes from [lecture-to-notes](https://github.com/ysyecust/lecture-to-notes). This repository publishes Ssali Jonathan’s FastAPI Beyond CRUD series (26 Chinese lecture PDFs, 777 pages), Lauren Tan’s standalone talk “All Code Is Slop (Except Mine)” (1 PDF, 29 pages), Corey Schafer’s FastAPI Tutorials (19 Chinese lecture PDFs, 433 pages), Zoran Petrovic’s OAuth 2 and OIDC course with Keycloak (1 merged Chinese PDF, 35 pages), Mitchell Hashimoto’s interview “How To Be A Great Engineer In The AI Era” (1 Chinese PDF, 20 pages), Matt Palmer’s interview with Lauren Tan on software factories (1 PDF, 20 pages), Matt Pocock’s live conversation with Robert C. Martin on software fundamentals in the age of AI (1 Chinese PDF, 12 pages), the Syntax interview with Lauren Tan / Poteto, “Poteto's secret to quality AI Code” (1 Chinese PDF, 10 pages), Andrew Kelley’s standalone talk “Making Systems Programming Accessible” (1 PDF, 23 pages), and Matt Pocock’s walkthrough “Watch me ship a 21,000-line feature with mattpocock/skills” (1 PDF, 32 pages). The published catalogue is `docs/data/catalog.json`. Course records live under `content/courses/`.
 
 ## Clone and read locally
 
@@ -16,10 +16,10 @@ python3 -m http.server 8000 --directory docs
 
 Open [http://127.0.0.1:8000/](http://127.0.0.1:8000/).
 
-Before a pull request is merged, preview that branch instead of `main`. For the Making Systems Programming Accessible notes:
+Before a pull request is merged, preview that branch instead of `main`. For the Matt Pocock 21,000-line feature notes:
 
 ```bash
-git clone --branch cursor/making-systems-programming-accessible-f33a https://github.com/wngtk/tech-study-notes.git
+git clone --branch cursor/matt-pocock-21k-feature-notes-81dd https://github.com/wngtk/tech-study-notes.git
 cd tech-study-notes
 python3 -m http.server 8000 --directory docs
 ```
@@ -171,6 +171,20 @@ This is a separate talk, not a FastAPI lecture and not a paper. The Syntax chann
 | Video | https://www.youtube.com/watch?v=Qncdi-Fg0-I |
 
 This is a separate talk, not a FastAPI lecture and not a paper. The speaker is Andrew Kelley of the Zig Software Foundation; the YouTube channel is TigerBeetle, and the event is Systems Distributed in Cape Town. The cover records the video length as 47 minutes 46 seconds and the publish date as 2023-04-07. The catalogue stores that length as 47 minutes and the term as 2023. The PDF filename is English; the catalogue and course record keep the Chinese display title.
+
+## Matt Pocock 21,000-line feature walkthrough
+
+| Field | Value |
+| --- | --- |
+| Catalogue id | `ship-21k-line-feature-mattpocock-skills` |
+| Lectures | 1 |
+| Pages | 32 |
+| PDF | `docs/pdfs/ship_21k_line_feature_mattpocock_skills_zh.pdf` |
+| Thumbnail | `docs/thumbnails/44e37a54cd16469e.webp` |
+| Source course record | `content/courses/ship-21k-line-feature-mattpocock-skills/course.json` |
+| Video | https://youtu.be/jVBlkOF8sHk |
+
+This is a separate talk, not a FastAPI lecture and not a paper. The YouTube video was published on 2026-11-18. The PDF cover records the length as 1 hour 9 minutes 30 seconds (4170 seconds). The catalogue stores that length as 70 minutes and the term as 2026. The PDF filename is English; `_zh` marks the Chinese notes. The catalogue and course record keep the Chinese display title from the first page.
 
 ## Adding a course
 
