@@ -1,0 +1,27 @@
+{
+  "id": "potetos-secret-to-quality-ai-code",
+  "title": "Poteto 的高质量 AI 代码秘诀",
+  "institution": "Syntax（YouTube）",
+  "term": "2026",
+  "description": "Syntax 访谈 Lauren Tan（Poteto）的中文笔记：用类型、lint、目录约定和验证等确定性约束投资 Agent 环境，同时提高交付数量与代码质量。主持 Scott Tolinski、CJ Reynolds。",
+  "tags": [
+    "AI agents",
+    "reliability",
+    "environment"
+  ],
+  "source_url": "https://www.youtube.com/watch?v=oUxt3qG3QvE",
+  "featured": false,
+  "items": [
+    {
+      "file": "potetos_secret_to_quality_ai_code_zh.pdf",
+      "title": "Poteto 的高质量 AI 代码秘诀",
+      "order": 1,
+      "expected_pages": 10,
+      "duration_minutes": 28,
+      "instructor": "Lauren Tan",
+      "source_url": "https://www.youtube.com/watch?v=oUxt3qG3QvE",
+      "source_label": "YouTube",
+      "meta": "Lauren Tan · 28min · 10页"
+    }
+  ]
+}
