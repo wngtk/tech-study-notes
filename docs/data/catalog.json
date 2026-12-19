@@ -129,6 +129,28 @@
       ],
       "term": "2025",
       "title": "OAuth 2 与 OIDC 揭秘：基于 Keycloak 的动手实践"
+    },
+    {
+      "bundle_count": 0,
+      "description": "Ryan Peterman 访谈 Mitchell Hashimoto 的中文笔记：AI 时代如何成为优秀工程师，涵盖代码审查分级、软件工厂、判断力、基础知识与职业能力。",
+      "featured": false,
+      "id": "how-to-be-a-great-engineer-in-the-ai-era",
+      "institution": "Mitchell Hashimoto（YouTube）",
+      "item_count": 1,
+      "item_ids": [
+        "how-to-be-a-great-engineer-in-the-ai-era-1-bace7716"
+      ],
+      "lecture_count": 1,
+      "page_count": 20,
+      "source_url": "https://www.youtube.com/watch?v=qHrXR1KYVjg",
+      "tags": [
+        "AI",
+        "software engineering",
+        "code review",
+        "agents"
+      ],
+      "term": "2026",
+      "title": "AI 时代如何成为优秀工程师：Mitchell Hashimoto 访谈"
     }
   ],
   "generated_at": "2026-11-15T14:15:00Z",
@@ -1072,15 +1094,35 @@
       "thumbnail": "thumbnails/e5874261ff14c3ad.webp",
       "title": "OAuth 2 与 OIDC 揭秘：基于 Keycloak 的动手实践",
       "title_source": "first_page"
+    },
+    {
+      "bytes": 3277130,
+      "course_id": "how-to-be-a-great-engineer-in-the-ai-era",
+      "detected_title": "AI 时代如何成为优秀工程师",
+      "duration_minutes": 73,
+      "id": "how-to-be-a-great-engineer-in-the-ai-era-1-bace7716",
+      "instructor": "Mitchell Hashimoto",
+      "kind": "lecture",
+      "legacy_id": "",
+      "meta": "Mitchell Hashimoto · 73min · 20页",
+      "order": 1,
+      "pages": 20,
+      "pdf": "pdfs/how_to_be_a_great_engineer_in_the_ai_era_mitchell_hashimoto_zh.pdf",
+      "sha256": "bace77167cf148cca575114ffeb3e8f57f86061cf139ca73d4f07a8aa4bb9ec1",
+      "source_label": "YouTube",
+      "source_url": "https://www.youtube.com/watch?v=qHrXR1KYVjg",
+      "thumbnail": "thumbnails/bace77167cf148cc.webp",
+      "title": "AI 时代如何成为优秀工程师：Mitchell Hashimoto 访谈",
+      "title_source": "source"
     }
   ],
   "papers": [],
   "schema_version": 1,
   "stats": {
-    "course_count": 4,
-    "lecture_count": 47,
-    "page_count": 1274,
+    "course_count": 5,
+    "lecture_count": 48,
+    "page_count": 1294,
     "paper_count": 0,
-    "pdf_bytes": 211696538
+    "pdf_bytes": 214973668
   }
 }
