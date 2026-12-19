@@ -107,6 +107,28 @@
       ],
       "title": "FastAPI Tutorials",
       "term": ""
+    },
+    {
+      "bundle_count": 0,
+      "description": "Zoran Petrovic 的 OAuth 2 与 OIDC 动手课中文笔记（B 站由 lmt831 上传，P1–P12 合并）：从授权与令牌、OIDC 身份声明，到用 Docker 与 Keycloak 实践授权码、PKCE、客户端凭证和设备码。",
+      "featured": false,
+      "id": "oauth2-oidc-keycloak",
+      "institution": "Zoran Petrovic（Bilibili）",
+      "item_count": 1,
+      "item_ids": [
+        "oauth2-oidc-keycloak-1-e5874261"
+      ],
+      "lecture_count": 1,
+      "page_count": 35,
+      "source_url": "https://www.bilibili.com/video/BV1J5v4BhEay/",
+      "tags": [
+        "OAuth 2",
+        "OIDC",
+        "Keycloak",
+        "JWT"
+      ],
+      "term": "2025",
+      "title": "OAuth 2 与 OIDC 揭秘：基于 Keycloak 的动手实践"
     }
   ],
   "generated_at": "2026-11-15T14:15:00Z",
@@ -1030,15 +1052,35 @@
       "thumbnail": "thumbnails/2cd5b9a2df72b93a.webp",
       "title": "第 19 集：Docker 部署：Serverless 容器与自定义域名",
       "title_source": "manifest"
+    },
+    {
+      "bytes": 4105510,
+      "course_id": "oauth2-oidc-keycloak",
+      "detected_title": "OAuth 2 与 OIDC 揭秘：基于 Keycloak 的动手实践",
+      "duration_minutes": 44,
+      "id": "oauth2-oidc-keycloak-1-e5874261",
+      "instructor": "Zoran Petrovic",
+      "kind": "lecture",
+      "legacy_id": "",
+      "meta": "Zoran Petrovic · 44min · 35页",
+      "order": 1,
+      "pages": 35,
+      "pdf": "pdfs/oauth2_oidc_keycloak_zh.pdf",
+      "sha256": "e5874261ff14c3adcd73bbe0f3045eba5fe54f3863fa9bdc22b9156dc3be161b",
+      "source_label": "Bilibili",
+      "source_url": "https://www.bilibili.com/video/BV1J5v4BhEay/",
+      "thumbnail": "thumbnails/e5874261ff14c3ad.webp",
+      "title": "OAuth 2 与 OIDC 揭秘：基于 Keycloak 的动手实践",
+      "title_source": "first_page"
     }
   ],
   "papers": [],
   "schema_version": 1,
   "stats": {
-    "course_count": 3,
-    "lecture_count": 46,
-    "page_count": 1239,
+    "course_count": 4,
+    "lecture_count": 47,
+    "page_count": 1274,
     "paper_count": 0,
-    "pdf_bytes": 207591028
+    "pdf_bytes": 211696538
   }
 }

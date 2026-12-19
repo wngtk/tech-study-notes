@@ -2,7 +2,7 @@
 
 Static study notes for [wngtk/tech-study-notes](https://github.com/wngtk/tech-study-notes). The site title is **Tony Study Notes**. Pages are served from the `docs/` directory so the same relative links work on a local Python web server and on the GitHub project site at `/tech-study-notes/`.
 
-The reader shell (HTML, CSS, and JavaScript) comes from [lecture-to-notes](https://github.com/ysyecust/lecture-to-notes). This repository publishes Ssali Jonathan’s FastAPI Beyond CRUD series (26 Chinese lecture PDFs, 777 pages), Lauren Tan’s standalone talk “All Code Is Slop (Except Mine)” (1 PDF, 29 pages), and Corey Schafer’s FastAPI Tutorials (19 Chinese lecture PDFs, 433 pages). The published catalogue is `docs/data/catalog.json`. Course records live under `content/courses/`.
+The reader shell (HTML, CSS, and JavaScript) comes from [lecture-to-notes](https://github.com/ysyecust/lecture-to-notes). This repository publishes Ssali Jonathan’s FastAPI Beyond CRUD series (26 Chinese lecture PDFs, 777 pages), Lauren Tan’s standalone talk “All Code Is Slop (Except Mine)” (1 PDF, 29 pages), Corey Schafer’s FastAPI Tutorials (19 Chinese lecture PDFs, 433 pages), and Zoran Petrovic’s OAuth 2 and OIDC course with Keycloak (1 merged Chinese PDF, 35 pages). The published catalogue is `docs/data/catalog.json`. Course records live under `content/courses/`.
 
 ## Clone and read locally
 
@@ -16,10 +16,10 @@ python3 -m http.server 8000 --directory docs
 
 Open [http://127.0.0.1:8000/](http://127.0.0.1:8000/).
 
-Before a pull request is merged, preview that branch instead of `main`. For the Corey Schafer course:
+Before a pull request is merged, preview that branch instead of `main`. For the OAuth 2 and OIDC Keycloak notes:
 
 ```bash
-git clone --branch cursor/corey-schafer-fastapi-tutorials-ed47 https://github.com/wngtk/tech-study-notes.git
+git clone --branch cursor/oauth2-oidc-keycloak-notes-308e https://github.com/wngtk/tech-study-notes.git
 cd tech-study-notes
 python3 -m http.server 8000 --directory docs
 ```
@@ -87,6 +87,20 @@ The cover records the video length as 17 minutes 31 seconds and the publish time
 | Playlist | https://www.youtube.com/playlist?list=PL-osiE80TeTsak-c-QsVeg0YYG_0TeyXI |
 
 This is a separate course from FastAPI Beyond CRUD. Lecture lengths in minutes are the playlist durations rounded to the nearest minute. No lecture date is recorded. The PDF filenames are English; `_zh` marks the Chinese notes. The catalogue titles stay Chinese.
+
+## OAuth 2 and OIDC with Keycloak
+
+| Field | Value |
+| --- | --- |
+| Catalogue id | `oauth2-oidc-keycloak` |
+| Lectures | 1 |
+| Pages | 35 |
+| PDF | `docs/pdfs/oauth2_oidc_keycloak_zh.pdf` |
+| Thumbnail | `docs/thumbnails/e5874261ff14c3ad.webp` |
+| Source course record | `content/courses/oauth2-oidc-keycloak/course.json` |
+| Video | https://www.bilibili.com/video/BV1J5v4BhEay/ |
+
+The 12 Bilibili parts were merged into one PDF, so this is one catalogue item and one course, like the standalone talk “All Code Is Slop”. The original lecturer is Zoran Petrovic; the Bilibili uploader is lmt831. The cover records the Bilibili upload date as 2025-12-29 and the combined length as about 44 minutes 29 seconds (2669 seconds). The catalogue stores that length as 44 minutes and the term as 2025. The PDF filename is English; the catalogue and course record keep the Chinese display title.
 
 ## Adding a course
 
