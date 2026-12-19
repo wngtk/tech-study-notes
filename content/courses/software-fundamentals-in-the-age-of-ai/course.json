@@ -1,0 +1,28 @@
+{
+  "id": "software-fundamentals-in-the-age-of-ai",
+  "title": "AI 时代的软件基础：Uncle Bob 谈代理、约束与变更成本",
+  "institution": "Matt Pocock 与 Robert C. Martin（YouTube）",
+  "term": "2026",
+  "description": "Matt Pocock 主持、Robert C. Martin（Uncle Bob）主讲的直播对谈中文笔记：在 AI 代理时代，软件基础、约束与变更成本仍然决定交付质量。",
+  "tags": [
+    "software fundamentals",
+    "AI agents",
+    "Uncle Bob",
+    "change cost"
+  ],
+  "source_url": "https://www.youtube.com/watch?v=zcLPGC-tvgk",
+  "featured": false,
+  "items": [
+    {
+      "file": "software_fundamentals_in_the_age_of_ai_uncle_bob_zh.pdf",
+      "title": "AI 时代的软件基础：Uncle Bob 谈代理、约束与变更成本",
+      "order": 1,
+      "expected_pages": 12,
+      "duration_minutes": 56,
+      "instructor": "Matt Pocock & Robert C. Martin",
+      "source_url": "https://www.youtube.com/watch?v=zcLPGC-tvgk",
+      "source_label": "YouTube",
+      "meta": "Matt Pocock & Robert C. Martin · 56min · 12页"
+    }
+  ]
+}

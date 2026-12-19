@@ -173,6 +173,28 @@
       ],
       "term": "2026",
       "title": "软件工厂、工程的未来与心态 — 与 Lauren Tan 对谈"
+    },
+    {
+      "bundle_count": 0,
+      "description": "Matt Pocock 主持、Robert C. Martin（Uncle Bob）主讲的直播对谈中文笔记：在 AI 代理时代，软件基础、约束与变更成本仍然决定交付质量。",
+      "featured": false,
+      "id": "software-fundamentals-in-the-age-of-ai",
+      "institution": "Matt Pocock 与 Robert C. Martin（YouTube）",
+      "item_count": 1,
+      "item_ids": [
+        "software-fundamentals-in-the-age-of-ai-1-332a81cd"
+      ],
+      "lecture_count": 1,
+      "page_count": 12,
+      "source_url": "https://www.youtube.com/watch?v=zcLPGC-tvgk",
+      "tags": [
+        "software fundamentals",
+        "AI agents",
+        "Uncle Bob",
+        "change cost"
+      ],
+      "term": "2026",
+      "title": "AI 时代的软件基础：Uncle Bob 谈代理、约束与变更成本"
     }
   ],
   "generated_at": "2026-11-15T14:15:00Z",
@@ -1156,15 +1178,35 @@
       "thumbnail": "thumbnails/a5604551fd0df5a5.webp",
       "title": "软件工厂、工程的未来与心态 — 与 Lauren Tan 对谈",
       "title_source": "first_page"
+    },
+    {
+      "bytes": 2195197,
+      "course_id": "software-fundamentals-in-the-age-of-ai",
+      "detected_title": "AI 时代的软件基础：Uncle Bob 谈代理、约束与变更成本",
+      "duration_minutes": 56,
+      "id": "software-fundamentals-in-the-age-of-ai-1-332a81cd",
+      "instructor": "Matt Pocock & Robert C. Martin",
+      "kind": "lecture",
+      "legacy_id": "",
+      "meta": "Matt Pocock & Robert C. Martin · 56min · 12页",
+      "order": 1,
+      "pages": 12,
+      "pdf": "pdfs/software_fundamentals_in_the_age_of_ai_uncle_bob_zh.pdf",
+      "sha256": "332a81cdf34cb0d88b4ee094483499829535b0348b29be8f25fb7bc4de446adb",
+      "source_label": "YouTube",
+      "source_url": "https://www.youtube.com/watch?v=zcLPGC-tvgk",
+      "thumbnail": "thumbnails/332a81cdf34cb0d8.webp",
+      "title": "AI 时代的软件基础：Uncle Bob 谈代理、约束与变更成本",
+      "title_source": "first_page"
     }
   ],
   "papers": [],
   "schema_version": 1,
   "stats": {
-    "course_count": 6,
-    "lecture_count": 49,
-    "page_count": 1314,
+    "course_count": 7,
+    "lecture_count": 50,
+    "page_count": 1326,
     "paper_count": 0,
-    "pdf_bytes": 217016772
+    "pdf_bytes": 219211969
   }
 }

@@ -2,7 +2,7 @@
 
 Static study notes for [wngtk/tech-study-notes](https://github.com/wngtk/tech-study-notes). The site title is **Tony Study Notes**. Pages are served from the `docs/` directory so the same relative links work on a local Python web server and on the GitHub project site at `/tech-study-notes/`.
 
-The reader shell (HTML, CSS, and JavaScript) comes from [lecture-to-notes](https://github.com/ysyecust/lecture-to-notes). This repository publishes Ssali Jonathan’s FastAPI Beyond CRUD series (26 Chinese lecture PDFs, 777 pages), Lauren Tan’s standalone talk “All Code Is Slop (Except Mine)” (1 PDF, 29 pages), Corey Schafer’s FastAPI Tutorials (19 Chinese lecture PDFs, 433 pages), Zoran Petrovic’s OAuth 2 and OIDC course with Keycloak (1 merged Chinese PDF, 35 pages), Mitchell Hashimoto’s interview “How To Be A Great Engineer In The AI Era” (1 Chinese PDF, 20 pages), and Matt Palmer’s interview with Lauren Tan on software factories (1 PDF, 20 pages). The published catalogue is `docs/data/catalog.json`. Course records live under `content/courses/`.
+The reader shell (HTML, CSS, and JavaScript) comes from [lecture-to-notes](https://github.com/ysyecust/lecture-to-notes). This repository publishes Ssali Jonathan’s FastAPI Beyond CRUD series (26 Chinese lecture PDFs, 777 pages), Lauren Tan’s standalone talk “All Code Is Slop (Except Mine)” (1 PDF, 29 pages), Corey Schafer’s FastAPI Tutorials (19 Chinese lecture PDFs, 433 pages), Zoran Petrovic’s OAuth 2 and OIDC course with Keycloak (1 merged Chinese PDF, 35 pages), Mitchell Hashimoto’s interview “How To Be A Great Engineer In The AI Era” (1 Chinese PDF, 20 pages), Matt Palmer’s interview with Lauren Tan on software factories (1 PDF, 20 pages), and Matt Pocock’s live conversation with Robert C. Martin on software fundamentals in the age of AI (1 Chinese PDF, 12 pages). The published catalogue is `docs/data/catalog.json`. Course records live under `content/courses/`.
 
 ## Clone and read locally
 
@@ -16,10 +16,10 @@ python3 -m http.server 8000 --directory docs
 
 Open [http://127.0.0.1:8000/](http://127.0.0.1:8000/).
 
-Before a pull request is merged, preview that branch instead of `main`. For the software factories interview notes:
+Before a pull request is merged, preview that branch instead of `main`. For the Uncle Bob software fundamentals notes:
 
 ```bash
-git clone --branch cursor/software-factories-lauren-tan-e4a4 https://github.com/wngtk/tech-study-notes.git
+git clone --branch cursor/uncle-bob-software-fundamentals-b639 https://github.com/wngtk/tech-study-notes.git
 cd tech-study-notes
 python3 -m http.server 8000 --directory docs
 ```
@@ -129,6 +129,20 @@ This is a separate talk, not a FastAPI lecture and not a paper. Ryan Peterman in
 | Video | https://www.youtube.com/watch?v=7_kbBlaCQ9k |
 
 This is a separate talk from Lauren Tan’s “All Code Is Slop” notes. The YouTube channel is Matt Palmer; the guest is Lauren Tan. The cover records the publish date as 2026-12-11 and the length as about 92 minutes 41 seconds. The catalogue stores that length as 92 minutes and the term as 2026. The PDF filename is English; the catalogue and course record keep the Chinese display title.
+
+## Software Fundamentals in the Age of AI
+
+| Field | Value |
+| --- | --- |
+| Catalogue id | `software-fundamentals-in-the-age-of-ai` |
+| Lectures | 1 |
+| Pages | 12 |
+| PDF | `docs/pdfs/software_fundamentals_in_the_age_of_ai_uncle_bob_zh.pdf` |
+| Thumbnail | `docs/thumbnails/332a81cdf34cb0d8.webp` |
+| Source course record | `content/courses/software-fundamentals-in-the-age-of-ai/course.json` |
+| Video | https://www.youtube.com/watch?v=zcLPGC-tvgk |
+
+This is a separate talk, like “All Code Is Slop”. Matt Pocock hosts the live conversation with Robert C. Martin (Uncle Bob). The cover records the YouTube publish date as 2026-12-12 and the length as about 56 minutes 39 seconds (3399 seconds). The catalogue stores that length as 56 minutes and the term as 2026. The PDF filename is English; the catalogue and course record keep the Chinese display title.
 
 ## Adding a course
 
