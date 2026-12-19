@@ -1,0 +1,28 @@
+{
+  "id": "oauth2-oidc-keycloak",
+  "title": "OAuth 2 与 OIDC 揭秘：基于 Keycloak 的动手实践",
+  "institution": "Zoran Petrovic（Bilibili）",
+  "term": "2025",
+  "description": "Zoran Petrovic 的 OAuth 2 与 OIDC 动手课中文笔记（B 站由 lmt831 上传，P1–P12 合并）：从授权与令牌、OIDC 身份声明，到用 Docker 与 Keycloak 实践授权码、PKCE、客户端凭证和设备码。",
+  "tags": [
+    "OAuth 2",
+    "OIDC",
+    "Keycloak",
+    "JWT"
+  ],
+  "source_url": "https://www.bilibili.com/video/BV1J5v4BhEay/",
+  "featured": false,
+  "items": [
+    {
+      "file": "oauth2_oidc_keycloak_zh.pdf",
+      "title": "OAuth 2 与 OIDC 揭秘：基于 Keycloak 的动手实践",
+      "order": 1,
+      "expected_pages": 35,
+      "duration_minutes": 44,
+      "instructor": "Zoran Petrovic",
+      "source_url": "https://www.bilibili.com/video/BV1J5v4BhEay/",
+      "source_label": "Bilibili",
+      "meta": "Zoran Petrovic · 44min · 35页"
+    }
+  ]
+}
