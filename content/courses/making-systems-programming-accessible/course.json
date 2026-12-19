@@ -1,0 +1,28 @@
+{
+  "id": "making-systems-programming-accessible",
+  "title": "让系统编程变得可及",
+  "institution": "Andrew Kelley（YouTube）",
+  "term": "2023",
+  "description": "Andrew Kelley 在 Systems Distributed（开普敦，TigerBeetle 主办）的演讲中文笔记：把系统编程重新定义为建立在底层 API 之上的建模视角，并把系统可访问性理解为一切有助于形成完整心智模型的手段，包括测试、仿真、调试，以及为新系统投资领域专用工具。",
+  "tags": [
+    "systems programming",
+    "Zig",
+    "testing",
+    "debugging"
+  ],
+  "source_url": "https://www.youtube.com/watch?v=Qncdi-Fg0-I",
+  "featured": false,
+  "items": [
+    {
+      "file": "making_systems_programming_accessible_andrew_kelley_zh.pdf",
+      "title": "让系统编程变得可及",
+      "order": 1,
+      "expected_pages": 23,
+      "duration_minutes": 47,
+      "instructor": "Andrew Kelley",
+      "source_url": "https://www.youtube.com/watch?v=Qncdi-Fg0-I",
+      "source_label": "YouTube",
+      "meta": "Andrew Kelley · 47min · 23页"
+    }
+  ]
+}
