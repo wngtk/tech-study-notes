@@ -1,0 +1,28 @@
+{
+  "id": "poteto-spacex-shipping-prs",
+  "title": "SpaceX 月均千级 PR 工程实践 — Poteto",
+  "institution": "Matt Pocock（YouTube）",
+  "term": "2026",
+  "description": "Matt Pocock 直播访谈 Poteto（pstack 作者）的中文笔记：如何与编程智能体一起爬信任阶梯，从验证、环境约束到内外循环与抽样审查，支撑在 SpaceX 每月交付数千个 PR。",
+  "tags": [
+    "AI agents",
+    "pstack",
+    "verification",
+    "pull requests"
+  ],
+  "source_url": "https://www.youtube.com/watch?v=MN9dGgmLyso",
+  "featured": false,
+  "items": [
+    {
+      "file": "spacex_shipping_prs_poteto_zh.pdf",
+      "title": "SpaceX 月均千级 PR 工程实践 — Poteto",
+      "order": 1,
+      "expected_pages": 16,
+      "duration_minutes": 65,
+      "instructor": "Poteto",
+      "source_url": "https://www.youtube.com/watch?v=MN9dGgmLyso",
+      "source_label": "YouTube",
+      "meta": "Poteto · 65min · 16页"
+    }
+  ]
+}

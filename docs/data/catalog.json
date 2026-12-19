@@ -281,6 +281,28 @@
       ],
       "term": "2026",
       "title": "Rust 其实并不难学 —— Francesco Ciulla"
+    },
+    {
+      "bundle_count": 0,
+      "description": "Matt Pocock 直播访谈 Poteto（pstack 作者）的中文笔记：如何与编程智能体一起爬信任阶梯，从验证、环境约束到内外循环与抽样审查，支撑在 SpaceX 每月交付数千个 PR。",
+      "featured": false,
+      "id": "poteto-spacex-shipping-prs",
+      "institution": "Matt Pocock（YouTube）",
+      "item_count": 1,
+      "item_ids": [
+        "poteto-spacex-shipping-prs-1-546f4940"
+      ],
+      "lecture_count": 1,
+      "page_count": 16,
+      "source_url": "https://www.youtube.com/watch?v=MN9dGgmLyso",
+      "tags": [
+        "AI agents",
+        "pstack",
+        "verification",
+        "pull requests"
+      ],
+      "term": "2026",
+      "title": "SpaceX 月均千级 PR 工程实践 — Poteto"
     }
   ],
   "generated_at": "2026-11-15T14:15:00Z",
@@ -1364,15 +1386,35 @@
       "thumbnail": "thumbnails/70f9afc7aac4e9f5.webp",
       "title": "Rust 其实并不难学 —— Francesco Ciulla",
       "title_source": "source"
+    },
+    {
+      "bytes": 742615,
+      "course_id": "poteto-spacex-shipping-prs",
+      "detected_title": "与智能体一起爬信任阶梯",
+      "duration_minutes": 65,
+      "id": "poteto-spacex-shipping-prs-1-546f4940",
+      "instructor": "Poteto",
+      "kind": "lecture",
+      "legacy_id": "",
+      "meta": "Poteto · 65min · 16页",
+      "order": 1,
+      "pages": 16,
+      "pdf": "pdfs/spacex_shipping_prs_poteto_zh.pdf",
+      "sha256": "546f49406fe614c300be205e47cab01e2ae066f1c4e5883a9168c7d477c11810",
+      "source_label": "YouTube",
+      "source_url": "https://www.youtube.com/watch?v=MN9dGgmLyso",
+      "thumbnail": "thumbnails/546f49406fe614c3.webp",
+      "title": "SpaceX 月均千级 PR 工程实践 — Poteto",
+      "title_source": "source"
     }
   ],
   "papers": [],
   "schema_version": 1,
   "stats": {
-    "course_count": 11,
-    "lecture_count": 54,
-    "page_count": 1417,
+    "course_count": 12,
+    "lecture_count": 55,
+    "page_count": 1433,
     "paper_count": 0,
-    "pdf_bytes": 235681815
+    "pdf_bytes": 236424430
   }
 }
