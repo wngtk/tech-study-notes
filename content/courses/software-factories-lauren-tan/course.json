@@ -1,0 +1,28 @@
+{
+  "id": "software-factories-lauren-tan",
+  "title": "软件工厂、工程的未来与心态 — 与 Lauren Tan 对谈",
+  "institution": "Matt Palmer（YouTube）",
+  "term": "2026",
+  "description": "Matt Palmer 与 Lauren Tan 对谈的中文笔记：软件工厂为何容易变成空话、工程师如何上移到平台与环境、怎样用验证和反馈循环建立对智能体的信任，以及品味与心态。",
+  "tags": [
+    "software factories",
+    "AI agents",
+    "developer experience",
+    "mindset"
+  ],
+  "source_url": "https://www.youtube.com/watch?v=7_kbBlaCQ9k",
+  "featured": false,
+  "items": [
+    {
+      "file": "software_factories_lauren_tan_zh.pdf",
+      "title": "软件工厂、工程的未来与心态 — 与 Lauren Tan 对谈",
+      "order": 1,
+      "expected_pages": 20,
+      "duration_minutes": 92,
+      "instructor": "Lauren Tan",
+      "source_url": "https://www.youtube.com/watch?v=7_kbBlaCQ9k",
+      "source_label": "YouTube",
+      "meta": "Lauren Tan · 92min · 20页"
+    }
+  ]
+}

@@ -151,6 +151,28 @@
       ],
       "term": "2026",
       "title": "AI 时代如何成为优秀工程师：Mitchell Hashimoto 访谈"
+    },
+    {
+      "bundle_count": 0,
+      "description": "Matt Palmer 与 Lauren Tan 对谈的中文笔记：软件工厂为何容易变成空话、工程师如何上移到平台与环境、怎样用验证和反馈循环建立对智能体的信任，以及品味与心态。",
+      "featured": false,
+      "id": "software-factories-lauren-tan",
+      "institution": "Matt Palmer（YouTube）",
+      "item_count": 1,
+      "item_ids": [
+        "software-factories-lauren-tan-1-a5604551"
+      ],
+      "lecture_count": 1,
+      "page_count": 20,
+      "source_url": "https://www.youtube.com/watch?v=7_kbBlaCQ9k",
+      "tags": [
+        "software factories",
+        "AI agents",
+        "developer experience",
+        "mindset"
+      ],
+      "term": "2026",
+      "title": "软件工厂、工程的未来与心态 — 与 Lauren Tan 对谈"
     }
   ],
   "generated_at": "2026-11-15T14:15:00Z",
@@ -1114,15 +1136,35 @@
       "thumbnail": "thumbnails/bace77167cf148cc.webp",
       "title": "AI 时代如何成为优秀工程师：Mitchell Hashimoto 访谈",
       "title_source": "source"
+    },
+    {
+      "bytes": 2043104,
+      "course_id": "software-factories-lauren-tan",
+      "detected_title": "软件工厂、工程的未来与心态",
+      "duration_minutes": 92,
+      "id": "software-factories-lauren-tan-1-a5604551",
+      "instructor": "Lauren Tan",
+      "kind": "lecture",
+      "legacy_id": "",
+      "meta": "Lauren Tan · 92min · 20页",
+      "order": 1,
+      "pages": 20,
+      "pdf": "pdfs/software_factories_lauren_tan_zh.pdf",
+      "sha256": "a5604551fd0df5a5499c99da07e98e75b8b6d9fee3cedb4e4421325c3c1c0522",
+      "source_label": "YouTube",
+      "source_url": "https://www.youtube.com/watch?v=7_kbBlaCQ9k",
+      "thumbnail": "thumbnails/a5604551fd0df5a5.webp",
+      "title": "软件工厂、工程的未来与心态 — 与 Lauren Tan 对谈",
+      "title_source": "first_page"
     }
   ],
   "papers": [],
   "schema_version": 1,
   "stats": {
-    "course_count": 5,
-    "lecture_count": 48,
-    "page_count": 1294,
+    "course_count": 6,
+    "lecture_count": 49,
+    "page_count": 1314,
     "paper_count": 0,
-    "pdf_bytes": 214973668
+    "pdf_bytes": 217016772
   }
 }

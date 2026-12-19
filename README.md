@@ -2,7 +2,7 @@
 
 Static study notes for [wngtk/tech-study-notes](https://github.com/wngtk/tech-study-notes). The site title is **Tony Study Notes**. Pages are served from the `docs/` directory so the same relative links work on a local Python web server and on the GitHub project site at `/tech-study-notes/`.
 
-The reader shell (HTML, CSS, and JavaScript) comes from [lecture-to-notes](https://github.com/ysyecust/lecture-to-notes). This repository publishes Ssali Jonathan’s FastAPI Beyond CRUD series (26 Chinese lecture PDFs, 777 pages), Lauren Tan’s standalone talk “All Code Is Slop (Except Mine)” (1 PDF, 29 pages), Corey Schafer’s FastAPI Tutorials (19 Chinese lecture PDFs, 433 pages), Zoran Petrovic’s OAuth 2 and OIDC course with Keycloak (1 merged Chinese PDF, 35 pages), and Mitchell Hashimoto’s interview “How To Be A Great Engineer In The AI Era” (1 Chinese PDF, 20 pages). The published catalogue is `docs/data/catalog.json`. Course records live under `content/courses/`.
+The reader shell (HTML, CSS, and JavaScript) comes from [lecture-to-notes](https://github.com/ysyecust/lecture-to-notes). This repository publishes Ssali Jonathan’s FastAPI Beyond CRUD series (26 Chinese lecture PDFs, 777 pages), Lauren Tan’s standalone talk “All Code Is Slop (Except Mine)” (1 PDF, 29 pages), Corey Schafer’s FastAPI Tutorials (19 Chinese lecture PDFs, 433 pages), Zoran Petrovic’s OAuth 2 and OIDC course with Keycloak (1 merged Chinese PDF, 35 pages), Mitchell Hashimoto’s interview “How To Be A Great Engineer In The AI Era” (1 Chinese PDF, 20 pages), and Matt Palmer’s interview with Lauren Tan on software factories (1 PDF, 20 pages). The published catalogue is `docs/data/catalog.json`. Course records live under `content/courses/`.
 
 ## Clone and read locally
 
@@ -16,10 +16,10 @@ python3 -m http.server 8000 --directory docs
 
 Open [http://127.0.0.1:8000/](http://127.0.0.1:8000/).
 
-Before a pull request is merged, preview that branch instead of `main`. For the Mitchell Hashimoto interview notes:
+Before a pull request is merged, preview that branch instead of `main`. For the software factories interview notes:
 
 ```bash
-git clone --branch cursor/mitchell-hashimoto-ai-era-engineer-9293 https://github.com/wngtk/tech-study-notes.git
+git clone --branch cursor/software-factories-lauren-tan-e4a4 https://github.com/wngtk/tech-study-notes.git
 cd tech-study-notes
 python3 -m http.server 8000 --directory docs
 ```
@@ -115,6 +115,20 @@ The 12 Bilibili parts were merged into one PDF, so this is one catalogue item an
 | Video | https://www.youtube.com/watch?v=qHrXR1KYVjg |
 
 This is a separate talk, not a FastAPI lecture and not a paper. Ryan Peterman interviews Mitchell Hashimoto on The Peterman Pod. The cover records the publish date as 2026-12-14 and the length as 73 minutes 16 seconds (4396 seconds). The catalogue stores that length as 73 minutes and the term as 2026. The PDF filename is English; `_zh` marks the Chinese notes. The catalogue and course record keep the Chinese display title.
+
+## Software factories interview with Lauren Tan
+
+| Field | Value |
+| --- | --- |
+| Catalogue id | `software-factories-lauren-tan` |
+| Lectures | 1 |
+| Pages | 20 |
+| PDF | `docs/pdfs/software_factories_lauren_tan_zh.pdf` |
+| Thumbnail | `docs/thumbnails/a5604551fd0df5a5.webp` |
+| Source course record | `content/courses/software-factories-lauren-tan/course.json` |
+| Video | https://www.youtube.com/watch?v=7_kbBlaCQ9k |
+
+This is a separate talk from Lauren Tan’s “All Code Is Slop” notes. The YouTube channel is Matt Palmer; the guest is Lauren Tan. The cover records the publish date as 2026-12-11 and the length as about 92 minutes 41 seconds. The catalogue stores that length as 92 minutes and the term as 2026. The PDF filename is English; the catalogue and course record keep the Chinese display title.
 
 ## Adding a course
 
