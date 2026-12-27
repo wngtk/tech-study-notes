@@ -2,7 +2,7 @@
 
 Static study notes for [wngtk/tech-study-notes](https://github.com/wngtk/tech-study-notes). The site title is **Tony Study Notes**. Pages are served from the `docs/` directory so the same relative links work on a local Python web server and on the GitHub project site at `/tech-study-notes/`.
 
-The reader shell (HTML, CSS, and JavaScript) comes from [lecture-to-notes](https://github.com/ysyecust/lecture-to-notes). This repository publishes Ssali Jonathan’s FastAPI Beyond CRUD series (26 Chinese lecture PDFs, 777 pages), Lauren Tan’s standalone talk “All Code Is Slop (Except Mine)” (1 PDF, 29 pages), Corey Schafer’s FastAPI Tutorials (19 Chinese lecture PDFs, 433 pages), Zoran Petrovic’s OAuth 2 and OIDC course with Keycloak (1 merged Chinese PDF, 35 pages), Mitchell Hashimoto’s interview “How To Be A Great Engineer In The AI Era” (1 Chinese PDF, 20 pages), Matt Palmer’s interview with Lauren Tan on software factories (1 PDF, 20 pages), Matt Pocock’s live conversation with Robert C. Martin on software fundamentals in the age of AI (1 Chinese PDF, 12 pages), the Syntax interview with Lauren Tan / Poteto, “Poteto's secret to quality AI Code” (1 Chinese PDF, 10 pages), Andrew Kelley’s standalone talk “Making Systems Programming Accessible” (1 PDF, 23 pages), Matt Pocock’s walkthrough “Watch me ship a 21,000-line feature with mattpocock/skills” (1 PDF, 32 pages), Francesco Ciulla’s standalone talk “Rust is NOT hard to learn!” (1 PDF, 26 pages), Matt Pocock’s livestream with Poteto on shipping thousands of PRs a month at SpaceX (1 PDF, 16 pages), and freeCodeCamp.org’s TanStack Router Course with Tapas Adhikary (1 Chinese PDF, 33 pages). The published catalogue is `docs/data/catalog.json`. Course records live under `content/courses/`.
+The reader shell (HTML, CSS, and JavaScript) comes from [lecture-to-notes](https://github.com/ysyecust/lecture-to-notes). This repository publishes Ssali Jonathan’s FastAPI Beyond CRUD series (26 Chinese lecture PDFs, 777 pages), Lauren Tan’s standalone talk “All Code Is Slop (Except Mine)” (1 PDF, 29 pages), Corey Schafer’s FastAPI Tutorials (19 Chinese lecture PDFs, 433 pages), Zoran Petrovic’s OAuth 2 and OIDC course with Keycloak (1 merged Chinese PDF, 35 pages), Mitchell Hashimoto’s interview “How To Be A Great Engineer In The AI Era” (1 Chinese PDF, 20 pages), Matt Palmer’s interview with Lauren Tan on software factories (1 PDF, 20 pages), Matt Pocock’s live conversation with Robert C. Martin on software fundamentals in the age of AI (1 Chinese PDF, 12 pages), the Syntax interview with Lauren Tan / Poteto, “Poteto's secret to quality AI Code” (1 Chinese PDF, 10 pages), Andrew Kelley’s standalone talk “Making Systems Programming Accessible” (1 PDF, 23 pages), Matt Pocock’s walkthrough “Watch me ship a 21,000-line feature with mattpocock/skills” (1 PDF, 32 pages), Francesco Ciulla’s standalone talk “Rust is NOT hard to learn!” (1 PDF, 26 pages), Matt Pocock’s livestream with Poteto on shipping thousands of PRs a month at SpaceX (1 PDF, 16 pages), freeCodeCamp.org’s TanStack Router Course with Tapas Adhikary (1 Chinese PDF, 33 pages), and Jascha Sohl-Dickstein’s talk at the 2026 Conference on Physics and AI (1 Chinese PDF, 23 pages). The published catalogue is `docs/data/catalog.json`. Course records live under `content/courses/`.
 
 ## Clone and read locally
 
@@ -16,10 +16,10 @@ python3 -m http.server 8000 --directory docs
 
 Open [http://127.0.0.1:8000/](http://127.0.0.1:8000/).
 
-Before a pull request is merged, preview that branch instead of `main`. For the TanStack Router Course notes:
+Before a pull request is merged, preview that branch instead of `main`. For the Jascha Sohl-Dickstein Physics and AI notes:
 
 ```bash
-git clone --branch cursor/tanstack-router-course-notes-790e https://github.com/wngtk/tech-study-notes.git
+git clone --branch cursor/jascha-sohl-dickstein-physics-ai-fd16 https://github.com/wngtk/tech-study-notes.git
 cd tech-study-notes
 python3 -m http.server 8000 --directory docs
 ```
@@ -229,6 +229,20 @@ This is a separate talk from the Syntax / Poteto interview already in the catalo
 | Video | https://www.youtube.com/watch?v=P-UIf7V7gV0 |
 
 This is a separate course, not a FastAPI lecture and not a paper. The YouTube channel is freeCodeCamp.org; the course lecturer is Tapas Adhikary of tapaScript. The cover records the publish date as 2026-10-08 and the length as 1 hour 32 minutes 23 seconds (5543 seconds). The catalogue stores that length as 92 minutes and the term as 2026. The PDF filename is English; `_zh` marks the Chinese notes. The catalogue and course record keep the Chinese display title `TanStack Router 课程：Loader、认证与类型安全路由`. The `.tex`, `cover.jpg`, and `figures/` live under `content/courses/tanstack-router-course/source/01_tanstack_router_course/`, and the lecture item in `course.json` records `"tex": "source/01_tanstack_router_course/tanstack_router_course_zh.tex"`. Recompile from that directory with `xelatex tanstack_router_course_zh.tex`.
+
+## Jascha Sohl-Dickstein at the 2026 Conference on Physics and AI
+
+| Field | Value |
+| --- | --- |
+| Catalogue id | `jascha-sohl-dickstein-physics-ai-2026` |
+| Lectures | 1 |
+| Pages | 23 |
+| PDF | `docs/pdfs/jascha_sohl_dickstein_physics_ai_2026_zh.pdf` |
+| Thumbnail | `docs/thumbnails/4f0461f4fcbbb06b.webp` |
+| Source course record | `content/courses/jascha-sohl-dickstein-physics-ai-2026/course.json` |
+| Video | https://youtu.be/3LZN2UUxDos |
+
+This is a separate talk, not a FastAPI lecture and not a paper. The speaker is Jascha Sohl-Dickstein of Anthropic; the YouTube channel is Stanford HAI. The cover records the publish date as 2026-06-30 and the length as 45:14 (2714 seconds). The catalogue stores that length as 45 minutes and the term as 2026. The PDF filename is English; `_zh` marks the Chinese notes. The catalogue and course record keep the Chinese display title from the first page.
 
 ## Lecture source files
 
