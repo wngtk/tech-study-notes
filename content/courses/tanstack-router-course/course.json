@@ -1,0 +1,29 @@
+{
+  "id": "tanstack-router-course",
+  "title": "TanStack Router 课程：Loader、认证与类型安全路由",
+  "institution": "freeCodeCamp.org（YouTube）",
+  "term": "2026",
+  "description": "freeCodeCamp.org 发布、Tapas Adhikary 主讲的 TanStack Router 课程中文笔记：从路由树、布局与导航，到 Loader 数据加载、搜索参数、路由上下文、私有路由，以及数据变更与缓存刷新。",
+  "tags": [
+    "TanStack Router",
+    "React",
+    "loaders",
+    "authentication",
+    "type-safe routes"
+  ],
+  "source_url": "https://www.youtube.com/watch?v=P-UIf7V7gV0",
+  "featured": false,
+  "items": [
+    {
+      "file": "tanstack_router_course_zh.pdf",
+      "title": "TanStack Router 课程：Loader、认证与类型安全路由",
+      "order": 1,
+      "expected_pages": 33,
+      "duration_minutes": 92,
+      "instructor": "Tapas Adhikary",
+      "source_url": "https://www.youtube.com/watch?v=P-UIf7V7gV0",
+      "source_label": "YouTube",
+      "meta": "Tapas Adhikary · 92min · 33页"
+    }
+  ]
+}
