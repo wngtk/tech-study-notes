@@ -395,6 +395,29 @@
       ],
       "term": "2026",
       "title": "硅谷 AI 高手如何管理数百个 Agent？Orca CEO 深度访谈笔记"
+    },
+    {
+      "bundle_count": 0,
+      "description": "Matt Pocock 的 AI Coding for Real Engineers 中文学习资料：速查手册覆盖最新工作流、全部 27 个 skill、上下文与 Smart Zone、AFK/Sandcastle、工程原则与提示词示例；详细参考与学习指南共 21 章，覆盖工程基础、环境准备、Grilling 到 Review/Retro 的完整工作流、Deep Modules、新项目、完整 skill 参考、19 步学习路径与提示词库。",
+      "featured": false,
+      "id": "ai-coding-for-real-engineers",
+      "institution": "Matt Pocock（AI Hero）",
+      "item_count": 2,
+      "item_ids": [
+        "ai-coding-for-real-engineers-1-202de462",
+        "ai-coding-for-real-engineers-2-c9c09387"
+      ],
+      "lecture_count": 2,
+      "page_count": 53,
+      "source_url": "https://www.aihero.dev/cohorts/ai-coding-for-real-engineers-m0k0w",
+      "tags": [
+        "AI agents",
+        "skills",
+        "Claude Code",
+        "workflow"
+      ],
+      "term": "2026",
+      "title": "AI Coding for Real Engineers"
     }
   ],
   "generated_at": "2026-11-15T14:15:00Z",
@@ -1638,15 +1661,55 @@
       "thumbnail": "thumbnails/98b3f4c4e9c9f167.webp",
       "title": "硅谷 AI 高手如何管理数百个 Agent？Orca CEO 深度访谈笔记",
       "title_source": "first_page"
+    },
+    {
+      "bytes": 321413,
+      "course_id": "ai-coding-for-real-engineers",
+      "detected_title": "AI Coding for Real Engineers 速查手册",
+      "duration_minutes": 0,
+      "id": "ai-coding-for-real-engineers-1-202de462",
+      "instructor": "Matt Pocock",
+      "kind": "lecture",
+      "legacy_id": "",
+      "meta": "Matt Pocock · 13页",
+      "order": 1,
+      "pages": 13,
+      "pdf": "pdfs/ai_coding_for_real_engineers_01_cheatsheet_zh.pdf",
+      "sha256": "202de4627ec8cee9da426fd0cca41fd8dc32ca87dae28327ea2adc15e1b3747c",
+      "source_label": "AI Hero",
+      "source_url": "https://www.aihero.dev/cohorts/ai-coding-for-real-engineers-m0k0w",
+      "thumbnail": "thumbnails/202de4627ec8cee9.webp",
+      "title": "AI Coding for Real Engineers 速查手册",
+      "title_source": "first_page"
+    },
+    {
+      "bytes": 589286,
+      "course_id": "ai-coding-for-real-engineers",
+      "detected_title": "AI Coding for Real Engineers 详细参考与学习指南",
+      "duration_minutes": 0,
+      "id": "ai-coding-for-real-engineers-2-c9c09387",
+      "instructor": "Matt Pocock",
+      "kind": "lecture",
+      "legacy_id": "",
+      "meta": "Matt Pocock · 40页",
+      "order": 2,
+      "pages": 40,
+      "pdf": "pdfs/ai_coding_for_real_engineers_02_detailed_guide_zh.pdf",
+      "sha256": "c9c09387410ec9c1531171699dc1e98670a456c744ba888b4f23846f8b3f1a11",
+      "source_label": "AI Hero",
+      "source_url": "https://www.aihero.dev/cohorts/ai-coding-for-real-engineers-m0k0w",
+      "thumbnail": "thumbnails/c9c09387410ec9c1.webp",
+      "title": "AI Coding for Real Engineers 详细参考与学习指南",
+      "title_source": "first_page"
     }
   ],
   "papers": [],
   "schema_version": 1,
   "stats": {
-    "course_count": 16,
-    "lecture_count": 62,
-    "page_count": 1609,
+    "course_count": 17,
+    "lecture_count": 64,
+    "page_count": 1662,
     "paper_count": 0,
-    "pdf_bytes": 269543587
+    "pdf_bytes": 270454286
   }
 }

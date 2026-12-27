@@ -2,7 +2,7 @@
 
 Static study notes for [wngtk/tech-study-notes](https://github.com/wngtk/tech-study-notes). The site title is **Tony Study Notes**. Pages are served from the `docs/` directory so the same relative links work on a local Python web server and on the GitHub project site at `/tech-study-notes/`.
 
-The reader shell (HTML, CSS, and JavaScript) comes from [lecture-to-notes](https://github.com/ysyecust/lecture-to-notes). This repository publishes Ssali Jonathan’s FastAPI Beyond CRUD series (26 Chinese lecture PDFs, 777 pages), Lauren Tan’s standalone talk “All Code Is Slop (Except Mine)” (1 PDF, 29 pages), Corey Schafer’s FastAPI Tutorials (19 Chinese lecture PDFs, 433 pages), Zoran Petrovic’s OAuth 2 and OIDC course with Keycloak (1 merged Chinese PDF, 35 pages), Mitchell Hashimoto’s interview “How To Be A Great Engineer In The AI Era” (1 Chinese PDF, 20 pages), Matt Palmer’s interview with Lauren Tan on software factories (1 PDF, 20 pages), Matt Pocock’s live conversation with Robert C. Martin on software fundamentals in the age of AI (1 Chinese PDF, 12 pages), the Syntax interview with Lauren Tan / Poteto, “Poteto's secret to quality AI Code” (1 Chinese PDF, 10 pages), Andrew Kelley’s standalone talk “Making Systems Programming Accessible” (1 PDF, 23 pages), Matt Pocock’s walkthrough “Watch me ship a 21,000-line feature with mattpocock/skills” (1 PDF, 32 pages), Francesco Ciulla’s standalone talk “Rust is NOT hard to learn!” (1 PDF, 26 pages), Matt Pocock’s livestream with Poteto on shipping thousands of PRs a month at SpaceX (1 PDF, 16 pages), freeCodeCamp.org’s TanStack Router Course with Tapas Adhikary (1 Chinese PDF, 33 pages), Jascha Sohl-Dickstein’s talk at the 2026 Conference on Physics and AI (1 Chinese PDF, 23 pages), Tailscale’s Infrastructure As Code series (4 Chinese lecture PDFs, 102 pages), and 课代表立正’s interview with Orca CEO 梁津晶 on managing hundreds of AI agents (1 Chinese PDF, 18 pages). The published catalogue is `docs/data/catalog.json`. Course records live under `content/courses/`.
+The reader shell (HTML, CSS, and JavaScript) comes from [lecture-to-notes](https://github.com/ysyecust/lecture-to-notes). This repository publishes Ssali Jonathan’s FastAPI Beyond CRUD series (26 Chinese lecture PDFs, 777 pages), Lauren Tan’s standalone talk “All Code Is Slop (Except Mine)” (1 PDF, 29 pages), Corey Schafer’s FastAPI Tutorials (19 Chinese lecture PDFs, 433 pages), Zoran Petrovic’s OAuth 2 and OIDC course with Keycloak (1 merged Chinese PDF, 35 pages), Mitchell Hashimoto’s interview “How To Be A Great Engineer In The AI Era” (1 Chinese PDF, 20 pages), Matt Palmer’s interview with Lauren Tan on software factories (1 PDF, 20 pages), Matt Pocock’s live conversation with Robert C. Martin on software fundamentals in the age of AI (1 Chinese PDF, 12 pages), the Syntax interview with Lauren Tan / Poteto, “Poteto's secret to quality AI Code” (1 Chinese PDF, 10 pages), Andrew Kelley’s standalone talk “Making Systems Programming Accessible” (1 PDF, 23 pages), Matt Pocock’s walkthrough “Watch me ship a 21,000-line feature with mattpocock/skills” (1 PDF, 32 pages), Francesco Ciulla’s standalone talk “Rust is NOT hard to learn!” (1 PDF, 26 pages), Matt Pocock’s livestream with Poteto on shipping thousands of PRs a month at SpaceX (1 PDF, 16 pages), freeCodeCamp.org’s TanStack Router Course with Tapas Adhikary (1 Chinese PDF, 33 pages), Jascha Sohl-Dickstein’s talk at the 2026 Conference on Physics and AI (1 Chinese PDF, 23 pages), Tailscale’s Infrastructure As Code series (4 Chinese lecture PDFs, 102 pages), 课代表立正’s interview with Orca CEO 梁津晶 on managing hundreds of AI agents (1 Chinese PDF, 18 pages), and Matt Pocock’s *AI Coding for Real Engineers* study notes (2 Chinese PDFs, 53 pages). The published catalogue is `docs/data/catalog.json`. Course records live under `content/courses/`.
 
 ## Clone and read locally
 
@@ -16,10 +16,10 @@ python3 -m http.server 8000 --directory docs
 
 Open [http://127.0.0.1:8000/](http://127.0.0.1:8000/).
 
-Before a pull request is merged, preview that branch instead of `main`. For the Orca CEO interview notes:
+Before a pull request is merged, preview that branch instead of `main`. For the AI Coding for Real Engineers study notes:
 
 ```bash
-git clone --branch cursor/orca-ceo-managing-ai-agents-d277 https://github.com/wngtk/tech-study-notes.git
+git clone --branch cursor/ai-coding-for-real-engineers-1e98 https://github.com/wngtk/tech-study-notes.git
 cd tech-study-notes
 python3 -m http.server 8000 --directory docs
 ```
@@ -274,6 +274,21 @@ This is a separate course from the FastAPI series. The YouTube channel is Tailsc
 | Video | https://youtu.be/LZlbXApG60E |
 
 This is a separate talk, not a FastAPI lecture and not a paper. The guest is 梁津晶 (Jinjing Liang), Orca CEO and founder; the YouTube channel is 课代表立正. The cover records the publish date as 2026-09-18 and the length as 01:06:53 (4013 seconds). The catalogue stores that length as 67 minutes and the term as 2026. The PDF filename is English; `_zh` marks the Chinese notes. The catalogue and course record keep the Chinese display title from the first page. The `.tex`, `cover.jpg`, and `figures/fig_01_interview_roadmap.jpg` live under `content/courses/orca-ceo-managing-hundreds-of-ai-agents/source/01_orca_ceo_managing_hundreds_of_ai_agents/`, and the lecture item in `course.json` records `"tex": "source/01_orca_ceo_managing_hundreds_of_ai_agents/orca_ceo_managing_hundreds_of_ai_agents_zh.tex"`. Recompile from that directory with `xelatex orca_ceo_managing_hundreds_of_ai_agents_zh.tex`.
+
+
+## AI Coding for Real Engineers
+
+| Field | Value |
+| --- | --- |
+| Catalogue id | `ai-coding-for-real-engineers` |
+| Lectures | 2 |
+| Pages | 53 |
+| PDFs | `docs/pdfs/ai_coding_for_real_engineers_01_cheatsheet_zh.pdf`, `docs/pdfs/ai_coding_for_real_engineers_02_detailed_guide_zh.pdf` |
+| Thumbnails | `docs/thumbnails/202de4627ec8cee9.webp`, `docs/thumbnails/c9c09387410ec9c1.webp` |
+| Source course record | `content/courses/ai-coding-for-real-engineers/course.json` |
+| Course | https://www.aihero.dev/cohorts/ai-coding-for-real-engineers-m0k0w |
+
+These are Chinese study notes for Matt Pocock’s AI Hero course *AI Coding for Real Engineers*, not a YouTube lecture and not a paper. The first PDF is the 13-page cheatsheet; the second is the 40-page detailed reference and study guide. Both covers record the compile date as 2026-12-20. The notes cite [mattpocock/skills](https://github.com/mattpocock/skills), [AI Skills for Real Engineers](https://www.aihero.dev/skills), and [Sandcastle](https://github.com/mattpocock/sandcastle). The catalogue stores `term: 2026`. These written guides have no video length, so `duration_minutes` is 0 and the item meta omits minutes. The PDF filenames are English; `_zh` marks the Chinese notes. The catalogue and course record keep the Chinese display titles from the first pages.
 
 ## Lecture source files
 
