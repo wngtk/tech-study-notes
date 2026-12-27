@@ -1,0 +1,61 @@
+{
+  "id": "infrastructure-as-code",
+  "title": "Infrastructure As Code",
+  "institution": "Tailscale（YouTube）",
+  "term": "2024",
+  "description": "Tailscale 的 Infrastructure as Code 系列中文笔记：用 cloud-init 预配置云主机并加入 tailnet，再用 Terraform 自动创建 DigitalOcean Droplet，接着用 Ansible 配置 Caddy，最后通过云 VPS 与 Caddy 从任意地点访问 Jellyfin。",
+  "tags": [
+    "Tailscale",
+    "cloud-init",
+    "Terraform",
+    "Ansible"
+  ],
+  "source_url": "https://www.youtube.com/playlist?list=PLbKN2w7aG8EIbpIcZ2iGGsFTIZ-zMqLOn",
+  "featured": false,
+  "items": [
+    {
+      "file": "infrastructure_as_code_01_cloud_init_tailscale_zh.pdf",
+      "title": "第 1 讲：用 cloud-init 与 Tailscale 预配置云主机",
+      "order": 1,
+      "expected_pages": 18,
+      "duration_minutes": 9,
+      "instructor": "Alex",
+      "source_url": "https://www.youtube.com/watch?v=e-X5FJwrkaA",
+      "source_label": "YouTube",
+      "meta": "Alex · 9min · 18页"
+    },
+    {
+      "file": "infrastructure_as_code_02_terraform_tailscale_zh.pdf",
+      "title": "第 2 讲：用 Terraform 自动化 Tailscale 云端部署",
+      "order": 2,
+      "expected_pages": 24,
+      "duration_minutes": 15,
+      "instructor": "Alex",
+      "source_url": "https://www.youtube.com/watch?v=PEoMmZOj6Cg",
+      "source_label": "YouTube",
+      "meta": "Alex · 15min · 24页"
+    },
+    {
+      "file": "infrastructure_as_code_03_ansible_primer_zh.pdf",
+      "title": "第 3 讲：Ansible 入门：用 Ansible 配置 Caddy 反向代理",
+      "order": 3,
+      "expected_pages": 28,
+      "duration_minutes": 36,
+      "instructor": "Alex",
+      "source_url": "https://www.youtube.com/watch?v=k5Xgt31yK2U",
+      "source_label": "YouTube",
+      "meta": "Alex · 36min · 28页"
+    },
+    {
+      "file": "infrastructure_as_code_04_jellyfin_vps_caddy_tailscale_zh.pdf",
+      "title": "第 4 讲：用云 VPS 与 Caddy 随时随地远程访问 Jellyfin",
+      "order": 4,
+      "expected_pages": 32,
+      "duration_minutes": 43,
+      "instructor": "Alex",
+      "source_url": "https://www.youtube.com/watch?v=8iRgvhRpyK4",
+      "source_label": "YouTube",
+      "meta": "Alex · 43min · 32页"
+    }
+  ]
+}

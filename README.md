@@ -2,7 +2,7 @@
 
 Static study notes for [wngtk/tech-study-notes](https://github.com/wngtk/tech-study-notes). The site title is **Tony Study Notes**. Pages are served from the `docs/` directory so the same relative links work on a local Python web server and on the GitHub project site at `/tech-study-notes/`.
 
-The reader shell (HTML, CSS, and JavaScript) comes from [lecture-to-notes](https://github.com/ysyecust/lecture-to-notes). This repository publishes Ssali Jonathan’s FastAPI Beyond CRUD series (26 Chinese lecture PDFs, 777 pages), Lauren Tan’s standalone talk “All Code Is Slop (Except Mine)” (1 PDF, 29 pages), Corey Schafer’s FastAPI Tutorials (19 Chinese lecture PDFs, 433 pages), Zoran Petrovic’s OAuth 2 and OIDC course with Keycloak (1 merged Chinese PDF, 35 pages), Mitchell Hashimoto’s interview “How To Be A Great Engineer In The AI Era” (1 Chinese PDF, 20 pages), Matt Palmer’s interview with Lauren Tan on software factories (1 PDF, 20 pages), Matt Pocock’s live conversation with Robert C. Martin on software fundamentals in the age of AI (1 Chinese PDF, 12 pages), the Syntax interview with Lauren Tan / Poteto, “Poteto's secret to quality AI Code” (1 Chinese PDF, 10 pages), Andrew Kelley’s standalone talk “Making Systems Programming Accessible” (1 PDF, 23 pages), Matt Pocock’s walkthrough “Watch me ship a 21,000-line feature with mattpocock/skills” (1 PDF, 32 pages), Francesco Ciulla’s standalone talk “Rust is NOT hard to learn!” (1 PDF, 26 pages), Matt Pocock’s livestream with Poteto on shipping thousands of PRs a month at SpaceX (1 PDF, 16 pages), freeCodeCamp.org’s TanStack Router Course with Tapas Adhikary (1 Chinese PDF, 33 pages), and Jascha Sohl-Dickstein’s talk at the 2026 Conference on Physics and AI (1 Chinese PDF, 23 pages). The published catalogue is `docs/data/catalog.json`. Course records live under `content/courses/`.
+The reader shell (HTML, CSS, and JavaScript) comes from [lecture-to-notes](https://github.com/ysyecust/lecture-to-notes). This repository publishes Ssali Jonathan’s FastAPI Beyond CRUD series (26 Chinese lecture PDFs, 777 pages), Lauren Tan’s standalone talk “All Code Is Slop (Except Mine)” (1 PDF, 29 pages), Corey Schafer’s FastAPI Tutorials (19 Chinese lecture PDFs, 433 pages), Zoran Petrovic’s OAuth 2 and OIDC course with Keycloak (1 merged Chinese PDF, 35 pages), Mitchell Hashimoto’s interview “How To Be A Great Engineer In The AI Era” (1 Chinese PDF, 20 pages), Matt Palmer’s interview with Lauren Tan on software factories (1 PDF, 20 pages), Matt Pocock’s live conversation with Robert C. Martin on software fundamentals in the age of AI (1 Chinese PDF, 12 pages), the Syntax interview with Lauren Tan / Poteto, “Poteto's secret to quality AI Code” (1 Chinese PDF, 10 pages), Andrew Kelley’s standalone talk “Making Systems Programming Accessible” (1 PDF, 23 pages), Matt Pocock’s walkthrough “Watch me ship a 21,000-line feature with mattpocock/skills” (1 PDF, 32 pages), Francesco Ciulla’s standalone talk “Rust is NOT hard to learn!” (1 PDF, 26 pages), Matt Pocock’s livestream with Poteto on shipping thousands of PRs a month at SpaceX (1 PDF, 16 pages), freeCodeCamp.org’s TanStack Router Course with Tapas Adhikary (1 Chinese PDF, 33 pages), Jascha Sohl-Dickstein’s talk at the 2026 Conference on Physics and AI (1 Chinese PDF, 23 pages), and Tailscale’s Infrastructure As Code series (4 Chinese lecture PDFs, 102 pages). The published catalogue is `docs/data/catalog.json`. Course records live under `content/courses/`.
 
 ## Clone and read locally
 
@@ -16,10 +16,10 @@ python3 -m http.server 8000 --directory docs
 
 Open [http://127.0.0.1:8000/](http://127.0.0.1:8000/).
 
-Before a pull request is merged, preview that branch instead of `main`. For the Jascha Sohl-Dickstein Physics and AI notes:
+Before a pull request is merged, preview that branch instead of `main`. For the Tailscale Infrastructure As Code notes:
 
 ```bash
-git clone --branch cursor/jascha-sohl-dickstein-physics-ai-fd16 https://github.com/wngtk/tech-study-notes.git
+git clone --branch cursor/infrastructure-as-code-c5c7 https://github.com/wngtk/tech-study-notes.git
 cd tech-study-notes
 python3 -m http.server 8000 --directory docs
 ```
@@ -244,6 +244,20 @@ This is a separate course, not a FastAPI lecture and not a paper. The YouTube ch
 | Video | https://youtu.be/3LZN2UUxDos |
 
 This is a separate talk, not a FastAPI lecture and not a paper. The speaker is Jascha Sohl-Dickstein of Anthropic; the YouTube channel is Stanford HAI. The cover records the publish date as 2026-06-30 and the length as 45:14 (2714 seconds). The catalogue stores that length as 45 minutes and the term as 2026. The PDF filename is English; `_zh` marks the Chinese notes. The catalogue and course record keep the Chinese display title from the first page. The `.tex`, `cover.jpg`, and `figures/` live under `content/courses/jascha-sohl-dickstein-physics-ai-2026/source/01_jascha_sohl_dickstein_physics_ai_2026/`, and the lecture item in `course.json` records `"tex": "source/01_jascha_sohl_dickstein_physics_ai_2026/jascha_sohl_dickstein_physics_ai_2026_zh.tex"`. Recompile from that directory with `xelatex jascha_sohl_dickstein_physics_ai_2026_zh.tex`.
+
+
+## Infrastructure As Code
+
+| Field | Value |
+| --- | --- |
+| Catalogue id | `infrastructure-as-code` |
+| Lectures | 4 |
+| Pages | 102 |
+| PDFs | `docs/pdfs/infrastructure_as_code_01_cloud_init_tailscale_zh.pdf` through `infrastructure_as_code_04_jellyfin_vps_caddy_tailscale_zh.pdf` |
+| Source course record | `content/courses/infrastructure-as-code/course.json` |
+| Playlist | https://www.youtube.com/playlist?list=PLbKN2w7aG8EIbpIcZ2iGGsFTIZ-zMqLOn |
+
+This is a separate course from the FastAPI series. The YouTube channel is Tailscale; the speaker is Alex. Lectures are listed in series order, Part 1 through Part 4, even though the playlist currently shows newest first. The four videos were published from 2024-08-02 to 2024-09-14. Lecture lengths in minutes are the video durations rounded to the nearest minute: 9, 15, 36, and 43. The catalogue stores `term: 2024`. The PDF filenames are English; `_zh` marks the Chinese notes. The catalogue and course record keep the Chinese display titles from the first page of each PDF.
 
 ## Lecture source files
 
