@@ -2,7 +2,7 @@
 
 Static study notes for [wngtk/tech-study-notes](https://github.com/wngtk/tech-study-notes). The site title is **Tony Study Notes**. Pages are served from the `docs/` directory so the same relative links work on a local Python web server and on the GitHub project site at `/tech-study-notes/`.
 
-The reader shell (HTML, CSS, and JavaScript) comes from [lecture-to-notes](https://github.com/ysyecust/lecture-to-notes). This repository publishes Ssali Jonathan’s FastAPI Beyond CRUD series (26 Chinese lecture PDFs, 777 pages), Lauren Tan’s standalone talk “All Code Is Slop (Except Mine)” (1 PDF, 29 pages), Corey Schafer’s FastAPI Tutorials (19 Chinese lecture PDFs, 433 pages), Zoran Petrovic’s OAuth 2 and OIDC course with Keycloak (1 merged Chinese PDF, 35 pages), Mitchell Hashimoto’s interview “How To Be A Great Engineer In The AI Era” (1 Chinese PDF, 20 pages), Matt Palmer’s interview with Lauren Tan on software factories (1 PDF, 20 pages), Matt Pocock’s live conversation with Robert C. Martin on software fundamentals in the age of AI (1 Chinese PDF, 12 pages), the Syntax interview with Lauren Tan / Poteto, “Poteto's secret to quality AI Code” (1 Chinese PDF, 10 pages), Andrew Kelley’s standalone talk “Making Systems Programming Accessible” (1 PDF, 23 pages), Matt Pocock’s walkthrough “Watch me ship a 21,000-line feature with mattpocock/skills” (1 PDF, 32 pages), Francesco Ciulla’s standalone talk “Rust is NOT hard to learn!” (1 PDF, 26 pages), and Matt Pocock’s livestream with Poteto on shipping thousands of PRs a month at SpaceX (1 PDF, 16 pages). The published catalogue is `docs/data/catalog.json`. Course records live under `content/courses/`.
+The reader shell (HTML, CSS, and JavaScript) comes from [lecture-to-notes](https://github.com/ysyecust/lecture-to-notes). This repository publishes Ssali Jonathan’s FastAPI Beyond CRUD series (26 Chinese lecture PDFs, 777 pages), Lauren Tan’s standalone talk “All Code Is Slop (Except Mine)” (1 PDF, 29 pages), Corey Schafer’s FastAPI Tutorials (19 Chinese lecture PDFs, 433 pages), Zoran Petrovic’s OAuth 2 and OIDC course with Keycloak (1 merged Chinese PDF, 35 pages), Mitchell Hashimoto’s interview “How To Be A Great Engineer In The AI Era” (1 Chinese PDF, 20 pages), Matt Palmer’s interview with Lauren Tan on software factories (1 PDF, 20 pages), Matt Pocock’s live conversation with Robert C. Martin on software fundamentals in the age of AI (1 Chinese PDF, 12 pages), the Syntax interview with Lauren Tan / Poteto, “Poteto's secret to quality AI Code” (1 Chinese PDF, 10 pages), Andrew Kelley’s standalone talk “Making Systems Programming Accessible” (1 PDF, 23 pages), Matt Pocock’s walkthrough “Watch me ship a 21,000-line feature with mattpocock/skills” (1 PDF, 32 pages), Francesco Ciulla’s standalone talk “Rust is NOT hard to learn!” (1 PDF, 26 pages), Matt Pocock’s livestream with Poteto on shipping thousands of PRs a month at SpaceX (1 PDF, 16 pages), and freeCodeCamp.org’s TanStack Router Course with Tapas Adhikary (1 Chinese PDF, 33 pages). The published catalogue is `docs/data/catalog.json`. Course records live under `content/courses/`.
 
 ## Clone and read locally
 
@@ -16,10 +16,10 @@ python3 -m http.server 8000 --directory docs
 
 Open [http://127.0.0.1:8000/](http://127.0.0.1:8000/).
 
-Before a pull request is merged, preview that branch instead of `main`. For the Poteto SpaceX livestream notes:
+Before a pull request is merged, preview that branch instead of `main`. For the TanStack Router Course notes:
 
 ```bash
-git clone --branch cursor/poteto-spacex-shipping-prs-1bc2 https://github.com/wngtk/tech-study-notes.git
+git clone --branch cursor/tanstack-router-course-notes-790e https://github.com/wngtk/tech-study-notes.git
 cd tech-study-notes
 python3 -m http.server 8000 --directory docs
 ```
@@ -214,6 +214,20 @@ This is a separate talk, not a FastAPI lecture and not a paper. The speaker is F
 | Video | https://www.youtube.com/watch?v=MN9dGgmLyso |
 
 This is a separate talk from the Syntax / Poteto interview already in the catalogue. The guest is Poteto, creator of pstack; the YouTube channel is Matt Pocock. The cover records the publish date as 2026-10-03 and the length as 1:05:36 (3936 seconds). The catalogue stores `duration_minutes: 65` and `term: 2026`. The PDF filename is English; `_zh` marks the Chinese notes. The catalogue and course record keep the Chinese display title `SpaceX 月均千级 PR 工程实践 — Poteto`.
+
+## TanStack Router Course
+
+| Field | Value |
+| --- | --- |
+| Catalogue id | `tanstack-router-course` |
+| Lectures | 1 |
+| Pages | 33 |
+| PDF | `docs/pdfs/tanstack_router_course_zh.pdf` |
+| Thumbnail | `docs/thumbnails/2c2a461c0e974efe.webp` |
+| Source course record | `content/courses/tanstack-router-course/course.json` |
+| Video | https://www.youtube.com/watch?v=P-UIf7V7gV0 |
+
+This is a separate course, not a FastAPI lecture and not a paper. The YouTube channel is freeCodeCamp.org; the course lecturer is Tapas Adhikary of tapaScript. The cover records the publish date as 2026-10-08 and the length as 1 hour 32 minutes 23 seconds (5543 seconds). The catalogue stores that length as 92 minutes and the term as 2026. The PDF filename is English; `_zh` marks the Chinese notes. The catalogue and course record keep the Chinese display title `TanStack Router 课程：Loader、认证与类型安全路由`.
 
 ## Lecture source files
 

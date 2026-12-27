@@ -303,6 +303,29 @@
       ],
       "term": "2026",
       "title": "SpaceX 月均千级 PR 工程实践 — Poteto"
+    },
+    {
+      "bundle_count": 0,
+      "description": "freeCodeCamp.org 发布、Tapas Adhikary 主讲的 TanStack Router 课程中文笔记：从路由树、布局与导航，到 Loader 数据加载、搜索参数、路由上下文、私有路由，以及数据变更与缓存刷新。",
+      "featured": false,
+      "id": "tanstack-router-course",
+      "institution": "freeCodeCamp.org（YouTube）",
+      "item_count": 1,
+      "item_ids": [
+        "tanstack-router-course-1-2c2a461c"
+      ],
+      "lecture_count": 1,
+      "page_count": 33,
+      "source_url": "https://www.youtube.com/watch?v=P-UIf7V7gV0",
+      "tags": [
+        "TanStack Router",
+        "React",
+        "loaders",
+        "authentication",
+        "type-safe routes"
+      ],
+      "term": "2026",
+      "title": "TanStack Router 课程：Loader、认证与类型安全路由"
     }
   ],
   "generated_at": "2026-11-15T14:15:00Z",
@@ -1406,15 +1429,35 @@
       "thumbnail": "thumbnails/546f49406fe614c3.webp",
       "title": "SpaceX 月均千级 PR 工程实践 — Poteto",
       "title_source": "source"
+    },
+    {
+      "bytes": 4527402,
+      "course_id": "tanstack-router-course",
+      "detected_title": "TanStack Router 课程：Loader、认证与类型安全路由",
+      "duration_minutes": 92,
+      "id": "tanstack-router-course-1-2c2a461c",
+      "instructor": "Tapas Adhikary",
+      "kind": "lecture",
+      "legacy_id": "",
+      "meta": "Tapas Adhikary · 92min · 33页",
+      "order": 1,
+      "pages": 33,
+      "pdf": "pdfs/tanstack_router_course_zh.pdf",
+      "sha256": "2c2a461c0e974efe3ea3f959de38ea1c303078bf75828128215b43b3ccfafd4c",
+      "source_label": "YouTube",
+      "source_url": "https://www.youtube.com/watch?v=P-UIf7V7gV0",
+      "thumbnail": "thumbnails/2c2a461c0e974efe.webp",
+      "title": "TanStack Router 课程：Loader、认证与类型安全路由",
+      "title_source": "first_page"
     }
   ],
   "papers": [],
   "schema_version": 1,
   "stats": {
-    "course_count": 12,
-    "lecture_count": 55,
-    "page_count": 1433,
+    "course_count": 13,
+    "lecture_count": 56,
+    "page_count": 1466,
     "paper_count": 0,
-    "pdf_bytes": 236424430
+    "pdf_bytes": 240951832
   }
 }
