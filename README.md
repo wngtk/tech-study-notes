@@ -98,9 +98,10 @@ This is a separate course from FastAPI Beyond CRUD. Lecture lengths in minutes a
 | PDF | `docs/pdfs/oauth2_oidc_keycloak_zh.pdf` |
 | Thumbnail | `docs/thumbnails/e5874261ff14c3ad.webp` |
 | Source course record | `content/courses/oauth2-oidc-keycloak/course.json` |
+| Lecture source | `content/courses/oauth2-oidc-keycloak/source/01_oauth2_oidc_keycloak/oauth2_oidc_keycloak_zh.tex` |
 | Video | https://www.bilibili.com/video/BV1J5v4BhEay/ |
 
-The 12 Bilibili parts were merged into one PDF, so this is one catalogue item and one course, like the standalone talk “All Code Is Slop”. The original lecturer is Zoran Petrovic; the Bilibili uploader is lmt831. The cover records the Bilibili upload date as 2025-12-29 and the combined length as about 44 minutes 29 seconds (2669 seconds). The catalogue stores that length as 44 minutes and the term as 2025. The PDF filename is English; the catalogue and course record keep the Chinese display title.
+The 12 Bilibili parts were merged into one PDF, so this is one catalogue item and one course, like the standalone talk “All Code Is Slop”. The original lecturer is Zoran Petrovic; the Bilibili uploader is lmt831. The cover records the Bilibili upload date as 2025-12-29 and the combined length as about 44 minutes 29 seconds (2669 seconds). The catalogue stores that length as 44 minutes and the term as 2025. The PDF filename is English; the catalogue and course record keep the Chinese display title. This course is the reference example for the per-lecture source layout: the `.tex`, `cover.jpg`, and `figures/` live under `content/courses/oauth2-oidc-keycloak/source/01_oauth2_oidc_keycloak/`, and the lecture item in `course.json` records `"tex": "source/01_oauth2_oidc_keycloak/oauth2_oidc_keycloak_zh.tex"`. Recompile from that directory with `xelatex oauth2_oidc_keycloak_zh.tex`.
 
 ## How To Be A Great Engineer In The AI Era
 
@@ -214,11 +215,42 @@ This is a separate talk, not a FastAPI lecture and not a paper. The speaker is F
 
 This is a separate talk from the Syntax / Poteto interview already in the catalogue. The guest is Poteto, creator of pstack; the YouTube channel is Matt Pocock. The cover records the publish date as 2026-10-03 and the length as 1:05:36 (3936 seconds). The catalogue stores `duration_minutes: 65` and `term: 2026`. The PDF filename is English; `_zh` marks the Chinese notes. The catalogue and course record keep the Chinese display title `SpaceX 月均千级 PR 工程实践 — Poteto`.
 
+## Lecture source files
+
+Published PDFs stay in `docs/pdfs/`. Recompilable notes sources, when available, live beside the course record and stay out of `docs/`, so GitHub Pages continues to serve only the reader, catalogue, PDFs, and thumbnails. The same relative `.tex` and figure paths can later feed a Next.js static web version.
+
+Use one self-contained directory per lecture, including single-lecture courses, so `cover.jpg` and `figures/` never collide:
+
+```text
+content/courses/<course-id>/
+  course.json
+  source/
+    01_<lecture-slug>/
+      <stem>.tex
+      cover.jpg
+      figures/
+    02_<lecture-slug>/
+      ...
+```
+
+Rules for each lecture folder:
+
+- Name the `.tex` file with the same English lowercase stem as the PDF in `docs/pdfs/`.
+- Keep `cover.jpg` only when the notes use that cover.
+- Put in `figures/` only the `.jpg` or `.png` images that `\includegraphics` actually references. `xelatex` does not natively read `.webp`; a later web build can optimize those images to WebP.
+- Use relative image paths only. Do not store private or local absolute paths.
+- Fix `\notedate` to a calendar date. Do not use `\today`.
+- Do not commit unreferenced frames, raw video or audio, `frames/`, `contact/`, or LaTeX build artifacts.
+
+On the matching lecture item in `content/courses/<course-id>/course.json`, the optional `"tex"` field points at that source, relative to the course directory, for example `"tex": "source/01_<slug>/<stem>.tex"`. Older courses may omit `"tex"`. `docs/data/catalog.json` and the reader do not require this field.
+
+The OAuth 2 and OIDC Keycloak notes are the reference example.
+
 ## Adding a course
 
 1. Create `content/courses/<course-id>/course.json`. Use the FastAPI course record as the field list: `id`, `title`, `institution`, `term`, `description`, `tags`, `source_url`, `featured`, and `items`.
-2. Each item needs `file`, `title`, `order`, `expected_pages`, `duration_minutes`, `instructor`, `source_url`, `source_label`, and `meta`. `file` is the PDF filename only.
-3. Copy the PDF into `docs/pdfs/` without rewriting it. Record the byte size and SHA-256.
+2. Each item needs `file`, `title`, `order`, `expected_pages`, `duration_minutes`, `instructor`, `source_url`, `source_label`, and `meta`. `file` is the PDF filename only. When lecture sources are included, also set the optional `"tex"` field as described above.
+3. Copy the PDF into `docs/pdfs/` without rewriting it. Record the byte size and SHA-256. If sources are included, place them under `content/courses/<course-id>/source/<nn>_<lecture-slug>/`, not under `docs/`.
 4. Add a WebP thumbnail at `docs/thumbnails/<sha256-prefix>.webp` when the catalogue item has a `thumbnail`.
 5. Add the course object and one item per lecture to `docs/data/catalog.json` (`schema_version` 1). A lecture item uses `kind: "lecture"`, plus `id`, `course_id`, `title`, `order`, `pages`, `bytes`, `sha256`, `pdf` (path relative to `docs/`, such as `pdfs/name.pdf`), `thumbnail`, `instructor`, `source_url`, `source_label`, and `meta`.
 6. Point the course’s `item_ids` at those item ids, in lecture order. Update `item_count`, `lecture_count`, `page_count`, and the top-level `stats` (`course_count`, `lecture_count`, `page_count`, `paper_count`, `pdf_bytes`).
@@ -238,4 +270,4 @@ The 提交 PDF page still links to the lecture-to-notes contribution guide. Mate
 
 ## Leave out
 
-Do not add skills, authoring models, video, caches, virtual environments, credentials, or private filesystem paths. Do not replace unrelated files already in the repository when importing another course.
+Do not add video, caches, virtual environments, credentials, private filesystem paths, unreferenced frames, or LaTeX build artifacts. Lecture `.tex` sources and the `.jpg` / `.png` figures they reference belong under `content/courses/<course-id>/source/`, not under `docs/`. Do not replace unrelated files already in the repository when importing another course.

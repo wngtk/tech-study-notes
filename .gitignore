@@ -1,0 +1,24 @@
+# LaTeX build artifacts
+*.aux
+*.log
+*.toc
+*.out
+*.fls
+*.fdb_latexmk
+*.synctex.gz
+*.nav
+*.snm
+*.bbl
+*.blg
+*.xdv
+
+# OS clutter
+.DS_Store
+
+# Raw media and extraction intermediates
+*.mp4
+*.mkv
+*.wav
+*.m4a
+frames/
+contact/
