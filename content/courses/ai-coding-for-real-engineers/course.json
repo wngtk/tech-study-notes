@@ -1,0 +1,39 @@
+{
+  "id": "ai-coding-for-real-engineers",
+  "title": "AI Coding for Real Engineers",
+  "institution": "Matt Pocock（AI Hero）",
+  "term": "2026",
+  "description": "Matt Pocock 的 AI Coding for Real Engineers 中文学习资料：速查手册覆盖最新工作流、全部 27 个 skill、上下文与 Smart Zone、AFK/Sandcastle、工程原则与提示词示例；详细参考与学习指南共 21 章，覆盖工程基础、环境准备、Grilling 到 Review/Retro 的完整工作流、Deep Modules、新项目、完整 skill 参考、19 步学习路径与提示词库。",
+  "tags": [
+    "AI agents",
+    "skills",
+    "Claude Code",
+    "workflow"
+  ],
+  "source_url": "https://www.aihero.dev/cohorts/ai-coding-for-real-engineers-m0k0w",
+  "featured": false,
+  "items": [
+    {
+      "file": "ai_coding_for_real_engineers_01_cheatsheet_zh.pdf",
+      "title": "AI Coding for Real Engineers 速查手册",
+      "order": 1,
+      "expected_pages": 13,
+      "duration_minutes": 0,
+      "instructor": "Matt Pocock",
+      "source_url": "https://www.aihero.dev/cohorts/ai-coding-for-real-engineers-m0k0w",
+      "source_label": "AI Hero",
+      "meta": "Matt Pocock · 13页"
+    },
+    {
+      "file": "ai_coding_for_real_engineers_02_detailed_guide_zh.pdf",
+      "title": "AI Coding for Real Engineers 详细参考与学习指南",
+      "order": 2,
+      "expected_pages": 40,
+      "duration_minutes": 0,
+      "instructor": "Matt Pocock",
+      "source_url": "https://www.aihero.dev/cohorts/ai-coding-for-real-engineers-m0k0w",
+      "source_label": "AI Hero",
+      "meta": "Matt Pocock · 40页"
+    }
+  ]
+}
