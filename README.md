@@ -2,7 +2,7 @@
 
 Static study notes for [wngtk/tech-study-notes](https://github.com/wngtk/tech-study-notes). The site title is **Tony Study Notes**. Pages are served from the `docs/` directory so the same relative links work on a local Python web server and on the GitHub project site at `/tech-study-notes/`.
 
-The reader shell (HTML, CSS, and JavaScript) comes from [lecture-to-notes](https://github.com/ysyecust/lecture-to-notes). This repository publishes Ssali Jonathan’s FastAPI Beyond CRUD series (26 Chinese lecture PDFs, 777 pages), Lauren Tan’s standalone talk “All Code Is Slop (Except Mine)” (1 PDF, 29 pages), Corey Schafer’s FastAPI Tutorials (19 Chinese lecture PDFs, 433 pages), Zoran Petrovic’s OAuth 2 and OIDC course with Keycloak (1 merged Chinese PDF, 35 pages), Mitchell Hashimoto’s interview “How To Be A Great Engineer In The AI Era” (1 Chinese PDF, 20 pages), Matt Palmer’s interview with Lauren Tan on software factories (1 PDF, 20 pages), Matt Pocock’s live conversation with Robert C. Martin on software fundamentals in the age of AI (1 Chinese PDF, 12 pages), the Syntax interview with Lauren Tan / Poteto, “Poteto's secret to quality AI Code” (1 Chinese PDF, 10 pages), Andrew Kelley’s standalone talk “Making Systems Programming Accessible” (1 PDF, 23 pages), Matt Pocock’s walkthrough “Watch me ship a 21,000-line feature with mattpocock/skills” (1 PDF, 32 pages), Francesco Ciulla’s standalone talk “Rust is NOT hard to learn!” (1 PDF, 26 pages), Matt Pocock’s livestream with Poteto on shipping thousands of PRs a month at SpaceX (1 PDF, 16 pages), freeCodeCamp.org’s TanStack Router Course with Tapas Adhikary (1 Chinese PDF, 33 pages), Jascha Sohl-Dickstein’s talk at the 2026 Conference on Physics and AI (1 Chinese PDF, 23 pages), and Tailscale’s Infrastructure As Code series (4 Chinese lecture PDFs, 102 pages). The published catalogue is `docs/data/catalog.json`. Course records live under `content/courses/`.
+The reader shell (HTML, CSS, and JavaScript) comes from [lecture-to-notes](https://github.com/ysyecust/lecture-to-notes). This repository publishes Ssali Jonathan’s FastAPI Beyond CRUD series (26 Chinese lecture PDFs, 777 pages), Lauren Tan’s standalone talk “All Code Is Slop (Except Mine)” (1 PDF, 29 pages), Corey Schafer’s FastAPI Tutorials (19 Chinese lecture PDFs, 433 pages), Zoran Petrovic’s OAuth 2 and OIDC course with Keycloak (1 merged Chinese PDF, 35 pages), Mitchell Hashimoto’s interview “How To Be A Great Engineer In The AI Era” (1 Chinese PDF, 20 pages), Matt Palmer’s interview with Lauren Tan on software factories (1 PDF, 20 pages), Matt Pocock’s live conversation with Robert C. Martin on software fundamentals in the age of AI (1 Chinese PDF, 12 pages), the Syntax interview with Lauren Tan / Poteto, “Poteto's secret to quality AI Code” (1 Chinese PDF, 10 pages), Andrew Kelley’s standalone talk “Making Systems Programming Accessible” (1 PDF, 23 pages), Matt Pocock’s walkthrough “Watch me ship a 21,000-line feature with mattpocock/skills” (1 PDF, 32 pages), Francesco Ciulla’s standalone talk “Rust is NOT hard to learn!” (1 PDF, 26 pages), Matt Pocock’s livestream with Poteto on shipping thousands of PRs a month at SpaceX (1 PDF, 16 pages), freeCodeCamp.org’s TanStack Router Course with Tapas Adhikary (1 Chinese PDF, 33 pages), Jascha Sohl-Dickstein’s talk at the 2026 Conference on Physics and AI (1 Chinese PDF, 23 pages), Tailscale’s Infrastructure As Code series (4 Chinese lecture PDFs, 102 pages), and 课代表立正’s interview with Orca CEO 梁津晶 on managing hundreds of AI agents (1 Chinese PDF, 18 pages). The published catalogue is `docs/data/catalog.json`. Course records live under `content/courses/`.
 
 ## Clone and read locally
 
@@ -16,10 +16,10 @@ python3 -m http.server 8000 --directory docs
 
 Open [http://127.0.0.1:8000/](http://127.0.0.1:8000/).
 
-Before a pull request is merged, preview that branch instead of `main`. For the Tailscale Infrastructure As Code notes:
+Before a pull request is merged, preview that branch instead of `main`. For the Orca CEO interview notes:
 
 ```bash
-git clone --branch cursor/infrastructure-as-code-c5c7 https://github.com/wngtk/tech-study-notes.git
+git clone --branch cursor/orca-ceo-managing-ai-agents-d277 https://github.com/wngtk/tech-study-notes.git
 cd tech-study-notes
 python3 -m http.server 8000 --directory docs
 ```
@@ -258,6 +258,21 @@ This is a separate talk, not a FastAPI lecture and not a paper. The speaker is J
 | Playlist | https://www.youtube.com/playlist?list=PLbKN2w7aG8EIbpIcZ2iGGsFTIZ-zMqLOn |
 
 This is a separate course from the FastAPI series. The YouTube channel is Tailscale; the speaker is Alex. Lectures are listed in series order, Part 1 through Part 4, even though the playlist currently shows newest first. The four videos were published from 2024-08-02 to 2024-09-14. Lecture lengths in minutes are the video durations rounded to the nearest minute: 9, 15, 36, and 43. The catalogue stores `term: 2024`. The PDF filenames are English; `_zh` marks the Chinese notes. The catalogue and course record keep the Chinese display titles from the first page of each PDF. Each lecture has a recompilable source folder with the matching `.tex` stem, `cover.jpg`, and the `figures/` referenced by that `.tex`. The lecture items in `course.json` record the optional `"tex"` path. Recompile from a lecture directory with `xelatex` and the `.tex` filename, for example `xelatex infrastructure_as_code_01_cloud_init_tailscale_zh.tex`.
+
+
+## Orca CEO on managing hundreds of AI agents
+
+| Field | Value |
+| --- | --- |
+| Catalogue id | `orca-ceo-managing-hundreds-of-ai-agents` |
+| Lectures | 1 |
+| Pages | 18 |
+| PDF | `docs/pdfs/orca_ceo_managing_hundreds_of_ai_agents_zh.pdf` |
+| Thumbnail | `docs/thumbnails/98b3f4c4e9c9f167.webp` |
+| Source course record | `content/courses/orca-ceo-managing-hundreds-of-ai-agents/course.json` |
+| Video | https://youtu.be/LZlbXApG60E |
+
+This is a separate talk, not a FastAPI lecture and not a paper. The guest is 梁津晶 (Jinjing Liang), Orca CEO and founder; the YouTube channel is 课代表立正. The cover records the publish date as 2026-09-18 and the length as 01:06:53 (4013 seconds). The catalogue stores that length as 67 minutes and the term as 2026. The PDF filename is English; `_zh` marks the Chinese notes. The catalogue and course record keep the Chinese display title from the first page.
 
 ## Lecture source files
 

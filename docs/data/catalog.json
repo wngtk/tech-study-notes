@@ -373,6 +373,28 @@
       ],
       "term": "2024",
       "title": "Infrastructure As Code"
+    },
+    {
+      "bundle_count": 0,
+      "description": "课代表立正访谈 Orca 创始人梁津晶（Jinjing Liang）的中文笔记：从 ADE 与 Harness 的架构分层、数百 Agent 并行时的状态分诊与编排，到中立生态、订阅成本结构，以及借力增长的创业方法。",
+      "featured": false,
+      "id": "orca-ceo-managing-hundreds-of-ai-agents",
+      "institution": "课代表立正（YouTube）",
+      "item_count": 1,
+      "item_ids": [
+        "orca-ceo-managing-hundreds-of-ai-agents-1-98b3f4c4"
+      ],
+      "lecture_count": 1,
+      "page_count": 18,
+      "source_url": "https://youtu.be/LZlbXApG60E",
+      "tags": [
+        "AI agents",
+        "ADE",
+        "Orca",
+        "orchestration"
+      ],
+      "term": "2026",
+      "title": "硅谷 AI 高手如何管理数百个 Agent？Orca CEO 深度访谈笔记"
     }
   ],
   "generated_at": "2026-11-15T14:15:00Z",
@@ -1596,15 +1618,35 @@
       "thumbnail": "thumbnails/37c542b929b18a3b.webp",
       "title": "第 4 讲：用云 VPS 与 Caddy 随时随地远程访问 Jellyfin",
       "title_source": "first_page"
+    },
+    {
+      "bytes": 1148466,
+      "course_id": "orca-ceo-managing-hundreds-of-ai-agents",
+      "detected_title": "硅谷 AI 高手如何管理数百个 Agent？Orca CEO 深度访谈笔记",
+      "duration_minutes": 67,
+      "id": "orca-ceo-managing-hundreds-of-ai-agents-1-98b3f4c4",
+      "instructor": "梁津晶",
+      "kind": "lecture",
+      "legacy_id": "",
+      "meta": "梁津晶 · 67min · 18页",
+      "order": 1,
+      "pages": 18,
+      "pdf": "pdfs/orca_ceo_managing_hundreds_of_ai_agents_zh.pdf",
+      "sha256": "98b3f4c4e9c9f167ea7a35c93c11985b9150ac1941b02bff0f642f4fa014641c",
+      "source_label": "YouTube",
+      "source_url": "https://youtu.be/LZlbXApG60E",
+      "thumbnail": "thumbnails/98b3f4c4e9c9f167.webp",
+      "title": "硅谷 AI 高手如何管理数百个 Agent？Orca CEO 深度访谈笔记",
+      "title_source": "first_page"
     }
   ],
   "papers": [],
   "schema_version": 1,
   "stats": {
-    "course_count": 15,
-    "lecture_count": 61,
-    "page_count": 1591,
+    "course_count": 16,
+    "lecture_count": 62,
+    "page_count": 1609,
     "paper_count": 0,
-    "pdf_bytes": 268395121
+    "pdf_bytes": 269543587
   }
 }
