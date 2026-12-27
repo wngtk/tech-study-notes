@@ -1,0 +1,28 @@
+{
+  "id": "orca-ceo-managing-hundreds-of-ai-agents",
+  "title": "硅谷 AI 高手如何管理数百个 Agent？Orca CEO 深度访谈笔记",
+  "institution": "课代表立正（YouTube）",
+  "term": "2026",
+  "description": "课代表立正访谈 Orca 创始人梁津晶（Jinjing Liang）的中文笔记：从 ADE 与 Harness 的架构分层、数百 Agent 并行时的状态分诊与编排，到中立生态、订阅成本结构，以及借力增长的创业方法。",
+  "tags": [
+    "AI agents",
+    "ADE",
+    "Orca",
+    "orchestration"
+  ],
+  "source_url": "https://youtu.be/LZlbXApG60E",
+  "featured": false,
+  "items": [
+    {
+      "file": "orca_ceo_managing_hundreds_of_ai_agents_zh.pdf",
+      "title": "硅谷 AI 高手如何管理数百个 Agent？Orca CEO 深度访谈笔记",
+      "order": 1,
+      "expected_pages": 18,
+      "duration_minutes": 67,
+      "instructor": "梁津晶",
+      "source_url": "https://youtu.be/LZlbXApG60E",
+      "source_label": "YouTube",
+      "meta": "梁津晶 · 67min · 18页"
+    }
+  ]
+}
