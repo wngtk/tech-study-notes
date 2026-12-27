@@ -22,7 +22,8 @@
       "instructor": "Zoran Petrovic",
       "source_url": "https://www.bilibili.com/video/BV1J5v4BhEay/",
       "source_label": "Bilibili",
-      "meta": "Zoran Petrovic · 44min · 35页"
+      "meta": "Zoran Petrovic · 44min · 35页",
+      "tex": "source/01_oauth2_oidc_keycloak/oauth2_oidc_keycloak_zh.tex"
     }
   ]
 }
