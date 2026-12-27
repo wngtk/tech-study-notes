@@ -418,6 +418,28 @@
       ],
       "term": "2026",
       "title": "AI Coding for Real Engineers"
+    },
+    {
+      "bundle_count": 0,
+      "description": "Lauren Tan（@poteto）直播的中文笔记：如何高效运行 AI Agents / Grok Bot 而不烧光额度。以多智能体游戏开发为现场，整理十条管理原则，以及额度管理、验证、迭代循环、张力曲线与 pstack 工具。",
+      "featured": false,
+      "id": "lauren-tan-agents-masterclass",
+      "institution": "Lauren Tan（X）",
+      "item_count": 1,
+      "item_ids": [
+        "lauren-tan-agents-masterclass-1-9fbe3405"
+      ],
+      "lecture_count": 1,
+      "page_count": 35,
+      "source_url": "https://x.com/0xMortyx/status/2133607494563893559",
+      "tags": [
+        "AI agents",
+        "Grok Bot",
+        "pstack",
+        "multi-agent"
+      ],
+      "term": "2026",
+      "title": "高效运行 AI Agents 而不烧光额度 — Lauren Tan"
     }
   ],
   "generated_at": "2026-11-15T14:15:00Z",
@@ -1701,15 +1723,35 @@
       "thumbnail": "thumbnails/c9c09387410ec9c1.webp",
       "title": "AI Coding for Real Engineers 详细参考与学习指南",
       "title_source": "first_page"
+    },
+    {
+      "bytes": 5231683,
+      "course_id": "lauren-tan-agents-masterclass",
+      "detected_title": "课程笔记：高效运行 AI Agents 而不烧光额度",
+      "duration_minutes": 324,
+      "id": "lauren-tan-agents-masterclass-1-9fbe3405",
+      "instructor": "Lauren Tan",
+      "kind": "lecture",
+      "legacy_id": "",
+      "meta": "Lauren Tan · 324min · 35页",
+      "order": 1,
+      "pages": 35,
+      "pdf": "pdfs/lauren_tan_agents_masterclass_zh.pdf",
+      "sha256": "9fbe3405104e5d903b50c1a7adad56f9f2ad9965dc96f2068fa666fed5a4ec3c",
+      "source_label": "X",
+      "source_url": "https://x.com/0xMortyx/status/2133607494563893559",
+      "thumbnail": "thumbnails/9fbe3405104e5d90.webp",
+      "title": "高效运行 AI Agents 而不烧光额度 — Lauren Tan",
+      "title_source": "first_page"
     }
   ],
   "papers": [],
   "schema_version": 1,
   "stats": {
-    "course_count": 17,
-    "lecture_count": 64,
-    "page_count": 1662,
+    "course_count": 18,
+    "lecture_count": 65,
+    "page_count": 1697,
     "paper_count": 0,
-    "pdf_bytes": 270454286
+    "pdf_bytes": 275685969
   }
 }

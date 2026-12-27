@@ -1,0 +1,28 @@
+{
+  "id": "lauren-tan-agents-masterclass",
+  "title": "高效运行 AI Agents 而不烧光额度 — Lauren Tan",
+  "institution": "Lauren Tan（X）",
+  "term": "2026",
+  "description": "Lauren Tan（@poteto）直播的中文笔记：如何高效运行 AI Agents / Grok Bot 而不烧光额度。以多智能体游戏开发为现场，整理十条管理原则，以及额度管理、验证、迭代循环、张力曲线与 pstack 工具。",
+  "tags": [
+    "AI agents",
+    "Grok Bot",
+    "pstack",
+    "multi-agent"
+  ],
+  "source_url": "https://x.com/0xMortyx/status/2133607494563893559",
+  "featured": false,
+  "items": [
+    {
+      "file": "lauren_tan_agents_masterclass_zh.pdf",
+      "title": "高效运行 AI Agents 而不烧光额度 — Lauren Tan",
+      "order": 1,
+      "expected_pages": 35,
+      "duration_minutes": 324,
+      "instructor": "Lauren Tan",
+      "source_url": "https://x.com/0xMortyx/status/2133607494563893559",
+      "source_label": "X",
+      "meta": "Lauren Tan · 324min · 35页"
+    }
+  ]
+}
