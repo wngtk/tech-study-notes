@@ -1,0 +1,227 @@
+{
+  "id": "stanford-cs329z",
+  "title": "Stanford CS329Z: Engineering AI Agents",
+  "institution": "Stanford University",
+  "term": "Autumn 2026",
+  "description": "斯坦福 CS329Z《Engineering AI Agents》（2026 秋季）中文讲义：Diyi Yang、Michael Ryan 与 John Yang 讲授如何工程化智能体系统，覆盖 RAG、工具调用、框架与编排、记忆与多智能体、数据与评估、安全、编码智能体与主动式智能体，并含 Terminal-Bench、Andrew Ng 炉边谈话与 SWE-bench 嘉宾讲座。",
+  "tags": [
+    "AI agents",
+    "RAG",
+    "evaluation",
+    "Stanford",
+    "CS329Z"
+  ],
+  "source_url": "https://cs329z.stanford.edu/",
+  "featured": true,
+  "items": [
+    {
+      "file": "01-cs329z-what-are-agentic-systems.pdf",
+      "title": "第 1 讲：什么是智能体系统？",
+      "order": 1,
+      "expected_pages": 52,
+      "duration_minutes": 70,
+      "instructor": "Diyi Yang",
+      "source_url": "https://www.youtube.com/watch?v=DGI4vucR71w",
+      "source_label": "YouTube",
+      "meta": "Diyi Yang · 70min · 52页"
+    },
+    {
+      "file": "02-cs329z-llms-for-builders.pdf",
+      "title": "第 2 讲：面向构建者的大语言模型：上下文工程",
+      "order": 2,
+      "expected_pages": 60,
+      "duration_minutes": 78,
+      "instructor": "Michael Ryan",
+      "source_url": "https://www.youtube.com/watch?v=Vr1NzH8bT44",
+      "source_label": "YouTube",
+      "meta": "Michael Ryan · 78min · 60页"
+    },
+    {
+      "file": "03-cs329z-rag.pdf",
+      "title": "第 3 讲：检索增强生成（RAG）：从 BM25 到智能体式 RAG",
+      "order": 3,
+      "expected_pages": 51,
+      "duration_minutes": 77,
+      "instructor": "Diyi Yang",
+      "source_url": "https://www.youtube.com/watch?v=psLc-46GqY0",
+      "source_label": "YouTube",
+      "meta": "Diyi Yang · 77min · 51页"
+    },
+    {
+      "file": "04-cs329z-tool-use-and-function-calling.pdf",
+      "title": "第 4 讲：工具使用与函数调用：从 Toolformer 到 MCP 与工具使用评估",
+      "order": 4,
+      "expected_pages": 57,
+      "duration_minutes": 79,
+      "instructor": "Diyi Yang",
+      "source_url": "https://www.youtube.com/watch?v=s0S38lz6O7M",
+      "source_label": "YouTube",
+      "meta": "Diyi Yang · 79min · 57页"
+    },
+    {
+      "file": "05-cs329z-frameworks-and-orchestration.pdf",
+      "title": "第 5 讲：框架与编排：DSPy、LangGraph 与 Temporal",
+      "order": 5,
+      "expected_pages": 59,
+      "duration_minutes": 77,
+      "instructor": "Michael Ryan",
+      "source_url": "https://www.youtube.com/watch?v=q0Q-Hy8TTps",
+      "source_label": "YouTube",
+      "meta": "Michael Ryan · 77min · 59页"
+    },
+    {
+      "file": "06-cs329z-agent-design-patterns-and-scaffolds.pdf",
+      "title": "第 6 讲：智能体设计模式与脚手架：ReAct、CodeAct 及其他",
+      "order": 6,
+      "expected_pages": 61,
+      "duration_minutes": 77,
+      "instructor": "Michael Ryan",
+      "source_url": "https://www.youtube.com/watch?v=JC_pLC5EX_w",
+      "source_label": "YouTube",
+      "meta": "Michael Ryan · 77min · 61页"
+    },
+    {
+      "file": "07-cs329z-agent-memory-architectures.pdf",
+      "title": "第 7 讲：智能体记忆架构：MemGPT 与记忆类型",
+      "order": 7,
+      "expected_pages": 61,
+      "duration_minutes": 79,
+      "instructor": "Michael Ryan",
+      "source_url": "https://www.youtube.com/watch?v=qh5tP6PBZ6U",
+      "source_label": "YouTube",
+      "meta": "Michael Ryan · 79min · 61页"
+    },
+    {
+      "file": "08-cs329z-multi-agent-systems.pdf",
+      "title": "第 8 讲：多智能体系统：更多智能体何时有益、何时有害",
+      "order": 8,
+      "expected_pages": 57,
+      "duration_minutes": 79,
+      "instructor": "Michael Ryan",
+      "source_url": "https://www.youtube.com/watch?v=TlX_ft_PQIM",
+      "source_label": "YouTube",
+      "meta": "Michael Ryan · 79min · 57页"
+    },
+    {
+      "file": "09-cs329z-optimization.pdf",
+      "title": "第 9 讲：优化 AI 智能体：提示与权重——GEPA、MIPRO、GRPO",
+      "order": 9,
+      "expected_pages": 68,
+      "duration_minutes": 81,
+      "instructor": "Michael Ryan",
+      "source_url": "https://www.youtube.com/watch?v=e_m99aR7_3Q",
+      "source_label": "YouTube",
+      "meta": "Michael Ryan · 81min · 68页"
+    },
+    {
+      "file": "10-cs329z-terminal-bench.pdf",
+      "title": "第 10 讲：客座讲座——Terminal-Bench：评估 AI 智能体",
+      "order": 10,
+      "expected_pages": 50,
+      "duration_minutes": 73,
+      "instructor": "Ryan Marten & Alex Shaw",
+      "source_url": "https://www.youtube.com/watch?v=7GW-9ug2nvw",
+      "source_label": "YouTube",
+      "meta": "Ryan Marten & Alex Shaw · 73min · 50页"
+    },
+    {
+      "file": "11-cs329z-what-data-do-agents-need.pdf",
+      "title": "第 11 讲：智能体需要什么样的数据？",
+      "order": 11,
+      "expected_pages": 56,
+      "duration_minutes": 85,
+      "instructor": "John Yang",
+      "source_url": "https://www.youtube.com/watch?v=HbgZFwWj4vY",
+      "source_label": "YouTube",
+      "meta": "John Yang · 85min · 56页"
+    },
+    {
+      "file": "12-cs329z-data-selection-and-quality.pdf",
+      "title": "第 12 讲：数据筛选与质量（为 AI 智能体准备更好的数据）",
+      "order": 12,
+      "expected_pages": 50,
+      "duration_minutes": 75,
+      "instructor": "John Yang",
+      "source_url": "https://www.youtube.com/watch?v=y2cwbmOy12U",
+      "source_label": "YouTube",
+      "meta": "John Yang · 75min · 50页"
+    },
+    {
+      "file": "13-cs329z-evaluation-and-benchmark-design.pdf",
+      "title": "第 13 讲：评估基础与基准设计（怎样评估 AI 智能体）",
+      "order": 13,
+      "expected_pages": 55,
+      "duration_minutes": 81,
+      "instructor": "John Yang",
+      "source_url": "https://www.youtube.com/watch?v=_iVIugwpiUI",
+      "source_label": "YouTube",
+      "meta": "John Yang · 81min · 55页"
+    },
+    {
+      "file": "14-cs329z-andrew-ng-fireside-chat.pdf",
+      "title": "第 14 讲：与 Andrew Ng 的炉边谈话（构建 AI 智能体）",
+      "order": 14,
+      "expected_pages": 19,
+      "duration_minutes": 71,
+      "instructor": "Andrew Ng & Diyi Yang",
+      "source_url": "https://www.youtube.com/watch?v=aDHf1r6ZZRA",
+      "source_label": "YouTube",
+      "meta": "Andrew Ng & Diyi Yang · 71min · 19页"
+    },
+    {
+      "file": "15-cs329z-llm-as-judge-and-eval-infra.pdf",
+      "title": "第 15 讲：LLM 作为裁判与评估基础设施",
+      "order": 15,
+      "expected_pages": 64,
+      "duration_minutes": 80,
+      "instructor": "John Yang",
+      "source_url": "https://www.youtube.com/watch?v=J61-q-mk9y0",
+      "source_label": "YouTube",
+      "meta": "John Yang · 80min · 64页"
+    },
+    {
+      "file": "16-cs329z-swe-bench.pdf",
+      "title": "第 16 讲：嘉宾讲座：SWE-bench 团队炉边谈话",
+      "order": 16,
+      "expected_pages": 25,
+      "duration_minutes": 82,
+      "instructor": "Carlos Jimenez, Alexander Wettig & John Yang",
+      "source_url": "https://www.youtube.com/watch?v=heiGKFgvJvk",
+      "source_label": "YouTube",
+      "meta": "Carlos Jimenez, Alexander Wettig & John Yang · 82min · 25页"
+    },
+    {
+      "file": "17-cs329z-agent-safety-and-guardrails.pdf",
+      "title": "第 17 讲：智能体安全与防护栏",
+      "order": 17,
+      "expected_pages": 57,
+      "duration_minutes": 77,
+      "instructor": "Diyi Yang",
+      "source_url": "https://www.youtube.com/watch?v=svGRZtwuUs4",
+      "source_label": "YouTube",
+      "meta": "Diyi Yang · 77min · 57页"
+    },
+    {
+      "file": "18-cs329z-coding-and-software-agents.pdf",
+      "title": "第 18 讲：编码与软件智能体",
+      "order": 18,
+      "expected_pages": 62,
+      "duration_minutes": 83,
+      "instructor": "John Yang",
+      "source_url": "https://www.youtube.com/watch?v=kx6314HoVPI",
+      "source_label": "YouTube",
+      "meta": "John Yang · 83min · 62页"
+    },
+    {
+      "file": "19-cs329z-proactive-agents.pdf",
+      "title": "第 19 讲：主动式智能体",
+      "order": 19,
+      "expected_pages": 54,
+      "duration_minutes": 62,
+      "instructor": "Diyi Yang",
+      "source_url": "https://www.youtube.com/watch?v=qGPH0rxoBwE",
+      "source_label": "YouTube",
+      "meta": "Diyi Yang · 62min · 54页"
+    }
+  ]
+}

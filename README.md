@@ -2,7 +2,7 @@
 
 Static study notes for [wngtk/tech-study-notes](https://github.com/wngtk/tech-study-notes). The site title is **Tony Study Notes**. Pages are served from the `docs/` directory so the same relative links work on a local Python web server and on the GitHub project site at `/tech-study-notes/`.
 
-The reader shell (HTML, CSS, and JavaScript) comes from [lecture-to-notes](https://github.com/ysyecust/lecture-to-notes). This repository publishes Ssali Jonathan’s FastAPI Beyond CRUD series (26 Chinese lecture PDFs, 777 pages), Lauren Tan’s standalone talk “All Code Is Slop (Except Mine)” (1 PDF, 29 pages), Corey Schafer’s FastAPI Tutorials (19 Chinese lecture PDFs, 433 pages), Zoran Petrovic’s OAuth 2 and OIDC course with Keycloak (1 merged Chinese PDF, 35 pages), Mitchell Hashimoto’s interview “How To Be A Great Engineer In The AI Era” (1 Chinese PDF, 20 pages), Matt Palmer’s interview with Lauren Tan on software factories (1 PDF, 20 pages), Matt Pocock’s live conversation with Robert C. Martin on software fundamentals in the age of AI (1 Chinese PDF, 12 pages), the Syntax interview with Lauren Tan / Poteto, “Poteto's secret to quality AI Code” (1 Chinese PDF, 10 pages), Andrew Kelley’s standalone talk “Making Systems Programming Accessible” (1 PDF, 23 pages), Matt Pocock’s walkthrough “Watch me ship a 21,000-line feature with mattpocock/skills” (1 PDF, 32 pages), Francesco Ciulla’s standalone talk “Rust is NOT hard to learn!” (1 PDF, 26 pages), Matt Pocock’s livestream with Poteto on shipping thousands of PRs a month at SpaceX (1 PDF, 16 pages), freeCodeCamp.org’s TanStack Router Course with Tapas Adhikary (1 Chinese PDF, 33 pages), Jascha Sohl-Dickstein’s talk at the 2026 Conference on Physics and AI (1 Chinese PDF, 23 pages), Tailscale’s Infrastructure As Code series (4 Chinese lecture PDFs, 102 pages), 课代表立正’s interview with Orca CEO 梁津晶 on managing hundreds of AI agents (1 Chinese PDF, 18 pages), Matt Pocock’s *AI Coding for Real Engineers* study notes (2 Chinese PDFs, 53 pages), and Lauren Tan’s Agents Masterclass livestream on running AI agents without burning credits (1 Chinese PDF, 35 pages). The published catalogue is `docs/data/catalog.json`. Course records live under `content/courses/`.
+The reader shell (HTML, CSS, and JavaScript) comes from [lecture-to-notes](https://github.com/ysyecust/lecture-to-notes). This repository publishes Ssali Jonathan’s FastAPI Beyond CRUD series (26 Chinese lecture PDFs, 777 pages), Lauren Tan’s standalone talk “All Code Is Slop (Except Mine)” (1 PDF, 29 pages), Corey Schafer’s FastAPI Tutorials (19 Chinese lecture PDFs, 433 pages), Zoran Petrovic’s OAuth 2 and OIDC course with Keycloak (1 merged Chinese PDF, 35 pages), Mitchell Hashimoto’s interview “How To Be A Great Engineer In The AI Era” (1 Chinese PDF, 20 pages), Matt Palmer’s interview with Lauren Tan on software factories (1 PDF, 20 pages), Matt Pocock’s live conversation with Robert C. Martin on software fundamentals in the age of AI (1 Chinese PDF, 12 pages), the Syntax interview with Lauren Tan / Poteto, “Poteto's secret to quality AI Code” (1 Chinese PDF, 10 pages), Andrew Kelley’s standalone talk “Making Systems Programming Accessible” (1 PDF, 23 pages), Matt Pocock’s walkthrough “Watch me ship a 21,000-line feature with mattpocock/skills” (1 PDF, 32 pages), Francesco Ciulla’s standalone talk “Rust is NOT hard to learn!” (1 PDF, 26 pages), Matt Pocock’s livestream with Poteto on shipping thousands of PRs a month at SpaceX (1 PDF, 16 pages), freeCodeCamp.org’s TanStack Router Course with Tapas Adhikary (1 Chinese PDF, 33 pages), Jascha Sohl-Dickstein’s talk at the 2026 Conference on Physics and AI (1 Chinese PDF, 23 pages), Tailscale’s Infrastructure As Code series (4 Chinese lecture PDFs, 102 pages), 课代表立正’s interview with Orca CEO 梁津晶 on managing hundreds of AI agents (1 Chinese PDF, 18 pages), Matt Pocock’s *AI Coding for Real Engineers* study notes (2 Chinese PDFs, 53 pages), Lauren Tan’s Agents Masterclass livestream on running AI agents without burning credits (1 Chinese PDF, 35 pages), and Stanford CS329Z: Engineering AI Agents, Autumn 2026 (19 Chinese lecture PDFs, 1018 pages). The published catalogue is `docs/data/catalog.json`. Course records live under `content/courses/`.
 
 ## Clone and read locally
 
@@ -16,10 +16,10 @@ python3 -m http.server 8000 --directory docs
 
 Open [http://127.0.0.1:8000/](http://127.0.0.1:8000/).
 
-Before a pull request is merged, preview that branch instead of `main`. For the Lauren Tan Agents Masterclass notes:
+Before a pull request is merged, preview that branch instead of `main`. For the Stanford CS329Z notes:
 
 ```bash
-git clone --branch cursor/lauren-tan-agents-masterclass-d7c3 https://github.com/wngtk/tech-study-notes.git
+git clone --branch cursor/cs329z-engineering-ai-agents-f3ca https://github.com/wngtk/tech-study-notes.git
 cd tech-study-notes
 python3 -m http.server 8000 --directory docs
 ```
@@ -305,6 +305,21 @@ These are Chinese study notes for Matt Pocock’s AI Hero course *AI Coding for 
 | Video | https://x.com/0xMortyx/status/2133607494563893559 |
 
 This is a separate talk from Lauren Tan’s other notes already in the catalogue. The speaker is Lauren Tan (@poteto). The source is an X post by Morty (@0xMortyx) that shares her Agents Masterclass livestream on running AI agents / Grok Bots without burning credits. The cover records the publish date as 2026-12-17 and the recording length as 5 hours 24 minutes, with the effective lecture ending at 04:24:20. The catalogue stores `duration_minutes: 324` and `term: 2026`. The PDF filename is English; `_zh` marks the Chinese notes. The catalogue and course record keep the Chinese display title `高效运行 AI Agents 而不烧光额度 — Lauren Tan`. The `.tex`, `cover.jpg`, and `figures/` live under `content/courses/lauren-tan-agents-masterclass/source/01_lauren_tan_agents_masterclass/`, and the lecture item in `course.json` records `"tex": "source/01_lauren_tan_agents_masterclass/lauren_tan_agents_masterclass_zh.tex"`. Recompile from that directory with `xelatex lauren_tan_agents_masterclass_zh.tex`.
+
+
+## Stanford CS329Z: Engineering AI Agents
+
+| Field | Value |
+| --- | --- |
+| Catalogue id | `stanford-cs329z` |
+| Lectures | 19 |
+| Pages | 1018 |
+| PDFs | `docs/pdfs/01-cs329z-what-are-agentic-systems.pdf` through `docs/pdfs/19-cs329z-proactive-agents.pdf` |
+| Source course record | `content/courses/stanford-cs329z/course.json` |
+| Course homepage | https://cs329z.stanford.edu/ |
+| Playlist | https://youtube.com/playlist?list=PLPRcF5HR02_U |
+
+This is the Autumn 2026 Stanford course taught by Diyi Yang, Michael Ryan, and John Yang. The YouTube playlist has 18 videos; Session 16 (SWE-bench) is linked from the course homepage. Lecture lengths in minutes are the cover durations rounded to the nearest minute. The catalogue stores `term: Autumn 2026`. The PDF filenames are the English lecture slugs. The catalogue and course record keep the Chinese display titles from each notes cover.
 
 ## Lecture source files
 
