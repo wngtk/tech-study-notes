@@ -1,0 +1,1402 @@
+\documentclass[a4paper]{article}
+
+\IfFileExists{ctex.sty}{
+  \usepackage[fontset=fandol]{ctex}
+}{
+  \usepackage{fontspec}
+  \XeTeXlinebreaklocale "zh"
+  \XeTeXlinebreakskip = 0pt plus 1pt
+  \IfFontExistsTF{Noto Serif CJK SC}{\setmainfont{Noto Serif CJK SC}}{}
+}
+
+\usepackage{amsmath, amssymb}
+\usepackage{graphicx}
+\usepackage[margin=2.5cm]{geometry}
+\emergencystretch=3em
+\usepackage[most]{tcolorbox}
+\usepackage{etoolbox}
+\usepackage{listings}
+\usepackage{hyperref}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{subcaption}
+\usepackage{float}
+\usepackage{tikz}
+
+\newtcolorbox{knowledgebox}[1]{
+    enhanced, colback=blue!5!white, colframe=blue!75!black, colbacktitle=blue!75!black,
+    coltitle=white, fonttitle=\bfseries, title={#1}, attach boxed title to top left={yshift=-2mm, xshift=2mm},
+    boxrule=1pt, sharp corners
+}
+\newtcolorbox{importantbox}[1]{
+    enhanced, colback=yellow!10!white, colframe=yellow!80!black, colbacktitle=yellow!80!black,
+    coltitle=black, fonttitle=\bfseries, title={#1}, sharp corners
+}
+\newtcolorbox{warningbox}[1]{
+    enhanced, colback=red!5!white, colframe=red!75!black, colbacktitle=red!75!black,
+    coltitle=white, fonttitle=\bfseries, title={#1}, sharp corners
+}
+
+\lstset{
+    basicstyle=\ttfamily\small,
+    breaklines=true,
+    frame=single,
+    numbers=left,
+    numberstyle=\tiny\color{gray},
+    captionpos=b,
+    extendedchars=false
+}
+
+\newcommand{\vtag}{\protect\footnotemark}
+\newcommand{\srcnote}[1]{\footnotetext{视频画面时间区间：#1。若为裁剪图，时间区间仍对应原视频画面。}}
+
+\newcommand{\notetitle}{Stanford CS329Z 第 4 讲：\\[4pt] 工具使用与函数调用：\\[4pt] 从 Toolformer 到 MCP 与工具使用评估}
+\newcommand{\notesubtitle}{Engineering AI Agents · Tool Use \& Function Calling · Diyi Yang}
+\newcommand{\noteauthors}{lecture-to-notes}
+\newcommand{\notedate}{2026年12月26日}
+\newcommand{\videochannel}{Stanford Online}
+\newcommand{\videopublishdate}{2026 年秋季学期}
+\newcommand{\videoduration}{01:19:15}
+\newcommand{\videourl}{https://www.youtube.com/watch?v=s0S38lz6O7M}
+\newcommand{\videocoverpath}{cover.jpg}
+
+
+\begin{document}
+
+\begin{titlepage}
+\centering
+{\Large 课程笔记\par}
+\vspace{1.2cm}
+{\huge\bfseries \notetitle\par}
+\ifdefempty{\notesubtitle}{}{
+\vspace{0.3cm}
+{\large \notesubtitle\par}
+}
+\vspace{0.5cm}
+{\large \noteauthors\par}
+\vspace{0.3cm}
+{\large \notedate\par}
+\vspace{1.0cm}
+\includegraphics[width=0.82\textwidth,height=0.40\textheight,keepaspectratio]{\videocoverpath}\par
+\vfill
+\begin{tcolorbox}[width=0.9\textwidth, colback=black!2!white, colframe=black!60, sharp corners]
+\textbf{视频作者/频道}：\videochannel\par
+\textbf{发布日期}：\videopublishdate\par
+\textbf{视频时长}：\videoduration\par
+\textbf{视频链接}：\href{\videourl}{\nolinkurl{\videourl}}\par
+\textbf{官方讲义}：\href{https://web.stanford.edu/class/cs329z/slides/lecture04.pdf}{\nolinkurl{web.stanford.edu/class/cs329z/slides/lecture04.pdf}}
+\end{tcolorbox}
+\end{titlepage}
+
+\tableofcontents
+\newpage
+
+
+\section{导论：从 RAG 的边界走向工具使用}
+
+\subsection{本讲要回答的问题}
+
+上一讲讨论了检索增强生成（RAG）：系统先检索外部文档，再让语言模型根据检索到的内容作答。本讲先用几分钟回顾 RAG 在哪里会出错，然后转向一个更一般的问题：当语言模型自己算不对、没见过相关信息，或者根本接触不到所需的系统时，智能体应当怎样借助外部程序完成任务？这就是\textbf{工具使用}（tool use）。
+
+讲者把本讲的学习目标概括为四点：理解 LLM 为什么需要工具，理解模型如何学会调用工具，理解工具如何通过标准接口暴露给模型，以及理解如何评估工具使用。围绕这四点，本讲义按以下顺序展开：
+\begin{itemize}
+  \item RAG 的失败模式，以及它们为什么促使人们把“检索”推广为“使用工具”；
+  \item 工具的定义，以及工具使用覆盖的场景；
+  \item 让模型学会调用工具的早期方法：Toolformer 与 ToolkenGPT；
+  \item 把工具数量扩展到上千、上万个 API 的 ToolLLM 与 Gorilla，以及工具调用中的幻觉；
+  \item 从改变模型转向改变工具描述方式的标准接口：REST、函数调用与 MCP；
+  \item 评估工具使用的基准：BFCL、ToolBench 与 $\tau$-bench，以及工具使用的失败模式。
+\end{itemize}
+
+本讲与前后课程的关系也值得说明。第 1 讲把工具列为智能体的核心组件之一，第 2 讲讨论了面向智能体的结构化输出，第 3 讲讨论了 RAG。本讲把这三条线索接起来：结构化输出使模型能够按固定格式写出调用，RAG 是模型借助外部资源的一种形式，而工具使用把这种形式推广到计算器、数据库、浏览器和各种 API。课程主页为本讲列出的阅读材料是 Toolformer、Gorilla 和 MCP 规范，分别对应“学会调用”“扩展到大量 API”和“标准接口”三个部分。
+
+阅读时可以带着三个问题：模型在什么情况下需要借助外部程序；工具的用法是写进模型参数，还是写进工具的描述；以及怎样判断一次工具调用是正确的、可靠的。前两个问题分别对应本讲的学习式方法和标准接口，第三个问题对应最后的评估部分。
+
+\begin{knowledgebox}{课程事务}
+本讲开头的通知包括：Canvas 上提供了项目提案示例；Google、Tinker 与 Laude 提供了计算额度；作业 1 于当天发布；项目提案截止时间为 10 月 9 日（周五）。
+\end{knowledgebox}
+
+\subsection{本章小结}
+
+本讲的主线是一条从“模型内部能力”到“外部接口”的转变。前半部分讨论如何训练模型，让它自己决定何时调用哪个工具；后半部分讨论如何把工具描述成统一的接口，使任何模型都能在运行时发现并调用工具；最后讨论如何衡量这些调用是否正确、是否可靠。理解这条主线，需要先看清 RAG 暴露出的局限。
+
+\section{RAG 的收尾：检索增强在哪里会出错}
+
+\subsection{检索侧、阅读侧与循环侧的问题}
+
+RAG 是一种设计原则：在回答问题或完成任务的过程中进行检索，并用检索到的内容帮助完成当前任务。讲者提醒，除了上一讲介绍的算法，还要关注 RAG 失败的地方。官方讲义把这些问题分成三侧，如表~\ref{tab:rag-issues} 所示。
+
+\begin{table}[H]
+\centering
+\small
+\begin{tabular}{p{2.2cm}p{4.2cm}p{7.2cm}}
+\toprule
+位置 & 问题 & 含义 \\
+\midrule
+检索侧 & 召回上限（recall ceiling） & 缺失的证据限制了智能体 \\
+ & 索引过期（stale index） & 嵌入没有随内容更新 \\
+ & 权限泄露（permission leak） & 使用了智能体本无权访问的内容 \\
+\midrule
+阅读侧 & 迷失在中间（lost in the middle） & 位置偏差 \\
+ & 干扰（distraction） & 相似但无关的内容 \\
+ & 证据冲突（evidence conflict） & 来源之间或知识之间相互矛盾 \\
+\midrule
+循环侧 & 误差累积（compounding error） & 早期错误影响后续决策 \\
+ & 没有停止规则（no stopping rule） & 缺少明确的结束条件 \\
+ & 提示注入（prompt injection） & 检索到的文本操纵智能体 \\
+\bottomrule
+\end{tabular}
+\caption{RAG 的问题：检索侧、阅读侧与循环侧}
+\label{tab:rag-issues}
+\end{table}
+
+课堂上，讲者用几个例子解释了这张表。检索侧的权限泄露指智能体访问了它本不该访问的信息。阅读侧的证据冲突可以用“喝牛奶对健康有好处吗”来说明：检索结果里既有讲好处的文章，也有讲坏处的文章，智能体如何处理这些相互矛盾的证据是一个很大的挑战。循环侧的问题来自 RAG 本身的结构——检索、阅读、生成是一个复合系统，早期的错误会传递到后面的阶段；提示注入则是恶意行为者在检索文档中植入有害内容，从而破坏或影响 RAG 系统，讲者说明这一话题会在本季度后面专门讨论。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_01_issues_with_rag.jpg}
+\caption{RAG 的三类问题：检索侧的召回上限、索引过期与权限泄露，阅读侧的迷失在中间、干扰与证据冲突，循环侧的误差累积、缺少停止规则与提示注入\vtag}
+\end{figure}
+\srcnote{00:02:00--00:02:15}
+
+\subsection{迷失在中间：答案在上下文里，模型却忽略了它}
+
+讲者重点展开了“迷失在中间”这一现象。实验设置很简单：提示要求模型只根据给出的搜索结果，为问题写出高质量答案；上下文中放入多篇文档，其中只有一篇包含答案。图~\ref{fig:howmany} 中加粗的第 2 篇文档就是正确文档。由此引出两个问题：既然如此，为什么不把大量文档（在上下文窗口允许的情况下甚至是整个互联网）都交给问答系统？如果正确文档不在第 2 位，而是在第 13 位、第 43 位或序列中的其他位置，结果会不会改变？
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_02_how_many_documents.jpg}
+\caption{“我们能用多少篇文档？”的实验设置：问题、多篇检索文档与要求只根据搜索结果作答的提示，正确文档位于第 2 位\vtag}
+\end{figure}
+\srcnote{00:04:00--00:04:15}
+\label{fig:howmany}
+
+答案是会改变。图~\ref{fig:litm} 给出了经典的迷失在中间结果：多数曲线呈 U 形。正确文档位于序列开头或末尾时，模型很可能很好地利用它；正确文档位于序列中间时，性能变差。讲者把这种依赖位置的现象称为 RAG 中的\textbf{位置偏差}（position bias）。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.86\textwidth]{figures/fig_03_lost_in_the_middle_position.jpg}
+\caption{答案文档在上下文中的位置与问答准确率：曲线呈 U 形，中间位置的准确率最低（Liu+ 2023）\vtag}
+\end{figure}
+\srcnote{00:05:00--00:05:15}
+\label{fig:litm}
+
+幻灯片底部给出了两个参照数字：不做检索、只做闭卷问答时，GPT-3.5-Turbo 的最好成绩约为 56\%；如果只把相关文档交给模型（oracle 设置），最好成绩约为 88.5\%（讲者口述约为 88\%）。这说明 RAG 本身是有用的。但当相关文档落在中间时，性能甚至会退化到与不做检索相当的水平。正确内容明明在上下文中，模型却忽略了它。
+
+\subsection{更多文档不等于更好的结果}
+
+同一篇论文还考察了检索文档数量的影响。图~\ref{fig:manydocs} 中，黄色曲线是检索器性能，即答案出现在检索集合中的比例，它随文档数缓慢上升，在约 50 篇文档时达到约 90\%。其余曲线是阅读器的准确率：大多数阅读器在 10 到 20 篇文档之后就饱和在约 50\% 到 60\%，有的甚至下降。黄色曲线与其余曲线之间的差距说明，检索到的证据模型并不能全部用上。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_04_cannot_use_many_documents.jpg}
+\caption{检索器召回率（黄色）随文档数上升到约 90\%，而各阅读器的准确率在 10--20 篇文档后饱和\vtag}
+\end{figure}
+\srcnote{00:06:45--00:07:00}
+\label{fig:manydocs}
+
+因此，检索更多文档并不意味着更好的结果，需要谨慎选择文档数量，并配合重排序等手段。
+
+\begin{warningbox}{检索到了，不等于用上了}
+检索器的召回率随文档数上升到约 90\%，只说明答案更可能出现在检索集合中。阅读器的准确率在 10 到 20 篇文档后饱和在约 50\% 到 60\%，说明多出来的文档并没有被有效利用，反而可能带来位置偏差和干扰。评估 RAG 时，应把检索召回与最终回答质量分开衡量。
+\end{warningbox}
+
+\subsection{引用本身也会被幻觉}
+
+人们喜欢 RAG 的一个原因是它能给出证据和引用，这是早期应对幻觉的一种办法。但引用同样由 LLM 生成，因此引用本身也可能是幻觉：本应支持答案的引用可能是错的。讲者提到律师用 LLM 撰写诉讼文书、引用了看似可信但实际是幻觉的案例这一广为人知的情况。
+
+Liu et al.（2023）对生成式搜索引擎做了量化评估，结果见表~\ref{tab:citation}。在 1 到 5 分的量表上，用户感知效用和流畅度的平均值分别为 4.50 和 4.48，说明用户认为这些输出质量高、读起来流畅。但引用精确率的平均值只有 74.5，引用召回率的平均值只有 51.5。讲者解释说，精确率约为 75 意味着其余约四分之一的引用是伪造或幻觉的内容，也就是说，如果回答给出四条参考文献，其中一条可能是错的。
+
+\begin{table}[H]
+\centering
+\small
+\begin{tabular}{lcccc}
+\toprule
+系统 & 感知效用（$\uparrow$） & 流畅度（$\uparrow$） & 引用精确率（\%，$\uparrow$） & 引用召回率（\%，$\uparrow$） \\
+\midrule
+Bing Chat & 4.34 & 4.40 & 89.5 & 58.7 \\
+NeevaAI & 4.48 & 4.43 & 72.0 & 67.6 \\
+perplexity.ai & 4.56 & 4.51 & 72.7 & 68.7 \\
+YouChat & 4.62 & 4.59 & 63.6 & 11.1 \\
+\midrule
+平均 & 4.50 & 4.48 & 74.5 & 51.5 \\
+\bottomrule
+\end{tabular}
+\caption{生成式搜索引擎的感知效用、流畅度与引用精确率、召回率（Liu et al., 2023）}
+\label{tab:citation}
+\end{table}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_05_citation_hallucination.jpg}
+\caption{生成式搜索引擎的输出在感知效用和流畅度上得分较高，但引用精确率和召回率偏低\vtag}
+\end{figure}
+\srcnote{00:09:30--00:09:45}
+
+这个问题也出现在科研社区。讲者提到，GPTZero 分析了 4841 篇被 NeurIPS 2025 接收的论文，发现其中至少有 100 篇含有经确认的幻觉内容；类似问题也出现在学生的研究项目和课程项目中。讲者本人担任程序主席的 ICLR 当年也遇到了大量幻觉参考文献，会议因此采取了行动：对提交内容做 LLM 生成检测，自动抽取参考文献并与学术文献数据库和标准网络搜索比对，再由人工复核，凡确认含有幻觉参考文献的论文一律直接拒稿（desk reject）。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_06_hallucinated_references_iclr.jpg}
+\caption{GPTZero 对 NeurIPS 2025 接收论文的调查，以及 ICLR 关于处理幻觉参考文献的说明\vtag}
+\end{figure}
+\srcnote{00:11:00--00:11:15}
+
+\subsection{大海捞针：能处理长上下文，不等于能可靠地使用它}
+
+讲者最后介绍了“大海捞针”（needle in a haystack）测试：把一个事实放进长文档，改变文档长度和事实所在的深度，再以问答方式要求模型找出这个事实。图~\ref{fig:needle1} 测试的是较早的 Claude 2.1，横轴为 1 到 200K 的上下文长度，纵轴为事实在文档中的深度；绿色表示答对，红色表示答错。较短的上下文几乎全是绿色；上下文变长后红色增多，而且主要集中在文档顶部和中部，底部表现较好。也就是说，只要答案是模型刚刚读到的内容，它就能答对；如果答案离当前位置隔了若干文档，就可能答错。讲者认为这个结果令人意外：模型虽然能处理 200K 词元的上下文，却不能可靠地使用它。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_07_needle_claude21.jpg}
+\caption{Claude 2.1 200K 的大海捞针测试：上下文变长后，文档顶部和中部出现大量红色（答错）区域\vtag}
+\end{figure}
+\srcnote{00:11:45--00:12:00}
+\label{fig:needle1}
+
+对 GPT-4（128K） 做同样的测试，整体大多是绿色，但在约 73K 附近开始出现红色或黄色，讲者指出高亮框中的事实大约位于文档深度的 10\% 到 15\% 处。顶部和底部的事实仍然能被找到，长上下文的中部则是失败集中的地方，与迷失在中间是同一回事。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_08_needle_gpt4.jpg}
+\caption{GPT-4（128K） 的大海捞针测试：大部分为绿色，但在较长上下文的中部出现退化\vtag}
+\end{figure}
+\srcnote{00:13:45--00:14:00}
+
+\subsection{课堂问答：为什么会迷失在中间，RAG 还有替代方案吗}
+
+有学生问为什么会出现这种现象。讲者给出两点解释：从注意力角度看，位于序列较早位置的信息涉及长距离依赖，较难照顾到；此外，这似乎是一种位置偏差，就像人在信息很多时容易记住最近发生的事、忘记更早的事。讲者认为这表明模型不能可靠地使用上下文，并提到在后面讲记忆组件时还会看到类似现象。
+
+另一位学生问，如果需要外部知识，是否只能用 RAG。讲者强调，指出 RAG 的问题并不意味着 RAG 本身不好：检索本身也是一种工具使用。需要外部数据时，讲者仍然建议使用 RAG，但要针对具体任务做消融实验和有效性检查，确认没有受到位置偏差影响，检索内容是安全的，也没有被恶意注入。
+
+\subsection{本章小结}
+
+RAG 让模型使用没有记忆在参数中的外部知识，仍然是构建智能体时很有用的设计原则。但它在三个环节都可能失败：检索可能漏掉证据、使用过期索引或越权内容；阅读器会受位置影响，在长上下文中部忽略已经给出的答案，也会被相似但无关的内容干扰；引用由模型生成，本身也可能是幻觉。这些问题指向一个更一般的思路：检索只是模型借助外部资源的一种方式，接下来要问的是，模型还需要借助哪些外部程序，以及为什么。
+
+\section{为什么需要工具}
+
+\subsection{模型能解难题，却算不对乘法}
+
+讲者先回顾了 GPT-4 时期的一些现象：询问“美国现任总统是谁”，模型可能回答不知道；询问今天是星期几，模型也未必能答对，尽管它能解很难的数学题。讲者引用 Yejin Choi 教授演讲中的例子：让 GPT-4 计算 $999 \times 867$，得到的答案并不正确，而 GPT-4 在乘法上的准确率只有 59\%。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_09_gpt4_multiplication.jpg}
+\caption{GPT-4 计算 $999 \times 867$ 给出错误答案，乘法准确率只有 59\%\vtag}
+\end{figure}
+\srcnote{00:18:30--00:18:45}
+
+如果认为这只是 GPT-4 不够强，图~\ref{fig:o1mini} 换成了推理能力更强的 o1-mini。随着乘法位数增加，即使只有 4 位左右，图中也开始出现表示失败的红色。讲者指出，乘法本身并不难：人学会了两数相乘，通常很容易推广到更多位数，但早期模型在这里遇到了困难。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_10_o1mini_multiplication_heatmap.jpg}
+\caption{o1-mini 的乘法准确率热力图：位数增加后，失败（红色）区域增多\vtag}
+\end{figure}
+\srcnote{00:19:15--00:19:30}
+\label{fig:o1mini}
+
+这一趋势并不限于乘法。图~\ref{fig:complexity} 显示，在解谜题和动态规划任务上，随着问题规模增大，模型表现同样变差。讲者的解读是，模型在问题较小时表现不错，而随着所需步骤增多，准确率下降；这不像是某一个模型的缺陷。既然模型本身有能力，只是处理不了很复杂的任务，那么就可以考虑把这部分工作交给别的东西。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_11_complexity_multiplication_puzzle_dp.jpg}
+\caption{乘法、谜题与动态规划任务的零样本准确率随问题规模增大而下降（Dziri et al., 2023）\vtag}
+\end{figure}
+\srcnote{00:20:00--00:20:15}
+\label{fig:complexity}
+
+\subsection{三类缺口与对应的工具}
+
+讲者把 LLM 单独工作时不够用的原因归纳为三类，每一类都有对应的工具，见表~\ref{tab:why-tools}。
+
+\begin{table}[H]
+\centering
+\small
+\begin{tabular}{p{3.6cm}p{5.2cm}p{5.2cm}}
+\toprule
+缺口 & LLM 的局限 & 智能体可以借助的工具 \\
+\midrule
+LLM 算不出的东西 & 大规模算术 & 计算器、代码解释器 \\
+ & 多步逻辑推理 & 符号求解器、验证器 \\
+ & 精确、可验证的操作 & 确定性执行 \\
+\midrule
+LLM 训练时没见过的东西 & 长尾事实 & 网络搜索、检索 \\
+ & 训练截止之后的事件 & 实时 API、新闻源 \\
+ & 私有和专有数据 & 在内部语料上做 RAG \\
+\midrule
+LLM 接触不到的东西 & 非语言接口（如 API、数据库） & 函数调用、MCP \\
+ & 物理世界 & 浏览器、机器人 \\
+ & 实时状态（如时间、价格、传感器） & 时钟、传感器、市场数据 \\
+\bottomrule
+\end{tabular}
+\caption{为什么需要工具：三类缺口与智能体能借助的工具}
+\label{tab:why-tools}
+\end{table}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_12_why_tools.jpg}
+\caption{为什么需要工具：LLM 算不出、训练时没见过、接触不到的三类情况，以及智能体可以借助的工具\vtag}
+\end{figure}
+\srcnote{00:22:45--00:23:00}
+
+课堂上，讲者逐类举例。如果模型做不好三位数乘三位数，可以给它一个计算器；如果它不容易写出动态规划，可以让它写代码；也可以借助其他研究领域已有的符号求解器和验证器。对于训练语料中没有的内容，例如“今天帕洛阿尔托的天气如何”，可以使用检索、RAG、网络搜索、新闻源和实时 API，也可以在公司内部语料上做 RAG。对于非语言接口，可以通过函数调用、API 和 MCP 让智能体访问；智能体还可以使用浏览器、操作机器人。
+
+讲者还提到，早期关于什么才算智能体的讨论中，系统是否会使用工具是一个重要的区分因素。
+
+三类缺口也对应三种不同的失败原因。算不出的问题，根源在于模型是通过预测下一个词元来生成答案的，多位数乘法和多步推理需要的精确中间步骤越多，出错的机会也越多；没见过的问题，根源在于训练数据有截止时间，也不包含私有数据；接触不到的问题，根源在于模型本身只能读写文本，无法直接读取时钟、传感器或数据库。工具分别针对这三种原因：用确定性程序保证计算精确，用检索和实时 API 补充信息，用函数接口连接模型原本接触不到的系统。
+
+这也解释了为什么检索可以被看作工具使用的一种。检索器接收查询、返回文档，本身就是一个外部程序的函数接口，与表~\ref{tab:scenarios} 中知识获取一类的 \texttt{retriever} 相同。因此，上一节讨论的 RAG 局限并不会因为引入工具而消失：如果智能体把检索当作工具来调用，阅读器的位置偏差和引用幻觉仍然需要检查。
+
+\subsection{本章小结}
+
+LLM 的短板可以归为三类：算不出需要精确、多步计算的问题；没见过长尾、截止之后或私有的信息；接触不到 API、物理世界和实时状态。工具使用的意义在于把这些工作交给擅长它们的外部程序，而模型负责决定调用什么、传入什么。要理解这种分工，先要明确“工具”在这里指什么。
+
+\section{什么是工具}
+
+\subsection{外部程序的函数接口}
+
+讲者说明，这里讨论的工具不是汽车这类现实世界中的工具，而是 LLM 使用的工具。课件引用 Wang et al.（2024）的定义：
+
+\begin{importantbox}{LLM 使用的工具}
+LLM 使用的工具是一个\textbf{函数接口}，它连接一个在 LLM \textbf{外部}运行的计算机程序；LLM 通过生成函数调用和输入参数来使用这个工具。
+\end{importantbox}
+
+讲者强调了两个词。第一是“外部”：模型不需要自己完成任务，只需要写出工具调用的参数，由外部程序去执行。第二是“函数接口”：工具在模型面前表现为一个文本串，包含名称、签名和参数，模型要学会使用的正是这种文本形式的接口。由于 LLM 本来就是为处理文本而训练的，把工具使用也写成类似的文本格式，可能更容易奏效。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_13_what_are_tools.jpg}
+\caption{工具的定义：LLM 使用的工具是连接外部程序的函数接口，图中给出 \texttt{get\_time} 与计算器两个例子（Wang et al., 2024）\vtag}
+\end{figure}
+\srcnote{00:24:00--00:24:15}
+
+图中的例子体现了这一点：想知道现在几点，可以调用 \texttt{get\_time} 访问现实世界，得到下午 3:00；遇到容易算错的复杂计算，可以交给外部计算器，得到正确结果。
+
+\subsection{工具使用的五类场景}
+
+课件用一张表列出了工具使用的五类场景及其函数签名，见表~\ref{tab:scenarios}。
+
+\begin{table}[H]
+\centering
+\small
+\begin{tabular}{p{3.2cm}p{10.5cm}}
+\toprule
+类别 & 工具示例 \\
+\midrule
+知识获取 & \texttt{sql\_executor(query: str) -> answer: any}；\texttt{search\_engine(query: str) -> document: str}；\texttt{retriever(query: str) -> document: str} \\
+计算活动 & \texttt{calculator(formula: str) -> value: int | float}；\texttt{python\_interpreter(program: str) -> result: any}；\texttt{worksheet.insert\_row(row: list, index: int) -> None} \\
+与世界交互 & \texttt{get\_weather(city\_name: str) -> weather: str}；\texttt{get\_location(ip: str) -> location: str}；\texttt{calendar.fetch\_events(date: str) -> events: list}；\texttt{email.verify(address: str) -> result: bool} \\
+非文本模态 & \texttt{cat\_image.delete(image\_id: str) -> None}；\texttt{spotify.play\_music(name: str) -> None}；\texttt{visual\_qa(query: str, image: image) -> answer: str} \\
+专用语言模型 & \texttt{QA(question: str) -> answer: str}；\texttt{translation(text: str, language: str) -> text: str} \\
+\bottomrule
+\end{tabular}
+\caption{工具使用的五类场景及函数签名}
+\label{tab:scenarios}
+\end{table}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_14_scenarios_of_tool_use.jpg}
+\caption{工具使用的五类场景：知识获取、计算活动、与世界交互、非文本模态与专用语言模型\vtag}
+\end{figure}
+\srcnote{00:26:00--00:26:15}
+
+讲者解释，除了知识获取和计算，工具还可以与现实世界交互，例如查询天气、位置、日历和邮件；可以处理非文本模态，例如调用图像生成工具为任务生成表情包，而不必依赖模型自己生成图像。最后一类说明工具的定义很宽：过去训练好的模型，例如优秀的机器翻译系统，或者有人维护的词典，都可以作为工具使用。
+
+\subsection{一次工具调用长什么样}
+
+图~\ref{fig:basic} 用乘法例子展示了一次工具调用。面对“$17{,}423 \times 892$ 是多少”，模型写出 \texttt{calculate(17423 * 892)}，调用计算器，计算器返回 $15{,}541{,}316$。讲者指出，黄色高亮的部分就是工具调用：它是文本，并用特定的标记告诉模型这里需要调用计算器。右侧的天气例子类似：用户问今天天气如何，模型调用 \texttt{check\_weather}，访问外部服务或数据库，得到“今天晴”。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_15_basic_tool_use_examples.jpg}
+\caption{基本工具调用示例：左侧用 \texttt{calculate} 调用计算器完成乘法，右侧用 \texttt{check\_weather} 查询天气\vtag}
+\end{figure}
+\srcnote{00:27:45--00:28:00}
+\label{fig:basic}
+
+\subsection{课堂问答：类型检查、语义版本与模型自己造工具}
+
+一位听众提到，大约十年前的接口定义语言和分布式对象技术依靠类型检查保证接口调用正确，而现在的例子都是字符串，似乎放弃了类型检查，转而面对语义问题；那么语义的版本变化由谁负责？讲者回答，模型会在这方面出问题：由于依赖 AI 生成带有指定输入、参数和函数的字符串，而模型既然能幻觉出引用，也可能幻觉出这个字符串，外部类型检查就会失败。讲者把这列为工具使用的一大失败模式，后面会再讨论。
+
+另一位学生问，模型调用函数时，能否自己写 Python 代码、当场创建工具。讲者回答可以：如果模型足够聪明，发现为任务生成一个接口会更容易，它就可以当场生成工具，已有研究展示了这一点。但新工具同样会遇到幻觉等问题，也可能是模型记住了别人的工具并拿来使用。
+
+\subsection{本章小结}
+
+工具是外部程序的函数接口，模型以文本形式写出调用和参数，由外部程序执行。工具的范围从计算器、搜索引擎、数据库，到日历、邮件、图像工具，再到专用的问答和翻译模型。接下来的问题是：模型怎样知道何时使用工具、使用哪个工具、传入什么参数？讲者把这看作一个典型的机器学习问题，下一节介绍最早让模型自学工具使用的方法之一。
+
+\section{学习调用工具：Toolformer}
+
+\subsection{把工具调用变成学习问题}
+
+Toolformer（Schick et al., 2023）训练语言模型决定调用哪些 API、何时调用、传入什么参数，以及如何最好地利用返回结果。它采用自监督学习，每个 API 只需要少量示例。
+
+图~\ref{fig:toolformer} 右侧展示了早期工具调用的文本形式。讲者以其中一个例子说明：文本说在 14{,}000 名参与者中有 400 人通过了测试，模型要知道下一个词元是 29\%，就需要做计算，于是在文本中插入一个带两个参数的调用，计算 400 除以 14{,}000 得到 0.29，再把 0.29 作为下一个词元。另一个例子中，“The New England Journal of Medicine is a registered trademark of”之后适合调用问答系统，询问出版者是谁，得到 Massachusetts Medical Society，模型据此生成 MMS。由此产生的问题是：什么时候该提问，为什么在这里而不在那里，为什么用问答而不是翻译？这些都需要模型学会。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_16_toolformer_overview.jpg}
+\caption{Toolformer：语言模型自学决定调用哪些 API、何时调用、传入什么参数以及如何利用结果，右侧为插入 API 调用的文本示例\vtag}
+\end{figure}
+\srcnote{00:32:45--00:33:00}
+\label{fig:toolformer}
+
+Toolformer 只使用五个工具：问答系统、计算器、搜索引擎、翻译系统和日历。讲者对比说，今天的智能体可以使用成千上万个工具，但这是一个早期的想法。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_17_toolformer_candidate_tools.jpg}
+\caption{Toolformer 的五个候选工具：问答系统、计算器、搜索引擎、翻译系统与日历\vtag}
+\end{figure}
+\srcnote{00:34:00--00:34:15}
+
+方法的总体思路是：构造一个加入了 API 调用的新数据集，让每个普通句子都有带 API 调用的增强版本，然后用这个数据集微调 GPT-J（6B）。推理时，模型在合适的位置生成工具调用，并知道如何解析结果。这样，工具使用就被转化为一个学习问题。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_18_toolformer_method.jpg}
+\caption{Toolformer 方法总览：采样 API 调用、执行 API 调用、过滤 API 调用，得到带 API 调用的数据集\vtag}
+\end{figure}
+\srcnote{00:35:15--00:35:30}
+
+\subsection{第一步：采样 API 调用的位置与候选}
+
+一个句子有很多词，例如 “Pittsburgh is known as the Steel City”，在哪里插入 API 调用是一个设计选择。对输入 $\mathbf{x}$，先选出满足 $p_i > \tau_s$ 的位置 $i$，再在这些位置采样 API 调用候选 $c_i^1, c_i^2, \ldots, c_i^m$。位置概率定义为
+\[
+p_i = p_M\big(\texttt{<API>} \mid P(\mathbf{x}), x_{1:i-1}\big)
+\]
+\begin{itemize}
+  \item $p_i$：在位置 $i$ 插入 API 调用标记的概率；
+  \item $p_M$：语言模型 $M$ 给出的概率；
+  \item $\texttt{<API>}$：表示 API 调用开始的特殊标记；
+  \item $P(\mathbf{x})$：提示模型插入 API 调用的提示，课件示例为 “Your task is to add calls to a Question Answering API to a piece of text […]”；
+  \item $x_{1:i-1}$：位置 $i$ 之前的文本；
+  \item $\tau_s$：采样位置的概率阈值。
+\end{itemize}
+也就是说，选出那些模型认为最可能插入 API 调用的位置。确定位置后，再采样若干候选调用，因为同一位置可以调用问答系统、计算器或搜索引擎等不同工具。图~\ref{fig:sample} 中，候选 $c_i^1$ 是 “What other name is Pittsburgh known by?”，$c_i^2$ 是 “Which country is Pittsburgh in?”。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_19_toolformer_sample_api_calls.jpg}
+\caption{第一步：按位置概率 $p_i > \tau_s$ 选出插入位置，并采样 API 调用候选\vtag}
+\end{figure}
+\srcnote{00:36:45--00:37:00}
+\label{fig:sample}
+
+\subsection{第二步：执行 API 调用}
+
+接着执行这些 API 调用，并过滤掉那些不能降低后续词元损失 $L_i$ 的调用。图~\ref{fig:exec} 中，问答调用 $c_i^1$ 返回 $r_i^1 =$ “Steel City”，$c_i^2$ 返回 $r_i^2 =$ “United States”。所有执行都发生在外部系统中。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_20_toolformer_execute_api_calls.jpg}
+\caption{第二步：执行候选 API 调用，得到返回结果，例如问答调用返回 “Steel City”\vtag}
+\end{figure}
+\srcnote{00:37:45--00:38:00}
+\label{fig:exec}
+
+\subsection{第三步：用加权交叉熵过滤 API 调用}
+
+如果尝试了多个 API，它们都给出了执行结果，应该把哪一个当作训练数据？Toolformer 用损失来判断。首先定义从位置 $i$ 开始的加权交叉熵损失：
+\[
+L_i(\mathbf{z}) = -\sum_{j=i}^{n} w_{j-i} \cdot \log p_M\big(x_j \mid \mathbf{z}, x_{1:j-1}\big)
+\]
+\begin{itemize}
+  \item $L_i(\mathbf{z})$：在位置 $i$ 处以 $\mathbf{z}$ 为前缀条件时，后续词元的加权交叉熵损失；
+  \item $\mathbf{z}$：放在位置 $i$ 之前的条件内容，可以是空、只有 API 调用，或 API 调用加执行结果；
+  \item $x_j$：位置 $j$ 的词元，$x_{1:j-1}$ 是它之前的文本；
+  \item $n$：序列长度；
+  \item $w_{j-i}$：随距离 $j-i$ 衰减的权重，紧跟调用之后的词元权重更大，距离很远的词元权重很小。
+\end{itemize}
+
+然后比较这个损失的两个差值。带有 API 调用和执行结果时的损失为
+\[
+L_i^{+} = L_i\big(\mathbf{e}(c_i, r_i)\big)
+\]
+两个基线中较好的一个为
+\[
+L_i^{-} = \min\big(L_i(\varepsilon),\ L_i(\mathbf{e}(c_i, \varepsilon))\big)
+\]
+保留满足下式的 API 调用：
+\[
+L_i^{-} - L_i^{+} \geq \tau_f
+\]
+\begin{itemize}
+  \item $L_i^{+}$：同时给出 API 调用和执行结果时的损失；
+  \item $L_i^{-}$：不做 API 调用（$\varepsilon$ 表示空）与做了 API 调用但不给结果这两种情况中较小的损失；
+  \item $\mathbf{e}(c_i, r_i)$：把调用 $c_i$ 与结果 $r_i$ 写成文本的表示；
+  \item $\tau_f$：过滤阈值。
+\end{itemize}
+讲者的解释是：如果完整的工具调用比两个基线中较好的那个还能把损失降低到超过阈值，就保留这个 API 调用。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_21_toolformer_filter_api_calls.jpg}
+\caption{第三步：加权交叉熵损失，以及 $L_i^{+}$、$L_i^{-}$ 与过滤条件 $L_i^{-} - L_i^{+} \geq \tau_f$\vtag}
+\end{figure}
+\srcnote{00:39:45--00:40:00}
+
+\subsection{过滤示例：有用性 1.3 的计算}
+
+课件用 Pittsburgh 的例子给出了具体数值。损失衡量的是在给定前缀条件下生成 “the Steel City” 的负对数概率：
+\[
+L_\bullet(\text{PREFIX}) = -\log p(\text{the Steel City}, \mid \text{PREFIX})
+\]
+\begin{itemize}
+  \item $L_\bullet$：该位置后续文本的损失；
+  \item PREFIX：位置之前给出的前缀，三种情况的前缀不同。
+\end{itemize}
+
+\begin{table}[H]
+\centering
+\small
+\begin{tabular}{clp{8.6cm}c}
+\toprule
+情况 & 设置 & 前缀 & 损失 \\
+\midrule
+A & 不做 API 调用 & \texttt{(Pittsburgh is known as} & 2.5 \\
+B & 未执行的 API 调用 & \texttt{(Pittsburgh is known as [QA("What other name is Pittsburgh known by?") $\to$ ?)} & 2.1 \\
+C & 已执行的 API 调用 & \texttt{(Pittsburgh is known as [QA("What other name is Pittsburgh known by?") $\to$ Steel City)} & 0.8 \\
+\bottomrule
+\end{tabular}
+\caption{过滤示例中三种前缀条件下的损失}
+\label{tab:filter-example}
+\end{table}
+
+有用性就是过滤条件左边的差值：
+\[
+\text{Usefulness} = \min(L_A, L_B) - L_C = \min(2.5, 2.1) - 0.8 = 1.3
+\]
+\begin{itemize}
+  \item $L_A$、$L_B$、$L_C$：表~\ref{tab:filter-example} 中三种情况的损失；
+  \item $\min(L_A, L_B)$：两个基线中较好（较小）的损失。
+\end{itemize}
+损失越低越好。执行问答调用并给出答案后，损失降到 0.8，有用性为 1.3，因此保留这个问答调用。对其他 API 调用也可以这样计算，并选择损失最小的那个。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_22_toolformer_filter_example.jpg}
+\caption{过滤示例：不做调用、未执行调用与已执行调用的损失分别为 2.5、2.1 与 0.8，有用性为 1.3\vtag}
+\end{figure}
+\srcnote{00:40:45--00:41:00}
+
+\subsection{课堂问答：外部执行不可控怎么办}
+
+一位听众问，执行结果来自外部服务器，无法控制服务器的行为，例如可能拿到缓存的答案，这种方法有多可靠？\begin{warningbox}{过滤依赖外部执行的结果}
+Toolformer 判断一个调用是否有用，依据的是执行后返回的结果能否降低后续词元的损失。如果外部服务宕机、返回错误或格式不符，这个调用就会被判为无用，即使调用本身是合理的。基于损失的过滤因此受到外部执行质量的影响。
+\end{warningbox}
+
+讲者同意，所有调用都要由外部系统执行，再取回结果并评估结果的好坏。问答服务器可能宕机而什么也没返回，或者因为请求格式不对而得不到结果，返回一个错误或错误的数字，这些都是要付出的代价。讲者认为，这也是基于学习的方法未必最好的原因之一，后面会看到工具使用方式的演变。
+
+\subsection{有用性分数的例子}
+
+图~\ref{fig:useful} 给出了三段文本及其有用性分数。第一段插入日历调用，得到 “Thursday, March 9, 2017”，从而推出星期五是 3 月 10 日，有用性为 2.11；第二段插入计算器调用 \texttt{Calculator(735 / 499)}，得到 1.47，有用性为 1.59；第三段插入的问答调用对后文帮助不大，有用性为 $-1.23$。有用性分数由此决定某个 API 调用在某个位置是否有用。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_23_usefulness_scores.jpg}
+\caption{三段文本中 API 调用的有用性分数：2.11、1.59 与 $-1.23$\vtag}
+\end{figure}
+\srcnote{00:42:45--00:43:00}
+\label{fig:useful}
+
+\subsection{Toolformer 的结果}
+
+图~\ref{fig:tf-results} 比较了 GPT-J（6B）、Toolformer（6B）和 GPT-3（175B）在五类任务上的表现，数值见表~\ref{tab:tf-results}。
+
+\begin{table}[H]
+\centering
+\small
+\begin{tabular}{lccc}
+\toprule
+任务 & GPT-J（6B） & Toolformer（6B） & GPT-3（175B） \\
+\midrule
+事实补全 & 18.3 & 33.3 & 24.7 \\
+问答 & 25.3 & 31.0 & 39.3 \\
+数学 & 7.7 & 37.7 & 14.7 \\
+时间 & 4.0 & 27.0 & 1.0 \\
+多语言 & 11.0 & 11.0 & 4.0 \\
+\bottomrule
+\end{tabular}
+\caption{Toolformer 在五类任务上的结果}
+\label{tab:tf-results}
+\end{table}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_24_toolformer_results.jpg}
+\caption{GPT-J（6B）、Toolformer（6B）与 GPT-3（175B）在事实补全、问答、数学、时间与多语言任务上的结果\vtag}
+\end{figure}
+\srcnote{00:43:30--00:43:45}
+\label{fig:tf-results}
+
+讲者指出，Toolformer 基于 GPT-J 训练，规模比 GPT-3 小很多倍，但在数学、时间信息、事实补全和多语言任务上明显更好，说明会使用工具的模型可以超过大得多的模型。在问答任务上，GPT-3 的 39.3 仍高于 Toolformer 的 31.0。
+
+图~\ref{fig:gpt2} 进一步比较了不同规模的 GPT-2 模型在使用和不使用 Toolformer 时的表现。蓝色曲线是使用 Toolformer，红色曲线是不使用（禁用工具），虚线是 GPT-3。在 LAMA 和数学基准上，使用 Toolformer 的曲线明显高于不使用的曲线，并在较大规模时超过 GPT-3 的虚线；在问答基准上，使用 Toolformer 也更好，但仍低于 GPT-3。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_25_gpt2_with_without_toolformer.jpg}
+\caption{不同规模 GPT-2 模型使用 Toolformer（蓝）、禁用 Toolformer（红）与 GPT-3（虚线）在 LAMA、数学与问答基准上的比较\vtag}
+\end{figure}
+\srcnote{00:45:15--00:45:30}
+\label{fig:gpt2}
+
+\subsection{课堂问答：工具调用发生在词元流中还是智能体轮次之间}
+
+有学生问，现代智能体是在输出词元流中途切换到工具，还是在一个智能体轮次结束后决定使用工具、在另一个轮次输出？讲者回答，这里讨论的方式是在逐个生成词元时，某个词元可能触发工具使用，并把工具调用作为生成的一部分。后来的智能体系统则更像是先决定某个问题需要工具，检索一个工具，如果不行再换另一个，从而形成智能体使用工具的树状过程。
+
+\subsection{本章小结}
+
+Toolformer 把“何时调用、调用什么、传什么参数”变成数据构造问题：先按模型预测 API 标记的概率选出位置并采样候选，再在外部执行候选调用，最后用加权交叉熵比较“带结果的调用”和“不调用或无结果的调用”，只保留能明显降低后续词元损失的调用。这样得到的增强数据用于微调 GPT-J，使 6B 模型在多项任务上超过 175B 的 GPT-3。它的局限也很清楚：只有五个工具，而且依赖外部执行的结果。下一节介绍另一种把工具放进词元流的思路。
+
+\section{把工具看作词：ToolkenGPT}
+
+\subsection{工具词元与模式切换}
+
+由于工具调用与词、词元有很多联系，有研究提出把工具看作词。ToolkenGPT（Hao et al., 2024）把每个工具表示为一个词元，称为\textbf{工具词元}（toolken），并为它学习一个嵌入；一旦某个工具词元被触发，语言模型就补全该工具的参数，交给工具执行。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_26_toolkengpt_idea.jpg}
+\caption{ToolkenGPT：把每个工具表示为工具词元并学习嵌入，工具词元触发后由模型补全参数并执行工具\vtag}
+\end{figure}
+\srcnote{00:46:30--00:46:45}
+
+图中的例子是一道数学题。模型在推理过程中决定需要使用平方函数，于是预测出工具词元 \texttt{[square]}，切换到工具模式，根据示例补全参数 \texttt{<square>(16)}，执行得到 256，再把结果填回文本。讲者把这个过程概括为推理模式、工具模式和把结果放回的模式。
+
+\subsection{ToolkenGPT 的五步流程}
+
+课件把流程分成五步：
+\begin{enumerate}
+  \item \textbf{预测到工具词元}：LLM 预测下一个词元，它可能是普通词，也可能是工具词元；
+  \item \textbf{生成暂停}：上下文被移到一个新的提示中；
+  \item \textbf{工具模式提示}：新提示中放入 \texttt{[tool](args)} 语法的示例；
+  \item \textbf{填入参数}：由上下文学习完成这部分较容易的工作；
+  \item \textbf{工具执行}：返回值重新进入推理模式。
+\end{enumerate}
+讲者的概括是：模型一旦意识到需要调用工具，就暂停生成，完成工具计算，拿到结果后继续原来的生成。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_27_toolkengpt_framework.jpg}
+\caption{ToolkenGPT 框架：预测工具词元、暂停生成、构造工具模式提示、填入参数、执行工具并返回推理模式\vtag}
+\end{figure}
+\srcnote{00:47:15--00:47:30}
+
+\subsection{学习工具词元嵌入}
+
+训练时只学习工具词元的嵌入，模型其余部分不变。以 “the area is 256 square feet” 为例，原序列 $\mathbf{s}$ 中的结果 “256” 在目标序列 $\mathbf{s}'$ 中被替换：第一个结果词元的位置换成工具词元 \texttt{[square]}，其余结果词元标为 \texttt{[N/A]}，在损失中跳过。损失函数为
+\[
+\mathcal{L}(W_\tau) = \sum_{(\mathbf{s}, \mathbf{s}') \in \mathcal{D}} \sum_{i=1}^{N} -\log P(\mathbf{t}'_i \mid \mathbf{t}_{<i}) \cdot \mathbb{1}[\mathbf{t}'_i \neq \text{N/A}]
+\]
+\begin{itemize}
+  \item $\mathcal{L}(W_\tau)$：工具词元嵌入矩阵 $W_\tau$ 的训练损失；
+  \item $\mathcal{D}$：由原序列 $\mathbf{s}$ 与替换后的目标序列 $\mathbf{s}'$ 组成的训练数据，来自带有真实工具调用的数据集或合成数据；
+  \item $N$：序列长度；
+  \item $\mathbf{t}'_i$：目标序列中位置 $i$ 的词元，$\mathbf{t}_{<i}$ 是它之前的词元；
+  \item $\mathbb{1}[\mathbf{t}'_i \neq \text{N/A}]$：指示函数，只在非 \texttt{[N/A]} 的位置计入损失，因此损失只作用在工具词元的位置上。
+\end{itemize}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_28_learning_toolken_embeddings.jpg}
+\caption{学习工具词元嵌入：在第一个结果词元处预测工具词元，其余结果词元标为 N/A 并在损失中跳过\vtag}
+\end{figure}
+\srcnote{00:48:00--00:48:15}
+
+\subsection{单跳与多跳：工具序列仍然很难}
+
+图~\ref{fig:multihop} 比较了不同方法在 GSM8K-XL 和 FuncQA 上的结果，见表~\ref{tab:toolken}。
+
+\begin{table}[H]
+\centering
+\small
+\begin{tabular}{lccc}
+\toprule
+方法 & GSM8K-XL（4） & FuncQA（13）单跳 & FuncQA（13）多跳 \\
+\midrule
+0-shot ChatGPT & 0.17 & 0.55 & 0.09 \\
+CoT & 0.18 & 0.20 & 0.03 \\
+ReAct & 0.32 & 0.57 & 0.06 \\
+ToolkenGPT & \textbf{0.33} & \textbf{0.73} & \textbf{0.15} \\
+\bottomrule
+\end{tabular}
+\caption{ToolkenGPT 与基线在 GSM8K-XL 和 FuncQA 单跳、多跳设置上的结果}
+\label{tab:toolken}
+\end{table}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_29_toolkengpt_multi_hop.jpg}
+\caption{ToolkenGPT 在单跳与多跳工具使用上的结果，以及工具数量从 30 增加到 234 时的准确率变化\vtag}
+\end{figure}
+\srcnote{00:48:30--00:48:45}
+\label{fig:multihop}
+
+\textbf{多跳}指智能体依次使用一串工具，而不是只用一个。讲者指出，单跳结果如 0.73、0.55 相当高，而多跳结果只有 0.15、0.09、0.03 左右，表现很差。这说明早期工具使用的一大挑战是：如果智能体需要依次使用多个工具，任务会难得多。右侧曲线显示，当测试集中用到的关系（工具）数量从 30 增加到 234 时，各方法的准确率总体下降，其中监督训练的 ToolkenGPT 保持在较高水平。
+
+\subsection{课堂问答：为什么多跳很难，新工具出现怎么办}
+
+有学生问多跳为什么这么差。讲者给出两个原因：每一步都是一个自由度，步骤一多，可能的工具序列组合就非常庞大；训练所用的真实数据大多只包含单次工具调用，连续的工具使用在数据中代表性不足。讲者认为主要原因是搜索空间太大。
+
+\begin{knowledgebox}{单跳与多跳}
+单跳指完成任务只需要一次工具调用；多跳指智能体需要依次使用多个工具，前一次调用的结果会影响后续调用。ToolkenGPT 在 FuncQA 单跳上达到 0.73，在多跳上只有 0.15，说明工具序列的组合空间和训练数据的不足都会让多跳任务明显更难。
+\end{knowledgebox}
+
+另一位学生问，每天都有新工具出现，怎样知道哪些新工具值得训练、哪些更好？讲者说这个问题会在后面讨论标准接口时回答。
+
+\subsection{本章小结}
+
+ToolkenGPT 把工具当作词表中的新词元，只训练这些工具词元的嵌入，调用时暂停生成、补全参数、执行工具，再把结果放回文本。它说明工具调用可以完全融入词元预测，但多跳工具序列的成绩远低于单跳，而且新增工具需要学习新的嵌入。工具数量从五个增长到成百上千之后，如何扩展以及如何处理幻觉，是下一节的主题。
+
+\section{扩展到大量工具：ToolLLM 与 Gorilla}
+
+\subsection{ToolLLM：用合成数据覆盖 16k 以上的 API}
+
+Toolformer 只用了五个工具，而现实中的工具要多得多。ToolLLM（Qin et al., 2023）让 LLM 能够使用 16k 以上的 API：在 LLaMA 上微调得到 ToolLLaMA，并配备一个神经 API 检索器，为每条指令推荐合适的 API。讲者把这种方法看作现代的自监督或合成数据构造方式。
+
+数据构造分两步。首先从网上爬取大量 API。然后让 ChatGPT 扮演用户，针对这些工具写出可能触发工具调用的请求，生成输入和输出。接着再次让 ChatGPT 根据问题和可能用到的工具去解决问题；如果没有成功，就换一个工具再试。这样得到 ChatGPT 解决复杂用户查询的轨迹。这个数据集称为 \textbf{ToolBench}：用 AI 模拟用户查询，再用 AI 给出解决过程。
+
+有了这些轨迹，就可以做\textbf{蒸馏}：在 ChatGPT 的推理轨迹上对 LLaMA 做监督微调（SFT），得到能够调用工具的 ToolLLaMA。推理时，模型接收用户指令，检索相关 API，交给 ToolLLaMA，由它给出最终答案。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_30_toolllm_pipeline.jpg}
+\caption{ToolLLM 的数据构造、训练与推理流程：API 收集、指令生成、解决路径标注，SFT 得到 ToolLLaMA，推理时由 API 检索器推荐 API\vtag}
+\end{figure}
+\srcnote{00:53:00--00:53:15}
+
+\subsection{课堂问答：拿不到思考轨迹时如何蒸馏}
+
+有学生问，如果想在自己的领域训练较小的模型，让前沿模型完成任务并生成训练集，但前沿模型出于防止蒸馏的考虑关闭了思考轨迹，能否让模型输出它用过的所有工具，从而训练出规模不同但能力接近大模型的小模型？讲者先说明，这里说的蒸馏不是 Hinton 式的经典知识蒸馏，而是新一波的蒸馏：如果知道能力很强的模型如何解决问题，就可以通过 SFT 让小得多的模型获得相近的能力，并提到前沿模型提供商之间关于蒸馏的讨论。
+
+具体做法是构造合成数据：假设用户会提出涉及某组工具的问题，让 ChatGPT 写出这样的问题；然后给出问题和可用工具，让它解决问题。它在解决过程中描述“我要先做这个，再做那个”，这是解题过程，但不涉及模型内部的思考轨迹。经过多步构造得到训练集后，就可以在上面训练小得多的模型。
+
+\subsection{工具调用中的幻觉}
+
+工具数量增加后，出现了新的问题：模型会编造不存在的 API 或参数。图~\ref{fig:hallu} 的任务是用 Torch Hub 找一个把录音中的语音转成文本的 API。GPT-4 生成的调用中，模型名 \texttt{asr} 和 \texttt{source='local'} 都是错的，并不存在，也就是幻觉出了参数。Claude 调用了翻译模块 \texttt{WAV2VEC2\_ASR\_PIPELINE}，而用户要的是语音转文本，因此用错了库；讲者指出，当工具彼此相似时更容易出问题。正确的做法是到 Torch Hub 加载转录模型，如右侧 Gorilla 的输出。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_31_hallucination_in_tool_use.jpg}
+\caption{工具调用中的幻觉：GPT-4 编造了模型名和参数，Claude 调用了错误的库，Gorilla 给出了正确的转录模型调用\vtag}
+\end{figure}
+\srcnote{00:56:45--00:57:00}
+\label{fig:hallu}
+
+讲者提出，此前评估工具使用只看对或错，那么能否量化工具使用中的幻觉？Gorilla 给出了一种办法。
+
+\subsection{Gorilla：连接大量 API 的语言模型}
+
+Gorilla（Patil et al., 2023）来自 Berkeley，目标是把 LLM 与大量 API 连接起来。讲者说这里的“大量”指约 1{,}600 个，大约是 ToolLLM 的十分之一。数据来自 HuggingFace 的 Model Hub、PyTorch Hub 和 TensorFlow Hub，整理成 1645 个 JSON 格式的 API 调用，每条包含 \texttt{domain}、\texttt{framework}、\texttt{functionality}、\texttt{api\_name}、\texttt{api\_call}、\texttt{api\_arguments}、\texttt{environment\_requirements}、\texttt{example\_code}、\texttt{performance} 和 \texttt{description} 字段。其中来自 Torch Hub 的有 94 个，来自 TensorFlow Hub v2 的有 626 个（穷举），来自 HuggingFace 的每个领域取前 20 个、共 925 个。然后用 GPT-4 通过上下文自指令生成 16{,}450 对（指令，API）数据，用于训练 Gorilla-7B。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_32_gorilla_overview.jpg}
+\caption{Gorilla 总览：整理 API 文档为 JSON，用上下文自指令生成指令--API 对，训练 Gorilla，推理时可以零样本或借助检索\vtag}
+\end{figure}
+\srcnote{00:57:45--00:58:00}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_33_gorilla_data.jpg}
+\caption{Gorilla 的数据：1645 个 API 调用，来自 Torch Hub、TensorFlow Hub 与 HuggingFace，生成 16{,}450 对指令--API 数据\vtag}
+\end{figure}
+\srcnote{00:58:15--00:58:30}
+
+\subsection{检索感知训练}
+
+训练并不总是简单的。\begin{importantbox}{检索感知训练的目的}
+检索感知训练在指令微调时同时给出正确和错误的检索文档，使模型学会判断检索结果是否可靠：可靠时利用它，不可靠时忽略它。这样，推理时即使检索器返回低质量文档，模型也不至于照抄错误内容。
+\end{importantbox}
+
+如果只用提示中正确的文档训练，模型只会学会照抄给它的内容，一旦检索到错误文档，就会生成错误的调用。\textbf{检索感知训练}（retrieval aware training, RAT）在指令微调时同时引入正确和错误的检索结果，让模型学会使用或忽略检索上下文，从而对低质量检索保持稳健。
+
+推理时可以零样本，也可以借助检索。图~\ref{fig:rat} 中，用户说 “I want to see some cats dancing in celebration!”，信息检索器从 API 数据库中找到相关文档，Gorilla 据此生成 Stable Diffusion 的调用，执行后返回图像；用户看到的只是执行结果。讲者补充说，如今这些中间过程意味着大量词元和成本。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_34_retrieval_aware_training.jpg}
+\caption{检索感知训练：微调模型学会使用或忽略检索上下文，推理时可以零样本或借助检索\vtag}
+\end{figure}
+\srcnote{00:59:30--00:59:45}
+\label{fig:rat}
+
+\subsection{用 AST 子树匹配度量幻觉}
+
+如何评估一次 API 调用？字符串匹配过于严格，因为调用非常具体，例如版本号 1.1 与 10.1 完全不同。Gorilla 把生成的调用解析成抽象语法树（AST），再检查这棵树是否是真实 API 数据库所构建的树的子树。如果匹配，至少说明这是一个有效的 API 调用；如果不匹配，说明模型很可能幻觉出了数据库中不存在的 API；如果匹配但某个节点错误，则属于错误而不是幻觉。
+
+\begin{knowledgebox}{为什么不用字符串匹配}
+API 调用非常具体，版本号、参数顺序或写法上的差异都会让字符串匹配失败，即使调用在语义上是正确的。AST 只保留调用的结构，例如调用的是哪个库、哪个函数、哪些参数，因此可以把“调用了不存在的 API”这种幻觉与其他错误区分开。
+\end{knowledgebox}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_35_ast_subtree_matching.jpg}
+\caption{AST 子树匹配：把生成的 \texttt{torch.hub.load} 调用解析为语法树，检查它是否为 API 数据库语法树的子树\vtag}
+\end{figure}
+\srcnote{01:00:30--01:00:45}
+
+\subsection{Gorilla 的结果}
+
+图~\ref{fig:gorilla-res} 上排比较了配合 GPT 检索器时各模型在三个 API 库上的准确率，见表~\ref{tab:gorilla}。
+
+\begin{table}[H]
+\centering
+\small
+\begin{tabular}{lccccc}
+\toprule
+API 库 & LLaMA & GPT-3.5 & GPT-4 & Claude & Gorilla \\
+\midrule
+Torch Hub & 14.51 & 60.21 & 59.13 & 60.21 & 61.82 \\
+HuggingFace & 10.17 & 47.34 & 44.57 & 41.37 & 47.45 \\
+TensorFlow Hub & 15.62 & 65.59 & 43.94 & 55.62 & 64.96 \\
+\bottomrule
+\end{tabular}
+\caption{配合 GPT 检索器时各模型在三个 API 库上的准确率}
+\label{tab:gorilla}
+\end{table}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_36_gorilla_accuracy_hallucination.jpg}
+\caption{Gorilla 与基线的准确率，以及在零样本和不同检索器设置下准确率与幻觉率的关系\vtag}
+\end{figure}
+\srcnote{01:01:45--01:02:00}
+\label{fig:gorilla-res}
+
+讲者希望读者关注下排的散点图：横轴是 API 调用的幻觉率，纵轴是准确率。在零样本设置下，Gorilla 位于左上角，幻觉率低、准确率高；其他模型的幻觉率明显更高。在配合 BM25 检索器、GPT 检索器和 oracle 检索器的设置下，各模型的位置也有所不同。讲者认为，借助基于 AST 的评估可以看到，Gorilla 相比许多其他模型幻觉更低、准确率更高。
+
+\subsection{四种学习式工具使用框架的比较}
+
+课件用一张表总结了四种让模型学会使用工具的框架，见表~\ref{tab:learn-summary}。
+
+\begin{table}[H]
+\centering
+\small
+\begin{tabular}{p{2.2cm}p{2.6cm}p{3.0cm}p{2.8cm}p{3.0cm}}
+\toprule
+ & Toolformer & ToolkenGPT & ToolLLM & Gorilla \\
+\midrule
+工具调用的形式 & 文本 & 一个新词元 & ReAct 式轨迹 & 文本、API 调用代码 \\
+训练对象 & 模型（GPT-J 6B） & 嵌入 & 模型（LLaMA 7B） & 模型（LLaMA 7B） \\
+标签来源 & 自监督 & 真实或合成的调用 & ChatGPT 轨迹 & GPT-4 自指令 \\
+如何学会“何时调用” & 损失过滤 & 嵌入 & 微调 & 微调 \\
+如何学会“调用什么” & 微调 & 上下文学习 & 微调 & 微调 \\
+规模 & 5 个工具 & 234 个工具 & 16k 个 API & 1.6k 个 API \\
+\bottomrule
+\end{tabular}
+\caption{四种学习式工具使用框架的比较}
+\label{tab:learn-summary}
+\end{table}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_37_learning_to_use_tools_summary.jpg}
+\caption{Toolformer、ToolkenGPT、ToolLLM 与 Gorilla 在调用形式、训练对象、标签来源与规模上的比较\vtag}
+\end{figure}
+\srcnote{01:02:00--01:02:15}
+
+\subsection{本章小结}
+
+ToolLLM 和 Gorilla 都用强模型生成合成的指令和调用数据，再微调较小的模型，把工具规模从五个扩展到上千、上万个 API。Gorilla 进一步用检索感知训练应对错误的检索文档，并用 AST 子树匹配把幻觉与一般错误区分开。但这些方法都在改变模型以适应工具：每出现一个新 API，就可能需要重新训练模型或工具嵌入，成本很高。下一节讨论相反的思路：不改模型，而改工具的描述方式。
+
+\section{标准接口：REST、函数调用与 MCP}
+
+\subsection{从改变模型到改变工具的描述方式}
+
+讲者回顾说，前面介绍的都是学习方法，目标是让模型知道用哪个 API、在哪里用、用什么，以及如何取回结果。问题在于，新的 API 和工具每天都在出现，模型训练完成后，每引入一个新 API 就可能需要重新训练模型或重新训练嵌入，既昂贵又不够灵活。另一种思路是改变工具的描述方式，用某种通用格式规定工具，使任何模型都能在运行时与工具“对话”，知道有哪些工具、它们有哪些功能。讲者把这称为思维方式的转变，也是从学习视角转向工业界易用性视角，即\textbf{标准接口}。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_38_why_standard_interfaces.jpg}
+\caption{两种思路：改变模型以适应工具（Toolformer、ToolkenGPT、Gorilla），或改变工具的描述方式使任何模型都能使用（REST、函数调用、MCP）\vtag}
+\end{figure}
+\srcnote{01:04:00--01:04:15}
+
+\subsection{三代标准接口}
+
+讲者提到，围绕工具使用有很多讨论，甚至有人讨论是否应当重新设计互联网，使其对智能体友好，因为现有的许多 API 是面向人的。课件把标准接口分为三代，见表~\ref{tab:generations}。
+
+\begin{table}[H]
+\centering
+\small
+\begin{tabular}{p{2.4cm}p{3.8cm}p{4.0cm}p{4.2cm}}
+\toprule
+ & 面向人 & 面向模型 & 面向生态 \\
+\midrule
+接口 & REST API & 函数调用 & MCP \\
+\midrule
+特点 & 端点加文档；每个服务单独认证；LLM 必须阅读文档并手写请求；没有机器可读的契约 & 每个工具一个 JSON 模式；模型输出名称和参数；由外层程序校验并分发；模式写在代码库中 & 一个协议，任意客户端；服务器暴露工具、资源和提示；运行时发现；编写一次，在多个宿主中复用 \\
+\midrule
+示例 & \texttt{GET /v1/weather?city=SF} & \texttt{\{"name": "get\_weather", "arguments":\{"city": "SF"\}\}} & \texttt{tools/list} $\to$ \texttt{tools/call} \\
+\bottomrule
+\end{tabular}
+\caption{标准接口的三代：REST API、函数调用与 MCP}
+\label{tab:generations}
+\end{table}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_39_three_generations.jpg}
+\caption{标准接口的三代：面向人的 REST API、面向模型的函数调用与面向生态的 MCP\vtag}
+\end{figure}
+\srcnote{01:05:45--01:06:00}
+
+\begin{importantbox}{标准接口的核心转变}
+学习式方法把工具的用法写进模型参数或嵌入，新工具出现时往往需要重新训练。标准接口把工具的用法写进工具自身的描述，模型在运行时读取描述即可调用，因此同一个模型可以使用训练时没有见过的工具。
+\end{importantbox}
+
+讲者用一句通俗的话总结：REST 像是写给人看的英文文档，函数调用用 JSON 模式写成，便于模型阅读，MCP 则写成所有模型、所有应用都能复用的协议格式。
+
+\subsection{REST API：通过 HTTP 使用工具}
+
+REST API 大多通过 HTTP 请求使用。要查询今天斯坦福的天气，可以发送 GET 请求和 URL 查询；返回状态码 200 表示成功，并给出具体温度：
+
+\begin{lstlisting}[caption={REST API 查询天气的请求与响应}]
+GET   https://api.weather.com/v1/current?city=Stanford
+200   {"temp_f": 74, "conditions": "sunny"}
+\end{lstlisting}
+
+HTTP 的动作词汇很有限：GET 读取，POST 创建，PUT 更新，DELETE 删除。REST API 的局限在于，模型必须知道 URL、参数名和响应的形状。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_40_rest_api.jpg}
+\caption{REST API：通过 HTTP 的 GET 请求查询天气，返回 200 与 JSON 结果；动作为 GET、POST、PUT、DELETE\vtag}
+\end{figure}
+\srcnote{01:07:15--01:07:30}
+
+\subsection{函数调用：把工具写成 JSON 模式}
+
+第二代是函数调用。讲者认为这一概念由 OpenAI 在 2023 年夏季前后引入，之后许多公司沿用。核心想法是把工具以 JSON 模式的形式交给模型，因为 JSON 更容易处理；模型不再输出自由文本，而是给出工具名称和带类型的参数，再由代码执行并返回结果。
+
+\begin{lstlisting}[caption={函数调用：工具模式与模型输出}]
+Tool Schema                              Model Output
+{ "name": "get_weather",                 { "tool_call": {
+  "description": "Current weather",          "name": "get_weather",
+  "parameters": {                            "arguments": {"city": "Stanford"} } }
+    "type": "object",
+    "properties": {
+      "city": {"type": "string"} },
+    "required": ["city"] } }
+\end{lstlisting}
+
+对同一个查询，函数调用交给模型的是模式而不是 URL，模型的输出也是 JSON 格式。讲者还提到，早期这种 JSON 模式是一种很好的提示工程手段：直接提问很难得到正确结果，而要求模型以 JSON 格式返回输出，成功的机会更大。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_41_function_calling_schema.jpg}
+\caption{函数调用：左侧为 \texttt{get\_weather} 的工具模式，右侧为模型输出的 \texttt{tool\_call}\vtag}
+\end{figure}
+\srcnote{01:08:15--01:08:30}
+
+函数调用的局限在于，每个工具的模式写在使用它的代码里；如果出现新工具，或者换一个 API，JSON 模式就要重写，因此不易扩展。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_42_function_calling_limitation.jpg}
+\caption{函数调用的局限：为一个 API 编写的工具，换到下一个 API 时需要重写\vtag}
+\end{figure}
+\srcnote{01:09:00--01:09:15}
+
+\subsection{MCP：AI 应用与工具之间的标准协议}
+
+第三代是模型上下文协议（Model Context Protocol, MCP），它是任意 AI 应用与任意工具或数据源之间的一个协议。图~\ref{fig:mcp} 左侧是聊天界面（Claude Desktop、LibreChat）、IDE 和代码编辑器（Claude Code、Goose）以及其他 AI 应用，右侧是数据和文件系统（PostgreSQL、SQLite、GDrive）、开发工具（Git、Sentry 等）和效率工具（Slack、Google Maps 等），MCP 位于中间，两侧都是双向数据流。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_43_mcp_overview.jpg}
+\caption{MCP：AI 应用与数据源、工具之间的标准协议，两侧均为双向数据流\vtag}
+\end{figure}
+\srcnote{01:09:45--01:10:00}
+\label{fig:mcp}
+
+MCP 架构中有三个角色：
+\begin{itemize}
+  \item \textbf{MCP 宿主}（host）：用户使用的 AI 应用，例如 Claude Desktop；
+  \item \textbf{MCP 服务器}（server）：工具提供方，例如本地文件、数据库或远程服务；
+  \item \textbf{MCP 客户端}（client）：宿主为每个服务器创建的连接对象，每个服务器对应一个客户端，负责握手、处理工具列表、转发调用和返回结果。
+\end{itemize}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_44_mcp_architecture.jpg}
+\caption{MCP 架构：宿主中的四个客户端各自通过专用连接访问本地文件服务器、本地数据库服务器和远程服务器\vtag}
+\end{figure}
+\srcnote{01:10:45--01:11:00}
+
+图中有四个客户端，讲者强调这表示四条打开的连接，而不是四个用户。服务器 A 提供文件系统，服务器 B 处理数据库，客户端 3 和客户端 4 都连接到服务器 C。宿主不需要了解具体的文件或数据库格式，只需要会说 MCP 这门语言。
+
+\begin{knowledgebox}{客户端数量等于连接数量}
+MCP 客户端是宿主为某个服务器创建的连接对象，每个服务器对应一个客户端。图中的四个客户端表示四条打开的连接，而不是四个用户；同一个远程服务器也可以被多个客户端连接。
+\end{knowledgebox}讲者把它看作一层抽象。
+
+\subsection{工具发现：\texttt{tools/list}}
+
+建立连接后，怎样知道该用哪些工具？过去需要训练模型，找出损失最低的调用；在 MCP 中，只需要询问“你有哪些工具”，也就是 \texttt{tools/list}。服务器返回一个列表，每个工具都有名称、描述和 JSON 输入模式，模型根据描述判断是否要使用这个工具。
+
+\begin{lstlisting}[caption={MCP 工具发现：\texttt{tools/list} 请求与响应}]
+REQUEST
+{ "jsonrpc": "2.0", "id": 2,
+  "method": "tools/list",
+  "params": { "_meta": { ... } } }
+
+RESPONSE
+{ "id": 2, "result": { "tools": [
+  { "name": "weather_current",
+    "title": "Weather Information",
+    "description": "Current weather for a location",
+    "inputSchema": { "type": "object",
+      "properties": {
+         "location": {"type": "string"},
+         "units": {"enum": ["metric", "imperial"]} },
+      "required": ["location"] } },
+  { "name": "calculator_arithmetic", ... } ],
+  "ttlMs": 300000 } }
+\end{lstlisting}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_45_mcp_tools_list.jpg}
+\caption{MCP 工具发现 \texttt{tools/list}：服务器返回工具列表，每个工具包含名称、描述与 JSON 输入模式\vtag}
+\end{figure}
+\srcnote{01:11:45--01:12:00}
+
+\subsection{工具执行：\texttt{tools/call}}
+
+确定要用哪个工具后，通过 \texttt{tools/call} 告诉服务器“用这些参数运行这个工具”。\texttt{name} 指定列表中的某个工具，\texttt{arguments} 按该工具的输入模式填写；结果是一个内容数组，由宿主交回给 LLM。
+
+\begin{lstlisting}[caption={MCP 工具执行：\texttt{tools/call} 请求与响应}]
+REQUEST
+{ "jsonrpc": "2.0", "id": 3,
+  "method": "tools/call",
+  "params": {
+     "name": "weather_current",
+     "arguments": {
+       "location": "Stanford",
+       "units": "imperial" },
+     "_meta": { ... } } }
+
+RESPONSE
+{ "id": 3, "result": {
+     "content": [
+       { "type": "text",
+          "text": "Current weather in Stanford:
+           68F, partly cloudy, wind W 8 mph" }
+     ] } }
+\end{lstlisting}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_46_mcp_tools_call.jpg}
+\caption{MCP 工具执行 \texttt{tools/call}：按名称选择工具，按输入模式填写参数，结果以内容数组返回\vtag}
+\end{figure}
+\srcnote{01:12:00--01:12:15}
+
+讲者提醒，第一次看到这种格式的人可能会觉得复杂，担心要自己手写这些代码。实际上不需要：MCP 作为协议，这些细节可以由模型生成，人只负责高层的规格说明。
+
+\subsection{示例：把课程 LMS API 映射为 MCP 工具}
+
+课程的学习管理系统（LMS）提供 API，可以获取作业、提交记录和处理成绩。借助 FastMCP，可以把这个 REST API 转成 MCP 工具：读取 API 的 OpenAPI 规格，再由 \texttt{FastMCP.from\_openapi} 生成服务器。三条 REST 路由分别对应三个 MCP 工具：\texttt{GET /assignments} 对应 \texttt{list\_assignments}，\texttt{GET /submissions} 对应 \texttt{get\_submissions}，\texttt{POST /grade} 对应 \texttt{post\_grade}。智能体访问课程 LMS 时，先询问支持哪些工具，服务器回答支持列出作业、获取提交记录和提交成绩。
+
+\begin{lstlisting}[caption={用 FastMCP 从 OpenAPI 规格生成课程 MCP 服务器}]
+from fastmcp import FastMCP
+import httpx
+
+api = httpx.AsyncClient(
+    base_url="https://lms.stanford.edu/api/v1")
+
+spec = (await api.get("/openapi.json")).json()
+
+mcp = FastMCP.from_openapi(
+    openapi_spec=spec,
+    client=api,
+    name="Course MCP",
+)
+# -> list_assignments, get_submissions, post_grade
+\end{lstlisting}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_47_course_lms_mcp_tools.jpg}
+\caption{课程 LMS API 映射为 MCP 工具：三条 REST 路由对应 \texttt{list\_assignments}、\texttt{get\_submissions} 与 \texttt{post\_grade}，右侧为 FastMCP 代码\vtag}
+\end{figure}
+\srcnote{01:13:45--01:14:00}
+
+\subsection{入站与出站认证}
+
+任何人都可以构建访问课程网站的智能体，但提交成绩显然不应该对所有人开放。因此，在建立连接之外，还要控制谁能访问哪些工具。课程 MCP 服务器位于智能体和 LMS 的 REST API 之间：\textbf{入站}（inbound）检查智能体是否有权调用服务器，使用 \texttt{AGENT\_TOKEN}；\textbf{出站}（outbound）是服务器访问 LMS 时使用的 \texttt{LMS\_TOKEN}。讲者指出，智能体永远看不到 LMS 令牌，LMS API 也永远看不到智能体令牌，两者相互分离。
+
+\begin{warningbox}{能连接不等于有权限}
+MCP 让智能体能够发现并调用服务器暴露的工具，但发现工具并不意味着有权使用它。课程 LMS 的例子中，列出作业可以开放给更多调用方，提交成绩则需要入站认证限制；服务器访问 LMS 所用的出站令牌也不应暴露给智能体。
+\end{warningbox}这样，调用方只能使用被允许的工具，超出范围的操作由访问控制拦截。
+
+\begin{lstlisting}[caption={FastMCP 中分离的出站与入站认证}]
+import os, httpx
+from fastmcp import FastMCP
+from fastmcp.server.auth.providers.jwt import StaticTokenVerifier
+
+# outbound: server -> LMS
+api = httpx.AsyncClient(
+    base_url="https://lms.stanford.edu/api/v1",
+    headers={"Authorization":
+             f"Bearer {os.environ['LMS_TOKEN']}"})
+
+# inbound: agent -> server
+who_may_call = StaticTokenVerifier(tokens={
+    os.environ["AGENT_TOKEN"]: {"client_id": "ta-agent"}})
+
+mcp = FastMCP.from_openapi(openapi_spec=spec, client=api,
+                           name="Course MCP", auth=who_may_call)
+mcp.run(transport="http", port=8001)
+\end{lstlisting}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_48_inbound_outbound_auth.jpg}
+\caption{入站与出站认证：智能体用 \texttt{AGENT\_TOKEN} 访问课程 MCP 服务器，服务器用 \texttt{LMS\_TOKEN} 访问 LMS REST API\vtag}
+\end{figure}
+\srcnote{01:14:30--01:14:45}
+
+\subsection{本章小结}
+
+标准接口把工具使用的负担从训练模型转移到描述工具。REST 用 URL 和 HTTP 动作暴露端点，但要求调用方事先知道 URL、参数名和响应格式；函数调用用 JSON 模式描述工具，让模型输出结构化的名称和参数，但模式与具体应用绑定，换一个 API 就要重写；MCP 让服务器在运行时通过 \texttt{tools/list} 公布工具及其输入模式，客户端通过 \texttt{tools/call} 调用，同一个服务器可以被多个宿主复用，并能把入站和出站的凭证分开管理。接口统一之后，还需要回答最后一个问题：怎样衡量一个模型的工具使用做得好不好？
+
+\section{评估工具使用：BFCL、ToolBench 与 $\tau$-bench}
+
+\subsection{BFCL：伯克利函数调用排行榜}
+
+讲者在课程最后介绍了几个工具使用的数据集和评估方法。首先是 Berkeley 的函数调用排行榜 BFCL（Berkeley Function-Calling Leaderboard, Patil et al., 2025），它对不同模型的函数调用能力进行基准测试。课件展示了 2025 年 11 月的排行榜快照，按总体准确率、成本以及智能体式、多轮和单轮等类别列出模型成绩；快照中排名第一的是 Claude-Opus-4-5，总体准确率为 77.47。图~\ref{fig:bfcl-lb} 概括了 BFCL 的评估方式与数据集。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_49_bfcl.jpg}
+\caption{BFCL 的评估方式与数据集：基于 AST 的离线评估、函数执行评估、基于状态的多步多轮评估，以及相关性与无关性测试\vtag}
+\end{figure}
+\srcnote{01:16:00--01:16:15}
+\label{fig:bfcl-lb}
+
+BFCL 是评估 LLM 调用函数（也称工具调用）能力的评估框架。它的评估方式有三种：
+\begin{itemize}
+  \item 基于抽象语法树（AST）的离线评估；
+  \item 执行函数，进行面向真实场景的评估；
+  \item 基于状态的评估，用于多步和多轮函数调用。
+\end{itemize}
+它的数据集来自真实世界的使用场景，建立了不同的函数调用分类体系，覆盖 Python、C++、Java、SQL 等语言，并测试相关性和无关性：后者指给出的函数选项中没有一个与用户查询相关。讲者解释，这类测试检查模型在没有可用工具、无法处理请求时，是否知道如何拒绝，而不是硬给出某个查询或 API。
+
+\begin{importantbox}{拒绝也是正确的工具使用}
+如果给出的函数都不能满足用户请求，正确的行为是说明无法完成，而不是勉强调用一个不相关的函数。BFCL 的无关性测试专门检查这一点，它对应失败模式中“不需要工具时调用了工具”的情况。
+\end{importantbox}
+
+\subsection{BFCL 的示例：多函数、并行函数与相关性检测}
+
+图~\ref{fig:bfcl-ex} 给出三类示例。多函数场景中，用户问 “What is 2 + 3?”，可选函数有 \texttt{add(a, b)} 和 \texttt{mult(a, b)}，智能体应选择 \texttt{add(a=2, b=3)}。并行函数场景中，用户问 “What is (2+3) and (4+5)?”，智能体应同时给出 \texttt{add(a=2, b=3)} 和 \texttt{add(a=4, b=5)}。相关性检测场景中，用户问 “What is 2*3?”，但只有 \texttt{add(a, b)} 可用，智能体应回答请求是乘法，而只有加法可用。右侧的旭日图展示了 BFCL 的分类体系，包括单轮与多轮、并行调用、相关性等类别。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_50_bfcl_example_calls.jpg}
+\caption{BFCL 示例：多函数中选择正确函数，并行函数中一次给出多个调用，相关性检测中在没有合适工具时说明原因\vtag}
+\end{figure}
+\srcnote{01:16:45--01:17:00}
+\label{fig:bfcl-ex}
+
+\subsection{ToolBench：合成数据构造的多步工具使用}
+
+讲者再次提到 ToolBench：它从 RapidAPI 爬取 6000 多个真实世界的 API，并整理涉及这些 API 的真实人类指令，再用合成数据构造的方式得到 ChatGPT 解决用户查询的过程，用来衡量系统能否正确使用工具。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_51_toolbench.jpg}
+\caption{ToolBench / ToolLLM：从 RapidAPI 爬取 6000 多个真实 API，构造数据并训练 ToolLLaMA，推理时检索 API 并评估\vtag}
+\end{figure}
+\srcnote{01:17:00--01:17:15}
+
+\subsection{$\tau$-bench：工具、智能体与用户的多轮交互}
+
+$\tau$-bench（Yao et al., 2024）引入了顾客的角色。用户与智能体交互，例如想取消或更改航班，智能体需要知道用哪个正确的工具调用完成操作。图~\ref{fig:tau} 左侧是 $\tau$-bench 的设置：智能体可以调用 \texttt{get\_user\_details}、\texttt{book\_reservation}、\texttt{cancel\_reservation}、\texttt{update\_reservation\_flights} 等工具，领域规则作为系统提示，例如当前时间、基础经济舱不能更改、预订 24 小时后不能取消等；用户指令也被模拟，例如用户自称 Mia Li，想把最近一次预订的目的地从洛杉矶改为旧金山。右侧是 $\tau$-airline 中的一条轨迹：智能体查询预订 JK9O19，发现它是基础经济舱、不能更改，但因为仍在 24 小时内，可以取消后重新预订，于是询问用户；用户表示那就取消，智能体调用 \texttt{cancel\_reservation[JK9O19]} 写入数据库。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_52_tau_bench.jpg}
+\caption{$\tau$-bench 的设置与 $\tau$-airline 中的一条轨迹：智能体依据领域规则与用户多轮对话，并调用工具读写数据库\vtag}
+\end{figure}
+\srcnote{01:17:30--01:17:45}
+\label{fig:tau}
+
+课件还列出了两个领域的规模，见表~\ref{tab:tau-domains}。
+
+\begin{table}[H]
+\centering
+\small
+\begin{tabular}{lll}
+\toprule
+ & $\tau$-retail & $\tau$-airline \\
+\midrule
+数据库 & 500 名用户，50 种商品，1{,}000 个订单 & 500 名用户，300 个航班，2{,}000 条预订 \\
+API 工具 & 7 个写入，8 个非写入 & 6 个写入，7 个非写入 \\
+任务数 & 115 & 50 \\
+\bottomrule
+\end{tabular}
+\caption{$\tau$-bench 两个领域的数据库、工具与任务规模}
+\label{tab:tau-domains}
+\end{table}
+
+\subsection{pass\textasciicircum k：奖励可靠性与一致性}
+
+上一讲讨论检索评估时用到 pass@k：尝试 $k$ 次，只要成功一次就算好。但在多轮交互中，需要的是可靠性和一致性。用户不会把系统试八次，只要有一次成功就满意；只要试了一次没成功，用户就会很不满。因此需要新的指标 \textbf{pass\textasciicircum k}（读作 pass hat k）：在 $n$ 次试验中成功 $c$ 次的条件下，抽取的 $k$ 次试验全部成功的概率。
+\[
+\text{pass\textasciicircum k} = \mathbb{E}_{\text{task}}\left[\binom{c}{k} \Big/ \binom{n}{k}\right], \qquad
+\text{pass@k} = 1 - \mathbb{E}_{\text{task}}\left[\binom{n-c}{k} \Big/ \binom{n}{k}\right]
+\]
+\begin{itemize}
+  \item $n$：每个任务的试验总次数；
+  \item $c$：其中成功的次数；
+  \item $k$：抽取的试验次数；
+  \item $\binom{c}{k} / \binom{n}{k}$：从 $n$ 次试验中抽取 $k$ 次且全部成功的概率；
+  \item $\binom{n-c}{k} / \binom{n}{k}$：抽取的 $k$ 次全部失败的概率，因此 pass@k 是至少一次成功的概率；
+  \item $\mathbb{E}_{\text{task}}$：对所有任务取平均。
+\end{itemize}
+讲者强调，pass\textasciicircum k 要求 $k$ 次全部成功，是一个强得多的指标。
+
+\begin{warningbox}{pass@k 会高估面向用户的可靠性}
+pass@k 只要 $k$ 次中有一次成功就算通过，适合衡量“能不能做到”；面向用户的智能体需要的是每次都成功。随着 $k$ 增大，pass@k 上升而 pass\textasciicircum k 下降，两者趋势相反，因此用 pass@k 评估多轮工具使用会高估可靠性。
+\end{warningbox}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_53_pass_hat_k.jpg}
+\caption{pass\textasciicircum k 与 pass@k 的定义，以及 $\tau$-retail 与 $\tau$-airline 的规模\vtag}
+\end{figure}
+\srcnote{01:18:15--01:18:30}
+
+\subsection{$\tau$-bench 的结果与演进}
+
+表~\ref{tab:tau-results} 给出各模型通过函数调用得到的 pass\textasciicircum 1，其中 Llama-3 使用文本形式的 ReAct；平均值按领域加权，而不是按任务加权。
+
+\begin{table}[H]
+\centering
+\small
+\begin{tabular}{lccc}
+\toprule
+模型 & retail & airline & 平均 \\
+\midrule
+gpt-4o & \textbf{61.2} & \textbf{35.2} & \textbf{48.2} \\
+gpt-4-turbo & 57.7 & 32.4 & 45.1 \\
+gpt-4-32k & 56.5 & 33.0 & 44.8 \\
+gpt-3.5-turbo & 20.0 & 10.8 & 15.4 \\
+\midrule
+claude-3-opus & 44.2 & 34.7 & 39.5 \\
+claude-3-sonnet & 26.3 & 27.6 & 27.0 \\
+claude-3-haiku & 19.0 & 14.4 & 16.7 \\
+\midrule
+gemini-1.5-pro & 21.7 & 14.0 & 17.9 \\
+gemini-1.5-flash & 17.4 & 26.0 & 21.7 \\
+\midrule
+mistral-large & 30.7 & 22.4 & 26.6 \\
+mixtral-8x22b & 17.7 & 31.6 & 24.7 \\
+\midrule
+meta-llama-3-70B & 14.8 & 14.4 & 14.6 \\
+\bottomrule
+\end{tabular}
+\caption{$\tau$-bench 各模型的 pass\textasciicircum 1}
+\label{tab:tau-results}
+\end{table}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_54_tau_bench_results.jpg}
+\caption{$\tau$-bench 各模型的 pass\textasciicircum 1，以及 pass\textasciicircum k 与 pass@k 随试验次数 $k$ 变化的不同趋势\vtag}
+\end{figure}
+\srcnote{01:18:30--01:18:45}
+
+gpt-4o 的平均 pass\textasciicircum 1 最高，为 48.2，但在 airline 领域也只有 35.2。课件右下角的曲线显示，随着 $k$ 增大，pass@k 上升并趋近较高水平，而 pass\textasciicircum k 持续下降。讲者据此提醒，选择什么指标需要非常谨慎。
+
+$\tau$-bench 此后也在不断演进。第一版发布于 2024 年 6 月，包含零售和航空领域；之后出现了 $\tau^2$-bench（2025 年 6 月，双重控制：用户也能操作环境中的工具，智能体必须引导用户完成只有用户能做的步骤，并新增电信领域）、任务审计与修复（2026 年 2 月，审计并修复航空和零售领域 50 多个任务）、$\tau$-knowledge（2026 年 3 月，知识密集任务，智能体在约 700 篇文档的知识库上检索和推理，新增银行领域）以及 $\tau$-voice（2026 年 3 月，实时全双工语音对话，包含打断、口音和背景噪声）。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_55_tau_bench_evolved.jpg}
+\caption{$\tau$-bench 的演进：从 2024 年的 $\tau$-bench 到 $\tau^2$-bench、任务审计与修复、$\tau$-knowledge 与 $\tau$-voice\vtag}
+\end{figure}
+\srcnote{01:18:45--01:19:00}
+
+\subsection{工具使用的失败模式}
+
+官方讲义在总结前按单次调用、多步链和对话三种范围归纳了工具使用的失败模式，见表~\ref{tab:failures}。
+
+\begin{table}[H]
+\centering
+\small
+\begin{tabular}{p{2.6cm}p{3.0cm}p{8.4cm}}
+\toprule
+范围 & 失败模式 & 表现 \\
+\midrule
+单次调用 & 选择 & 选错工具，或不需要工具时调用了工具 \\
+ & 参数 & 编造字段，类型或单位错误 \\
+ & 幻觉工具 & 调用不存在的 API \\
+\midrule
+多步链 & 顺序 & 跳过前置调用，或顺序错误 \\
+ & 恢复 & 反复重试同一个失败的调用，而不是退回 \\
+\midrule
+对话 & 策略 & 在规则不允许的情况下采取行动 \\
+ & 交互 & 自行假设，而不是询问用户 \\
+ & 不确定性 & 一次通过，重试时失败（pass\textasciicircum k） \\
+\bottomrule
+\end{tabular}
+\caption{工具使用的失败模式}
+\label{tab:failures}
+\end{table}
+
+这张表与前面的内容相互呼应：参数和幻觉工具对应课堂上关于类型检查的问答以及 Gorilla 的 AST 匹配；对话中的策略和交互对应 $\tau$-bench 中智能体依据领域规则与用户协商的过程；不确定性则正是 pass\textasciicircum k 要衡量的问题。
+
+\subsection{本章小结}
+
+三个基准分别考察工具使用的不同层面。BFCL 关注单次函数调用是否选对函数、填对参数，以及在没有合适工具时能否拒绝；ToolBench 关注在大量真实 API 中完成多步工具使用；$\tau$-bench 把用户纳入评估，考察智能体在多轮对话中是否遵守领域规则并正确修改数据库状态。pass\textasciicircum k 与 pass@k 的趋势相反，说明“偶尔成功”和“每次都成功”是不同的要求，面向用户的智能体更需要后者。
+
+\section{总结与延伸}
+
+\subsection{讲者的收束}
+
+讲者在介绍 $\tau$-bench 的演进后结束了本讲。官方讲义的总结列出六点：
+\begin{itemize}
+  \item 为什么需要工具：LLM 在训练中没见过，或者接触不到的东西；
+  \item Toolformer：语言模型自学调用哪些 API、何时调用、传入什么参数；
+  \item Gorilla：在 1.6k 个 API 上训练，用 AST 匹配度量幻觉；
+  \item REST、函数调用与 MCP：从手写请求到 \texttt{tools/list}、\texttt{tools/call}；
+  \item BFCL、ToolBench 与 $\tau$-bench：分别对应单次调用、多步链和工具--智能体--用户交互；
+  \item 失败模式：选错工具、编造参数、顺序错误。
+\end{itemize}
+
+\subsection{本讲义的整理}
+
+把全讲串起来，可以看到本讲围绕工具使用的四个问题依次展开：
+\begin{itemize}
+  \item \textbf{为什么用工具}：RAG 暴露出阅读器受位置影响、引用可能幻觉等问题，而 LLM 本身还有算不出、没见过、接触不到的三类缺口。工具把这些工作交给外部程序，模型只负责生成调用和参数。
+  \item \textbf{怎样学会调用}：Toolformer 用损失过滤自动标注 API 调用，ToolkenGPT 为每个工具学习一个词元嵌入，ToolLLM 和 Gorilla 用强模型生成合成数据并微调较小模型，把规模扩展到上千、上万个 API。AST 子树匹配使幻觉可以被单独度量。这些方法的共同代价是新工具往往需要重新训练。
+  \item \textbf{怎样描述工具}：标准接口让工具以统一格式暴露给模型。REST 面向人，函数调用面向模型，MCP 面向生态，通过运行时的 \texttt{tools/list} 和 \texttt{tools/call} 让同一服务器被多个宿主复用，并通过入站与出站认证分离凭证。
+  \item \textbf{怎样评估}：评估范围从单次调用（BFCL）扩展到多步链（ToolBench）和带用户的多轮对话（$\tau$-bench），评估目标也从“能否成功一次”转向“能否每次都成功”（pass\textasciicircum k）。
+\end{itemize}
+
+本讲义据此整理出一个工程判断：工具使用的可靠性取决于三个环节是否都正确——模型选择的工具和参数、工具接口的描述是否准确且可发现、以及在多次运行和多轮交互中是否保持一致。任何一个环节出错，都会表现为表~\ref{tab:failures} 中的某种失败模式。
+
+\subsection{延伸阅读}
+
+课程主页为本讲列出了三份阅读材料：
+\begin{itemize}
+  \item Schick et al., \href{https://arxiv.org/abs/2302.04761}{Toolformer: Language Models Can Teach Themselves to Use Tools}（2023）；
+  \item Patil et al., \href{https://arxiv.org/abs/2305.15334}{Gorilla: Large Language Model Connected with Massive APIs}（2023）；
+  \item \href{https://modelcontextprotocol.io/specification/2025-06-18}{Model Context Protocol (MCP) Specification 2025-06-18}。
+\end{itemize}
+官方讲义见 \href{https://web.stanford.edu/class/cs329z/slides/lecture04.pdf}{lecture04.pdf}。
+
+\subsection{下一步问题}
+
+本讲留下了几个后续问题。讲者在回顾 RAG 时提到，提示注入会在本季度后面专门讨论；课堂上关于工具字符串缺少类型检查、语义版本由谁负责的问题，也与工具调用的可靠性直接相关。在实践层面，读者可以尝试用 FastMCP 把一个已有的 REST API 包装成 MCP 服务器，用 \texttt{tools/list} 查看暴露出的工具，并用 pass\textasciicircum k 检查智能体在重复运行中是否稳定。
+
+如果要把本讲的内容用于设计一个工具调用系统，可以按以下顺序检查。先列出任务中模型算不出、没见过或接触不到的部分，确定需要哪些工具；再为每个工具写清名称、描述和参数模式，优先选择能在运行时被发现的接口，避免每增加一个工具就修改模型或应用代码；然后区分调用方与后端服务的凭证，只向每个调用方开放它需要的工具；最后按任务的形态选择评估方式：单次调用看函数选择和参数是否正确，以及没有合适工具时能否拒绝；多步任务看调用顺序和失败后的恢复；面向用户的多轮任务则用 pass\textasciicircum k 检查多次运行是否都成功。
+
+\end{document}
