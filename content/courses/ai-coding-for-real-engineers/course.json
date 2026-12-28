@@ -22,7 +22,8 @@
       "instructor": "Matt Pocock",
       "source_url": "https://www.aihero.dev/cohorts/ai-coding-for-real-engineers-m0k0w",
       "source_label": "AI Hero",
-      "meta": "Matt Pocock · 13页"
+      "meta": "Matt Pocock · 13页",
+      "tex": "source/01_cheatsheet/ai_coding_for_real_engineers_01_cheatsheet_zh.tex"
     },
     {
       "file": "ai_coding_for_real_engineers_02_detailed_guide_zh.pdf",
@@ -33,7 +34,8 @@
       "instructor": "Matt Pocock",
       "source_url": "https://www.aihero.dev/cohorts/ai-coding-for-real-engineers-m0k0w",
       "source_label": "AI Hero",
-      "meta": "Matt Pocock · 40页"
+      "meta": "Matt Pocock · 40页",
+      "tex": "source/02_detailed_guide/ai_coding_for_real_engineers_02_detailed_guide_zh.tex"
     }
   ]
 }
