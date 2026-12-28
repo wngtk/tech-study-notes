@@ -1,0 +1,1246 @@
+\documentclass[a4paper]{article}
+
+\IfFileExists{ctex.sty}{
+  \usepackage[fontset=fandol]{ctex}
+}{
+  \usepackage{fontspec}
+  \XeTeXlinebreaklocale "zh"
+  \XeTeXlinebreakskip = 0pt plus 1pt
+  \IfFontExistsTF{Noto Serif CJK SC}{\setmainfont{Noto Serif CJK SC}}{}
+}
+
+\usepackage{amsmath, amssymb}
+\usepackage{graphicx}
+\usepackage[margin=2.5cm]{geometry}
+\emergencystretch=3em
+\usepackage[most]{tcolorbox}
+\usepackage{etoolbox}
+\usepackage{listings}
+\usepackage{hyperref}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{subcaption}
+\usepackage{float}
+\usepackage{tikz}
+
+\newtcolorbox{knowledgebox}[1]{
+    enhanced, colback=blue!5!white, colframe=blue!75!black, colbacktitle=blue!75!black,
+    coltitle=white, fonttitle=\bfseries, title={#1}, attach boxed title to top left={yshift=-2mm, xshift=2mm},
+    boxrule=1pt, sharp corners
+}
+\newtcolorbox{importantbox}[1]{
+    enhanced, colback=yellow!10!white, colframe=yellow!80!black, colbacktitle=yellow!80!black,
+    coltitle=black, fonttitle=\bfseries, title={#1}, sharp corners
+}
+\newtcolorbox{warningbox}[1]{
+    enhanced, colback=red!5!white, colframe=red!75!black, colbacktitle=red!75!black,
+    coltitle=white, fonttitle=\bfseries, title={#1}, sharp corners
+}
+
+\lstset{
+    basicstyle=\ttfamily\small,
+    breaklines=true,
+    frame=single,
+    numbers=left,
+    numberstyle=\tiny\color{gray},
+    captionpos=b,
+    extendedchars=false
+}
+
+\newcommand{\vtag}{\protect\footnotemark}
+\newcommand{\srcnote}[1]{\footnotetext{视频画面时间区间：#1。若为裁剪图，时间区间仍对应原视频画面。}}
+
+\newcommand{\notetitle}{Stanford CS329Z 第 5 讲：\\[4pt] 框架与编排：\\[4pt] DSPy、LangGraph 与 Temporal}
+\newcommand{\notesubtitle}{Engineering AI Agents · Frameworks \& Orchestration · Michael Ryan}
+\newcommand{\noteauthors}{lecture-to-notes}
+\newcommand{\notedate}{2026年12月26日}
+\newcommand{\videochannel}{Stanford Online}
+\newcommand{\videopublishdate}{2026 年秋季学期}
+\newcommand{\videoduration}{01:17:14}
+\newcommand{\videourl}{https://www.youtube.com/watch?v=q0Q-Hy8TTps}
+\newcommand{\videocoverpath}{cover.jpg}
+
+
+
+\begin{document}
+
+\begin{titlepage}
+\centering
+{\Large 课程笔记\par}
+\vspace{1.2cm}
+{\huge\bfseries \notetitle\par}
+\ifdefempty{\notesubtitle}{}{
+\vspace{0.3cm}
+{\large \notesubtitle\par}
+}
+\vspace{0.5cm}
+{\large \noteauthors\par}
+\vspace{0.3cm}
+{\large \notedate\par}
+\vspace{1.0cm}
+\includegraphics[width=0.82\textwidth,height=0.40\textheight,keepaspectratio]{\videocoverpath}\par
+\vfill
+\begin{tcolorbox}[width=0.9\textwidth, colback=black!2!white, colframe=black!60, sharp corners]
+\textbf{视频作者/频道}：\videochannel\par
+\textbf{发布日期}：\videopublishdate\par
+\textbf{视频时长}：\videoduration\par
+\textbf{视频链接}：\href{\videourl}{\nolinkurl{\videourl}}\par
+\textbf{官方讲义}：\href{https://web.stanford.edu/class/cs329z/slides/lecture05.pdf}{\nolinkurl{web.stanford.edu/class/cs329z/slides/lecture05.pdf}}\par
+\textbf{配套代码}：\href{https://github.com/cs329z/lecture5-frameworks}{\nolinkurl{github.com/cs329z/lecture5-frameworks}}
+\end{tcolorbox}
+\end{titlepage}
+
+\tableofcontents
+\newpage
+
+
+\section{导论：什么叫“工程化”智能体}
+\label{sec:engineering}
+
+本讲讨论的问题是：当我们已经知道语言模型、检索和工具调用如何工作之后，怎样把这些部件组织成一个可以长期运行、可以调试、可以改进的系统。讲者 Michael Ryan 把这一讲定位为一堂实践课，课堂代码围绕一个很小的日历应用 \texttt{tinycal} 展开。同一个任务——从邮件中抽取事件并写入日历——先后用 DSPy、LangGraph 和 Temporal 三种框架实现，因此读者可以直接比较三种抽象各自把什么交给程序员、又把什么藏在框架背后。
+
+\subsection{框架抽象了什么}
+
+讲者先用一个几乎所有人都见过的例子说明“抽象”。如果用 Python 和 NumPy 手写反向传播，就要自己推导损失对每个权重的导数，再逐个更新参数；在 PyTorch 中，只需要写出前向计算，然后调用 \texttt{loss.backward()}。底层的数学并没有消失，只是不必每次都亲手写出来。框架的作用正是把一部分底层系统细节抽象掉。讲者随即补充了本课程的立场：课程其余部分的目标恰恰是实现并理解这些细节，而这一讲的目标是理解让智能体代码更容易书写的那些抽象。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_01_abstractions_backprop.jpg}
+\caption{框架中的抽象：左侧是用 Python 与 NumPy 手写反向传播，需要显式计算导数并逐参数更新；右侧是 PyTorch 版本，只写前向传播并调用 \texttt{loss.backward()}\vtag}
+\end{figure}
+\srcnote{00:00:33--00:00:48}
+
+\begin{knowledgebox}{抽象的收益与代价}
+框架把重复的底层工作收进库里，让使用者把注意力放在系统要完成的任务上。代价是底层细节仍然存在，只是不再出现在代码表面：PyTorch 仍然在计算导数，DSPy 的适配器仍然在生成提示词并解析输出。本讲后面讨论框架局限时会回到这一点：使用抽象的人仍然需要知道抽象背后发生了什么。
+\end{knowledgebox}
+
+：识别智能体系统工程中常用的框架；把这些框架引入的抽象对应回课程中讨论过的底层系统设计；评估不同工具在智能体编排与可靠性方面的用处。讲者还说明，配套笔记本通过 OpenRouter 调用模型，完整运行一次的花费不超过 1 美元。
+
+\subsection{三支柱：数据、系统与评估}
+
+讲者回顾第一讲提出的 AI 系统三支柱。第一根支柱是系统本身，可以是一个语言模型、一个由多次模型调用组成的复合 AI 系统（compound AI system），或者一个智能体，总之是需要被构建出来的东西。第二根支柱是数据，包括训练数据、系统运行产生的轨迹（rollouts）、示范和人类反馈；这些数据既可以输入系统以改进它，也可以由系统产生。第三根支柱是评估与指标，例如通过率、信息抽取任务中的精确匹配、让语言模型充当裁判，以及成本与延迟。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_02_three_pillars.jpg}
+\caption{AI 系统的三根支柱：数据（训练数据、轨迹、示范、人类反馈）、系统或模型（语言模型、复合 AI 系统或工作流、智能体系统）、评估与指标（通过率、精确匹配、LLM 裁判、成本与延迟）\vtag}
+\end{figure}
+\srcnote{00:03:33--00:03:48}
+
+\begin{importantbox}{搭建系统与工程化系统}
+把一个智能体拼起来，只需要系统本身；要工程化一个 AI 系统，还需要数据和评估。数据用来改进系统或记录系统的行为，评估用来判断改动是否真的带来了更好的质量、成本或延迟。没有评估，改进只能依赖直觉。
+\end{importantbox}
+
+讲者指出，只把一个智能体拼起来，并不需要数据和评估；他在本讲中也会演示如何在没有数据和评估的情况下构建智能体。但如果要\emph{工程化}一个 AI 系统，三者缺一不可。课程目前仍处在“系统”这一部分，随后会转向数据、指标和新兴主题，因此这一讲虽然讲框架，却反复把框架放回三支柱的关系中：DSPy 的优化器直接把数据和指标写进了程序的改进过程。
+
+\subsection{框架版图：控制流在哪里}
+
+讲者用一张“框架版图”组织全讲。横轴是一条自主性（agency）谱系，关键变量是\emph{控制流位于何处}。
+
+\begin{itemize}
+  \item \textbf{模型}位于最左端。模型是更大系统中的一小部分，例如通过 OpenAI API、Anthropic API 或 LiteLLM 调用的单个模型。
+  \item \textbf{工作流或复合 AI 系统}位于中间。多个模型调用被串起来完成一个任务，其中可以有循环和控制流，但控制流写在程序里：调用模型几次、在什么情况下路由到哪个模型，都由程序员决定。模型只是这个程序中的一个部件。
+  \item \textbf{智能体}位于最右端。控制流位于 AI 模型本身：程序员给出任务，由模型决定需要调用哪个工具、发起哪次函数调用、是否再调用另一个模型。
+\end{itemize}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_03_framework_landscape.jpg}
+\caption{框架版图：从左到右是模型、工作流或复合 AI 系统、智能体，控制流从“程序”逐渐转移到“AI 模型”；上方另列可靠性工具（Temporal 等）与可观测性工具（LangFuse、MLflow 等）\vtag}
+\end{figure}
+\srcnote{00:05:09--00:05:24}
+
+讲者提醒，这条谱系上的类别会相互渗透：DSPy 和 LangGraph 主要用于编写工作流，但两者都能构建智能体，本讲后面会分别演示。版图上方还有两类不直接决定控制流的工具。可靠性工具（如 Temporal）保证系统能长时间运行并保持可用；可观测性工具（如 LangFuse、MLflow）让人看到系统内部发生了什么，例如是否出错、调用轨迹是什么样。
+
+\begin{table}[H]
+\centering
+\small
+\begin{tabular}{>{\raggedright\arraybackslash}p{3.2cm}>{\raggedright\arraybackslash}p{4.2cm}>{\raggedright\arraybackslash}p{6.2cm}}
+\toprule
+层次 & 控制流所在 & 本讲涉及的框架或工具 \\
+\midrule
+模型 & 模型是更大系统的一小部分 & OpenAI API、Anthropic API、LiteLLM \\
+工作流或复合 AI 系统 & 控制流写在程序中 & DSPy、LangGraph \\
+智能体 & 控制流位于 AI 模型本身 & 智能体专用库，以及 DSPy、LangGraph 的智能体模块；开源智能体挽具 \\
+可靠性与可观测性 & 不决定控制流，负责运行与观察 & Temporal；LangFuse、MLflow、LangSmith \\
+\bottomrule
+\end{tabular}
+\caption{框架版图中的层次、控制流位置与本讲涉及的工具}
+\label{tab:landscape}
+\end{table}
+
+\begin{knowledgebox}{可观测性与可靠性的区别}
+有学生问可观测性与可靠性有何不同。讲者承认这是他为了讲解而画的分类，实践中两者常常混在一起。他给出的区分是：可观测性负责\emph{看见}正在发生的事情、轨迹和错误，并把它们呈现给人去修复；可靠性工具也能做这些事，但在此之上还要保证系统崩溃后能恢复、能自动修复并继续运行。区别在于问题是被呈现给人，还是被系统自动处理、人事后查看。
+\end{knowledgebox}
+
+\subsection{这些框架是否真的被使用}
+
+针对“这些库是不是随便挑的 GitHub 项目”的疑问，讲者展示了采用情况：DSPy、LangGraph 和 Temporal 都是星标很多的公开仓库，画面中 DSPy 显示 38.5k 星标，LangGraph 显示 42.8k，Temporal 显示 23.5k。更直接的证据是智能体工程岗位的招聘页面，DSPy 和 LangGraph 出现在职位要求或推荐技能中。讲者据此认为，这些框架是智能体工程师在工业界实际会用到的工具。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_04_framework_adoption.jpg}
+\caption{框架的实际采用情况：DSPy、LangGraph、Temporal 的 GitHub 星标，以及把 DSPy、LangGraph 列为要求或推荐技能的智能体工程岗位\vtag}
+\end{figure}
+\srcnote{00:07:18--00:07:33}
+
+\subsection{本章小结}
+
+工程化智能体不只是把系统搭起来，还需要数据和评估。框架沿着控制流所在的位置分布：模型调用、由程序控制的工作流、由模型决定下一步的智能体；可靠性与可观测性工具则横跨这些层次，分别负责让系统持续运行和让人看清系统内部。接下来先看工作流这一层，从 DSPy 的三个核心概念开始。
+
+\section{DSPy 的签名：规定模型看到什么、输出什么}
+\label{sec:signatures}
+
+DSPy 部分要回答的问题是：怎样不用手写提示词，就能规定一次语言模型调用的输入和输出，并得到结构化的结果。讲者先声明自己几年前参与过 DSPy 的开发，因此带有偏好，但他认为这是一个很好的库。
+
+\subsection{三个核心概念}
+
+DSPy 围绕三个概念组织。\textbf{签名}（signature）描述语言模型看到什么，严格定义语言模型的输入与输出，回答“做什么”。\textbf{模块}（module）定义模型如何在这些签名上完成推理，把签名和程序逻辑组合成可调用的函数，回答“怎么做”。\textbf{优化器}（optimizer）根据数据和指标，自动改进程序中的提示词或权重。讲者强调不必在这一页就完全理解，随后的代码会逐一展示。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_05_dspy_three_ideas.jpg}
+\caption{DSPy 的三个核心概念：签名严格定义语言模型的输入与输出；模块把签名和程序逻辑组合成可调用函数；优化器改进程序的提示词或权重以最大化指标\vtag}
+\end{figure}
+\srcnote{00:09:51--00:10:06}
+
+演示环境中还有一个外部工具环境：讲者让 Claude 编写了一个小型日历应用 \texttt{tinycal}，提供 \texttt{today}、\texttt{list\_events}、\texttt{add\_event}、\texttt{update\_event}、\texttt{delete\_event}、\texttt{find\_free\_slots} 等函数。选择日历是为了让工具调用的结果可视化，而不只是一串文本。默认模型是 \texttt{openai/gpt-5.4-nano}。
+
+\begin{importantbox}{签名、模块与优化器的分工}
+签名规定语言模型的输入和输出，是任务契约；模块决定用什么推理策略履行契约，以及如何把多次调用和 Python 逻辑组合起来；优化器在给定数据和指标时改写提示词或权重。三者分别对应“做什么”“怎么做”和“怎样变得更好”。
+\end{importantbox}
+
+\subsection{字符串签名}
+
+最简单的签名是字符串签名。\texttt{"message -> response"} 表示输入字段叫 \texttt{message}，输出字段叫 \texttt{response}。把它交给 \texttt{dspy.Predict}，就得到一个最简单的模块；\texttt{Predict} 的作用是告诉 DSPy 如何处理这个签名，本质上是围绕签名组织一个提示词。调用 \texttt{chat(message="Hello, how are you?")} 后，返回的 \texttt{response} 是一句问候回复。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_06_string_signature.jpg}
+\caption{字符串签名 \texttt{"message -> response"}：\texttt{dspy.Predict} 包装签名，调用时传入 \texttt{message}，读取返回值的 \texttt{response} 字段\vtag}
+\end{figure}
+\srcnote{00:11:33--00:11:48}
+
+\begin{lstlisting}[language=Python,caption={最简单的字符串签名与情感分类签名}]
+signature = "message -> response"
+chat = dspy.Predict(signature)
+print(chat(message="Hello, how are you?").response)
+
+sentiment_signature = "message -> sentiment"
+sentiment_classifier = dspy.Predict(sentiment_signature)
+print(sentiment_classifier(message="I am very happy today!").sentiment)
+print(sentiment_classifier(message="I am very angry today!").sentiment)
+print(sentiment_classifier(message="I am very confused today!").sentiment)
+\end{lstlisting}
+\label{lst:string-sig}
+
+签名的价值在结构化输入输出上更明显。做情感分类时，过去要手写提示词，要求模型“按某种格式回答”；现在只需声明输入是 \texttt{message}、输出是 \texttt{sentiment}。三句话的输出依次是 \texttt{positive}、\texttt{Negative}、\texttt{negative}。讲者指出这里有问题：同样表示负面，一次首字母大写，一次全小写，说明输出格式并没有被严格约束。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_07_sentiment_signature.jpg}
+\caption{情感分类签名 \texttt{"message -> sentiment"} 的输出依次为 \texttt{positive}、\texttt{Negative}、\texttt{negative}，大小写不一致，说明输出格式没有被严格规定\vtag}
+\end{figure}
+\srcnote{00:12:21--00:12:36}
+
+\subsection{类型、适配器与格式约束}
+
+解决办法是给签名加类型。字符串签名写成带类型的形式（完整写法见下面的代码清单），把情感限制在三个取值中，并增加一个浮点数置信度输出。运行后得到结构化的预测：积极一句的置信度为 0.98，两句负面的置信度分别为 0.9 和 0.86。讲者提到还可以进一步约束浮点数的范围。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_08_typed_signature.jpg}
+\caption{带类型的签名：\texttt{sentiment} 被限制为 \texttt{Literal['positive','negative','neutral']}，并增加 \texttt{confidence: float}；输出为带置信度 0.98、0.9、0.86 的结构化预测\vtag}
+\end{figure}
+\srcnote{00:14:09--00:14:24}
+
+\begin{lstlisting}[language=Python,caption={带类型的签名：限制情感取值并增加置信度}]
+typed_signature = "message: str -> sentiment: " \
+   "Literal['positive','negative','neutral'], confidence: float"
+typed_sentiment_classifier = dspy.Predict(typed_signature)
+\end{lstlisting}
+\label{lst:typed-sig}
+
+签名是怎样被执行的？有学生问，签名由谁来强制执行。讲者解释，DSPy 中有一类组件叫\textbf{适配器}（adapter），负责把签名转换成提示词，使模型按 JSON 或某种固定格式输出；DSPy 再验证返回结果是否符合格式。另一位学生问，从签名代码到提示词的转换是由语言模型完成还是确定性完成的，讲者回答是确定性的。通过 \texttt{dspy\_llm.inspect\_history(n=3)} 可以看到适配器实际生成的提示词：系统消息列出输入字段 \texttt{message} 和输出字段 \texttt{sentiment}、\texttt{confidence}，用 \texttt{[[ \#\# sentiment \#\# ]]} 这样的标记划分字段，并注明情感必须与三个取值之一完全一致、置信度必须是单个浮点数；模型的回复也按同样的标记组织，DSPy 再把它解析回可用的预测对象。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_09_adapter_prompt_history.jpg}
+\caption{\texttt{inspect\_history} 显示的实际提示词：适配器把签名展开为列出输入输出字段、用 \texttt{[[ \#\# ... \#\# ]]} 标记分隔字段的系统消息，模型按相同格式回复\vtag}
+\end{figure}
+\srcnote{00:14:48--00:15:03}
+
+\begin{knowledgebox}{模型不遵守格式时怎么办}
+如果模型输出的格式不符合提示词的规定，DSPy 内置的适配器有回退机制：首先尝试的是聊天适配器（chat adapter），失败后改用 JSON 适配器，也可以加入自定义适配器；如果仍然无法得到合法输出，就会报错。因此签名约束不是一次提示，而是“生成提示、解析、验证、必要时换一种格式重试”的过程。
+\end{knowledgebox}
+
+\subsection{类式签名：抽取邮件中的事件}
+
+字符串签名在字段变多时会变得杂乱，这时可以改用签名类。\texttt{ExtractEvent} 的任务是从邮件中抽取事件细节：输入 \texttt{email} 是字符串；输出包括事件名、日期、开始时间和时长，类型分别是 \texttt{str}、\texttt{datetime.date}、\texttt{datetime.time} 和 \texttt{int}，并且都允许为 \texttt{None}，表示邮件中没有给出该项。字段可以附带描述，例如开始时间注明“24 小时制”，时长注明“如果知道的话，事件持续的分钟数”；这些描述会进入提示词。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_10_extract_event_signature.jpg}
+\caption{类式签名 \texttt{ExtractEvent}：输入 \texttt{email}，输出可为空的事件名、日期、开始时间和时长；对邮件“本周五 10 月 9 日上午 10 点开会”的抽取结果是事件名 \texttt{meeting}、日期 2026-10-09、开始时间 10:00、时长为空\vtag}
+\end{figure}
+\srcnote{00:16:39--00:16:54}
+
+\begin{lstlisting}[language=Python,caption={类式签名 ExtractEvent：从邮件中抽取事件细节}]
+class ExtractEvent(dspy.Signature):
+    """Extract event details from an email."""
+    email: str = dspy.InputField()
+    event_name: str | None = dspy.OutputField()
+    date: dt.date | None = dspy.OutputField()
+    start: dt.time | None = dspy.OutputField(desc="24-hour clock")
+    duration_minutes: int | None = dspy.OutputField(
+        desc="duration of the event in minutes, if known")
+
+extract = dspy.Predict(ExtractEvent)
+extract(email="We have a meeting scheduled for this Friday," \
+                                    " October 9th at 10 AM PST.")
+\end{lstlisting}
+\label{lst:extract-sig}
+
+对“本周五 10 月 9 日上午 10 点（太平洋时间）开会”这封邮件，抽取结果是事件名 \texttt{meeting}、日期 2026-10-09、开始时间 10:00，时长为 \texttt{None}，因为邮件没有说明会议持续多久。
+
+\begin{importantbox}{签名决定了模型能告诉你什么}
+有学生问，字段名是否是模型判断该填什么的唯一依据，如果邮件里有两个日期怎么办。讲者回答，能得到的信息受签名限制：签名之外的内容，即使对用户有用，模型也不会输出。字段默认只依靠字段名（例如 \texttt{date} 这个词）和字段类型来确定含义，加上描述后才会获得更多说明。这与让智能体自行决定该告诉用户什么不同：签名是严格规定输入输出的方式。
+\end{importantbox}
+
+类的文档字符串 \texttt{"Extract event details from an email."} 在 DSPy 中相当于系统提示词。讲者承认这有点像一个取巧的做法，但可以把任务规则写在这里，例如“如果有多个日期，选第一个”。关于描述写得详细还是简略更好，讲者认为取决于任务，关键是把任务必需的信息写进去；至于细节，可以交给稍后介绍的优化器去调整。
+
+\begin{knowledgebox}{为什么用文档字符串而不是一个字段}
+有学生问，为什么系统提示词放在文档字符串里，而不是作为另一个变量。讲者说每个模块只有一个系统提示词，把它单独放在文档字符串中，读代码的人一眼就能看出这个签名要做什么。另一位参与讨论者从实现角度补充：签名底层是数据类（dataclass），字段可以有任意多个；如果把系统提示词设计成一个普通字段，用户可能把它声明成别的类型，适配器就需要额外检查。放在文档字符串中，从结构上避免了这类错误。讲者也同意，把文档当作可执行代码的一部分，确实模糊了文档与代码的界限。
+\end{knowledgebox}
+
+\subsection{本章小结}
+
+签名把“提示词怎么写、输出怎么解析”变成“输入输出字段是什么”。字符串签名适合最简单的调用，类型约束解决了输出格式不一致的问题，类式签名适合字段较多、类型较复杂的任务；适配器确定性地把签名翻译成提示词并验证结果。签名只规定契约，下一步要决定用什么推理策略去履行这个契约，以及怎样把多次调用组合成程序，这就是模块。
+
+\section{DSPy 的模块：推理策略与程序组合}
+\label{sec:modules}
+
+模块回答的是“怎样履行签名规定的契约”。同一个签名可以交给不同的模块，从而改变推理方式；多个模块又可以和普通 Python 逻辑组合，形成更大的程序。
+
+\subsection{思维链模块}
+
+默认的 \texttt{dspy.Predict} 直接产生输出字段。\texttt{dspy.ChainOfThought} 使用同一个 \texttt{ExtractEvent} 签名，但会额外增加一个 \texttt{reasoning} 输出，让模型在给出其余字段之前先推理。讲者特别指出顺序很重要：预测的第一个字段是推理，模型先复述邮件中的细节，再填写事件名、日期、开始时间和时长。在同一封会议邮件上，\texttt{reasoning} 写出“邮件说本周五 10 月 9 日上午 10 点开会，因此事件名是 meeting，日期是 10 月 9 日，开始时间是上午 10 点，没有给出时长”，其余字段与 \texttt{Predict} 的结果一致。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_11_chain_of_thought_module.jpg}
+\caption{用 \texttt{dspy.ChainOfThought(ExtractEvent)} 运行同一签名：返回结果的第一个字段是 \texttt{reasoning}，随后才是事件名、日期、开始时间和时长\vtag}
+\end{figure}
+\srcnote{00:20:18--00:20:33}
+
+\begin{lstlisting}[language=Python,caption={用思维链模块运行同一个抽取签名}]
+# Sometimes you may want a different inference
+#      strategy than the default "Predict"
+extract_cot = dspy.ChainOfThought(ExtractEvent)
+extract_cot(email="We have a meeting scheduled for this Friday," \
+                                    " October 9th at 10 AM PST.")
+\end{lstlisting}
+
+从调用方式看，切换推理策略不需要改动签名，只需要把签名交给另一个模块。这一点体现了签名与模块的分工：签名固定了输入输出契约，模块决定履行契约的方式。思维链的代价是多生成一段推理文本，因此输出更长；它是否值得，要看任务是否需要先梳理输入再给出结构化字段。DSPy 小结中还提到 \texttt{dspy.BestOfN}，课上没有展示，讲者建议查阅在线文档。
+
+为了后面的组合，讲者又定义了第二个很小的签名 \texttt{PickEmoji}：输入事件名，输出一个最能代表该事件的表情符号，并描述为“恰好一个表情符号字符”。对事件名 \texttt{Dentist}，模型选择了牙齿表情。
+
+\begin{lstlisting}[language=Python,caption={第二个签名 PickEmoji：为日历事件选择表情符号}]
+class PickEmoji(dspy.Signature):
+    """Pick one emoji that best represents a calendar event."""
+    event_name: str = dspy.InputField()
+    emoji: str = dspy.OutputField(desc="exactly one emoji character")
+
+pick_emoji = dspy.ChainOfThought(PickEmoji)
+pick_emoji(event_name="Dentist")
+\end{lstlisting}
+
+这个签名本身很小，但它让后面的组合有了第二次模型调用：第一次调用从邮件中得到事件名，第二次调用根据事件名选择表情。两个签名各自只描述一件事，组合模块再决定它们的先后顺序和中间的判断。
+
+\subsection{组合模块与 Python 控制流}
+
+模块可以组合，也可以包含 Python 逻辑。\texttt{UpdateCalendarFromEmail} 继承 \texttt{dspy.Module}，在初始化时保存两个思维链模块：抽取事件的 \texttt{self.extract} 和选择表情的 \texttt{self.pick\_emoji}。讲者说明方法名必须叫 \texttt{forward}，这一设计借鉴了 PyTorch。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_12_calendar_module.jpg}
+\caption{组合模块 \texttt{UpdateCalendarFromEmail}：\texttt{forward} 先抽取事件；如果事件名、日期或开始时间为空，就返回“邮件中没有找到事件”；否则选择表情并调用 \texttt{tinycal.add\_event} 写入日历\vtag}
+\end{figure}
+\srcnote{00:24:09--00:24:24}
+
+\begin{lstlisting}[language=Python,caption={组合模块：用普通 Python 判断邮件中是否有事件}]
+class UpdateCalendarFromEmail(dspy.Module):
+    def __init__(self):
+        self.extract = dspy.ChainOfThought(ExtractEvent)   # LLM call 1
+        self.pick_emoji = dspy.ChainOfThought(PickEmoji)   # LLM call 2
+
+    def forward(self, email: str):
+        details = self.extract(email=email)
+        # Plain Python control flow: not every email contains an event.
+        if details.event_name is None or details.date is None or details.start is None:
+            return dspy.Prediction(event=None, status="no event found in email")
+        emoji = self.pick_emoji(event_name=details.event_name).emoji
+        event = tinycal.add_event(
+            title=details.event_name, date=details.date, start=details.start,
+            duration_minutes=details.duration_minutes,  # tinycal assumes 1 hour if None
+            emoji=emoji)
+        return dspy.Prediction(event=event, status="added to calendar")
+\end{lstlisting}
+\label{lst:module}
+
+\texttt{forward} 的控制流是普通 Python。先抽取邮件细节；如果事件名、日期或开始时间为空，就返回 \texttt{event=None} 和状态“邮件中没有找到事件”。讲者说明这是他自己的决定：缺少日期、时间或名称时无法写入日历，这段判断与库本身无关。如果找到了事件，就为事件名选择表情，再调用 \texttt{tinycal.add\_event} 写入标题、日期、开始时间、时长和表情；邮件没有给出时长时，日历默认按一小时处理。
+
+\begin{knowledgebox}{模块中的判断属于程序，而不属于模型}
+在 \texttt{UpdateCalendarFromEmail} 中，是否写入日历由普通 Python 判断决定：事件名、日期或开始时间任一为空，就返回“邮件中没有找到事件”。模型只负责抽取和选择表情。这正是工作流的特征：控制流写在程序里，模型是程序中的部件。
+\end{knowledgebox}
+
+运行两个例子后，会议邮件返回状态“已加入日历”，并带有写入的事件信息；“谢谢你发来的幻灯片，看起来很好”这封邮件返回 \texttt{event=None} 和“邮件中没有找到事件”。查看日历可以看到周五新增了会议。这个程序的控制流完全写在代码里，对应框架版图中间的工作流：模型负责抽取和选表情，程序负责决定是否继续。
+
+从模块的角度看，\texttt{UpdateCalendarFromEmail} 本身也是一个模块，对外只暴露 \texttt{forward(email)}：输入一封邮件，输出一个带有 \texttt{event} 和 \texttt{status} 的预测。内部的两次模型调用和中间判断对调用者不可见。因此模块既可以是一次模型调用，也可以是由多个模块组成的程序；后面 Temporal 部分把同样的步骤拆成活动时，复用的正是这里的抽取和选表情模块。这也说明，框架之间的边界并不妨碍复用：只要一个步骤被封装成可调用的函数或模块，就可以被另一种编排方式调用。
+
+\subsection{本章小结}
+
+模块把签名变成可调用的推理单元：\texttt{Predict} 直接输出，\texttt{ChainOfThought} 先推理再输出。继承 \texttt{dspy.Module} 并实现 \texttt{forward}，就能把多个模块和 Python 判断组合成工作流。到这里，系统已经能工作，但还没有用到数据和评估。下一节用优化器回答：一个较小的开放权重模型，能否通过自动改写提示词达到同样的抽取效果，以及这种改进依赖哪些数据和指标。
+
+\section{DSPy 的优化器：用数据和指标改进提示词}
+\label{sec:optimizers}
+
+优化器部分的动机是成本与部署：前面的程序使用 GPT-5.4 Nano，那么一个本地或开放权重的小模型能否完成同样的任务，并且能在合理的硬件上高效运行？讲者说明优化器是他最熟悉的 DSPy 部分，但他不会在本讲展开优化算法，两周后会有一讲专门讨论。
+
+\subsection{数据：带金标准标签的邮件}
+
+讲者准备了 50 封较为真实的合成邮件，每封都有金标准标签。示例邮件是一封写给教授的信，说明论文委员会会议安排在 2026 年 10 月 28 日星期三下午 2:45，地点 Huang 018，持续一小时；对应标签是事件名“thesis committee meeting”、日期 2026-10-28、开始时间 14:45、时长 60 分钟。对照三支柱，这些带标签的邮件就是这里的数据。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_13_optimizer_training_data.jpg}
+\caption{优化器使用的数据：笔记本读取 \texttt{data/emails.json} 中带金标准标签的邮件，示例标签包含事件名、日期、开始时间和时长\vtag}
+\end{figure}
+\srcnote{00:27:15--00:27:30}
+
+每行被转换成 \texttt{dspy.Example}，并用 \texttt{with\_inputs("email")} 标明只有 \texttt{email} 是输入，其余字段是标签。固定随机种子打乱后，前 30 条作为训练集，后 20 条作为测试集。
+
+\subsection{指标：三个字段全部精确匹配}
+
+指标函数必须接收金标准 \texttt{gold} 和预测 \texttt{pred}；\texttt{trace} 等可选参数可以显示实际的模型调用，但评分只需要前两个。这里的指标是精确匹配：日期、开始时间和时长全部与金标准一致时得 1，否则得 0；事件名是自由文本，因此不计分。开始时间只比较前 5 个字符，即 \texttt{HH:MM}。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_14_event_metric.jpg}
+\caption{精确匹配指标 \texttt{event\_metric}：日期、开始时间、时长三项全部一致才得 1 分；错误时生成文字反馈，说明每个字段期望值和实际值\vtag}
+\end{figure}
+\srcnote{00:29:09--00:29:24}
+
+\begin{lstlisting}[language=Python,caption={精确匹配指标，并返回给优化器的文字反馈}]
+def event_metric(gold, pred, trace=None, pred_name=None, pred_trace=None):
+    checks = {
+        "date": str(pred.date) == gold.date,
+        "start": str(pred.start)[:5] == gold.start,
+        "duration_minutes": pred.duration_minutes == gold.duration_minutes,
+    }
+    score = float(all(checks.values()))
+    wrong = [f"{k}: expected {getattr(gold, k)!r}, got {getattr(pred, k)!r}"
+             for k, ok in checks.items() if not ok]
+    feedback = "All fields correct." if not wrong else "Wrong -> " + "; ".join(wrong)
+    return dspy.Prediction(score=score, feedback=feedback)
+
+evaluate = dspy.Evaluate(devset=testset, metric=event_metric,
+                         num_threads=8, display_progress=True)
+\end{lstlisting}
+\label{lst:metric}
+
+指标还可以返回文字反馈，指出哪些字段错了、期望值和实际值分别是什么。讲者说明反馈是可选的，只返回分数也可以，但反馈对优化器很有帮助，因为 GEPA 会把反馈展示给负责反思的模型。\texttt{dspy.Evaluate} 在测试集上运行指标，可以设置线程数和进度条。
+
+\subsection{优化前：大模型与小模型}
+
+\begin{knowledgebox}{为什么先评估大模型}
+先用大模型 GPT-5.4 Nano 在测试集上评估，是为了确认任务本身可以被模型完成，并且指标和数据没有明显问题。如果大模型也做不好，小模型的低分就不能归因于模型能力，优化提示词也未必是正确的改进方向。
+\end{knowledgebox}
+
+先做一次合理性检查：大模型 GPT-5.4 Nano 在 20 条测试邮件上得到 100\%。小模型选用 Gemma 3 12B，讲者选择它是因为它是 OpenRouter 上较小的可用模型之一，不经调整也能在一定程度上完成任务，但仍有改进空间。同一个 \texttt{ExtractEvent} 签名通过 \texttt{set\_lm} 绑定到小模型，优化前在测试集上只得到 55\%，即 20 封邮件中有 11 封的细节全部正确。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_15_small_model_before.jpg}
+\caption{小模型 Gemma 3 12B 优化前的评估：测试集平均指标为 11/20，即 55.0\%\vtag}
+\end{figure}
+\srcnote{00:31:03--00:31:18}
+
+此时小模型看到的指令就是签名的文档字符串 \texttt{"Extract event details from an email."}。
+
+\subsection{GEPA 优化：只改写指令}
+
+优化使用 GEPA，预算为 100 次指标调用，笔记本注释估计约 3 分钟。大模型 GPT-5.4 Nano 作为反思模型（\texttt{reflection\_lm}），分析小模型的错误并提出新的指令；被调整的是小模型。讲者概括 GEPA 的做法是多次运行、反思并尝试更新提示词，具体算法留到之后的课程。课堂上因为结果已缓存，运行很快；讲者提醒本地跟做时不会这么快，可能需要几分钟。
+
+\begin{lstlisting}[language=Python,caption={用 GEPA 在训练集上优化小模型的指令}]
+gepa = dspy.GEPA(metric=event_metric, max_metric_calls=100,
+                 reflection_lm=dspy_llm, num_threads=8)
+extract_optimized = gepa.compile(extract_small, trainset=trainset)
+
+after = evaluate(extract_optimized)
+print(f"small model before: {before.score:.1f}%   after: {after.score:.1f}%")
+\end{lstlisting}
+\label{lst:gepa}
+
+优化后，小模型在测试集上达到 100\%，笔记本输出为“small model before: 55.0\% after: 100.0\%”。讲者强调，GEPA 改变的只有指令文本。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_16_small_model_after.jpg}
+\caption{优化后的小模型在测试集上得到 20/20，即 100.0\%；输出“small model before: 55.0\% after: 100.0\%”，并注明 GEPA 唯一改变的是指令文本\vtag}
+\end{figure}
+\srcnote{00:32:00--00:32:15}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_17_optimized_instructions.jpg}
+\caption{GEPA 改写后的指令：说明输入是一封纯文本邮件，列出日期、时间、时长的常见写法，规定输出字段的格式（日期为 YYYY-MM-DD，时间为 24 小时制），并逐字段给出抽取规则\vtag}
+\end{figure}
+\srcnote{00:32:06--00:32:21}
+
+新指令比原来的一句话长得多。它说明输入是一封纯文本邮件，列举日期、时间和时长的常见写法，规定各输出字段的格式，例如日期写成 ISO 格式 YYYY-MM-DD，十二小时制时间转换为 24 小时制，并逐字段给出抽取规则，特别强调邮件明确给出时长时必须换算成分钟，例如“two-hour session”对应 120，“15-minute check-in”对应 15。讲者指出，这些内容完全可以手写进文档字符串，但这里交给优化器去发现；优化在训练集上进行，报告的 100\% 是测试集上的结果。
+
+\begin{table}[H]
+\centering
+\small
+\begin{tabular}{llll}
+\toprule
+程序 & 模型 & 指令 & 测试集精确匹配 \\
+\midrule
+大模型基线 & GPT-5.4 Nano & 文档字符串 & 100\%（20/20） \\
+小模型，优化前 & Gemma 3 12B & 文档字符串 & 55\%（11/20） \\
+小模型，GEPA 优化后 & Gemma 3 12B & GEPA 改写的指令 & 100\%（20/20） \\
+\bottomrule
+\end{tabular}
+\caption{邮件事件抽取任务在 20 封测试邮件上的结果}
+\label{tab:optim}
+\end{table}
+
+\subsection{优化的代价与边界}
+\label{sec:optimizer-caveats}
+
+课堂提问补充了使用优化器时需要注意的几点。
+
+\begin{itemize}
+  \item \textbf{成本。}有学生问这次优化用了多少 token。讲者说记不清具体数字，但一般来说优化会运行程序几百次，可能达到百万 token 量级，具体取决于设定的预算。这是一笔实实在在的成本，不过只需运行一次，之后系统就处于优化后的状态。
+  \item \textbf{过拟合。}有学生担心优化结果对评估集过拟合。讲者回答，训练集、开发集、测试集的划分仍然适用，和训练模型权重时一样；这里的优化只看了训练集，100\% 是测试集上的结果。设计时要像对待任何机器学习工程问题一样，认真划分数据。
+  \item \textbf{可复现性。}有学生问再次运行是否会得到同样的提示词。讲者解释，DSPy 有缓存：只要输入和超参数完全相同，语言模型调用会从磁盘读取保存的结果；如果不保存缓存，优化不是确定性的，会得到不同的提示词。
+  \item \textbf{奇怪的提示词。}有学生问优化出的提示词是否会变成类似越狱的随机词。讲者说过去见过奇怪的结果：有人用他写的优化器优化数学任务，得到的提示词让模型扮演“星际舰队的舰长”，这种怪诞设定确实提高了数学表现。讲者认为现在模型更强，这类现象少了，但仍可能出现。
+\end{itemize}
+
+\begin{warningbox}{优化器只会优化你给出的指标}
+讲者对奇怪提示词的判断是：关键不在于提示词是否“正常”，而在于指标和数据是否测量了真正关心的东西。如果评估是好的，一个看起来奇怪但在评估上更好的提示词也许就是好提示词；如果评估可以被钻空子，就可能得到一个并没有做你想做之事的“好”提示词。因此使用优化器之前，先检查评估本身。
+\end{warningbox}
+
+还有学生问，能否自己写提示词再使用 DSPy。讲者回答可以，把提示词写进文档字符串即可；如果不想用优化器，就自己写。他推荐使用优化器，但也承认有不用的理由。如果先写了提示词再运行优化器，优化器会从已有提示词出发继续改进。
+
+\subsection{本章小结}
+
+优化器把三支柱中的数据和评估直接接入系统改进：50 封带标签邮件、一个精确匹配指标和文字反馈，使 GEPA 能把小模型的测试集精确匹配从 55\% 提高到 100\%，而且只改写了指令。这个收益依赖评估的质量、合理的数据划分和一次性的优化成本。到这里为止，控制流都写在 Python 代码中；下一节让模型自己决定如何调用工具。
+
+\section{DSPy 中的智能体：ReAct 与递归语言模型}
+\label{sec:dspy-agents}
+
+前面构建的是工作流，编排逻辑全部在 Python 代码中。如果希望模型自己决定如何调用工具，DSPy 提供了内置的智能体模块。
+
+\subsection{一行构建 ReAct 智能体}
+
+ReAct 是第一讲介绍过的智能体架构，在 DSPy 中作为一个模块提供。构建智能体只需要一行：\texttt{dspy.ReAct("request -> summary", tools=tinycal.TOOLS)}。签名 \texttt{request -> summary} 的含义，按讲者的理解，是接收一个请求，完成请求中的所有事情，最后给出总结；他也承认这个签名写得比较随意，可以设计得更好。工具 \texttt{tinycal.TOOLS} 是日历应用提供的函数，每个函数都有自己的输入输出。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_18_dspy_react_agent.jpg}
+\caption{一行构建 DSPy 智能体：\texttt{dspy.ReAct("request -> summary", tools=tinycal.TOOLS)}，请求是在 2026 年 10 月 7 日下午课程之后安排与 John 的 30 分钟咖啡，并给同一周的每节课加上书本表情\vtag}
+\end{figure}
+\srcnote{00:36:30--00:36:45}
+
+\begin{lstlisting}[language=Python,caption={用 dspy.ReAct 构建可以操作日历的智能体}]
+agent = dspy.ReAct("request -> summary", tools=tinycal.TOOLS)
+result = agent(request="Schedule a 30-minute coffee with John on Oct 7, 2026 in the afternoon after my lectures, "
+                       "and put a book emoji on every one of my lectures for that same week.")
+print(result.summary)
+\end{lstlisting}
+\label{lst:react}
+
+请求是：在 2026 年 10 月 7 日下午、课程之后安排一次与 John 的 30 分钟咖啡，并给同一周的每一节课加上书本表情。智能体经过几次调用后返回总结：给两节课加上了书本表情，并安排了与 John 的咖啡。日历上可以看到书本表情和“Coffee with John”。笔记本记录的总结写明：给 2026-10-05 和 2026-10-07 的两节 CS329Z 课程加上了书本表情，并在 2026-10-07 15:00 到 15:30 安排了“Coffee with John”。
+
+这个例子与前面的工作流形成对照。工作流中，程序先抽取，再判断是否有事件，再选择表情，顺序由代码写定；这里的请求同时包含安排新事件和修改已有事件，智能体需要自己决定先查看日历、再调用哪些工具、调用几次。讲者把工具描述为普通的可调用函数，每个函数都有自己的输入和输出，智能体模块负责让模型在这些函数之间做选择。签名仍然存在，但它规定的是整个请求与最终总结之间的契约，而不是某一次工具调用的输入输出。
+
+\subsection{递归语言模型处理长输入}
+
+讲者还提到递归语言模型（Recursive Language Model，RLM），它在语言模型那一讲中介绍过，能够处理很长的上下文，并且已经内置在 DSPy 中。演示把数据集中的 50 封邮件用分隔线拼接成一个很长的字符串，签名为 \texttt{"inbox, question -> event\_names: list[str], dates: list[str]"}，问题是“哪些事件在 Gates 楼举行，分别在什么日期”，最大迭代次数设为 8。结果给出了“The thesis defense for Wei Zhang”和日期“Monday, December 7, 2026”。签名要求两个列表分别给出事件名和日期，因此答案以结构化列表返回，而不是一段自由文本。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_19_dspy_rlm.jpg}
+\caption{\texttt{dspy.RLM}：把 50 封邮件拼接成 \texttt{inbox}，签名要求输出事件名列表和日期列表，问题是哪些事件在 Gates 楼举行\vtag}
+\end{figure}
+\srcnote{00:38:18--00:38:33}
+
+\begin{lstlisting}[language=Python,caption={用 dspy.RLM 在拼接的收件箱上回答问题}]
+inbox = "\n\n=====\n\n".join(row["email"] for row in rows)
+rlm = dspy.RLM("inbox, question -> event_names: list[str], dates: list[str]", max_iters=8)
+result = rlm(inbox=inbox, question="Which events are held in the Gates building, and on what dates?")
+\end{lstlisting}
+\label{lst:rlm}
+
+\begin{warningbox}{不要把“输入很长”等同于“模型读完了全部输入”}
+RLM 的输入虽然是 50 封邮件拼接成的长字符串，但模型得到的是名为 \texttt{inbox} 的变量，并通过代码执行环境操作它，例如查找“Gates”。分析长上下文智能体的成本和错误时，要区分交给系统的输入和模型实际看到的内容。
+\end{warningbox}
+
+有学生问，这个例子是否把所有邮件都放进了上下文。讲者回答，这里的“上下文”是一个模糊的说法：模型本身并没有读完所有邮件。模型得到的是一个名为 \texttt{inbox} 的变量，并拥有一个代码执行环境，可以在其中操作这个变量，例如用类似 grep 的方式查找“Gates”。其他例子中的上下文才是语言模型直接看到的内容。讲者也说明，50 封邮件并不会撑满模型的上下文，这个例子只是用来设想输入是一百万封邮件的情形。
+
+\subsection{回到幻灯片：两种智能体模块}
+
+回到幻灯片后，讲者用两张图说明这两个模块在底层做什么。ReAct 按“思考、行动、观察”的格式交替进行：模型先写下需要查找什么，再执行动作，然后读取观察结果，如此循环直到得出答案。RLM 则把长提示放进环境中的一个变量，由根模型编写代码查看、切分这个变量，并递归调用子模型处理片段，最后汇总答案。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_20_react_trace.jpg}
+\caption{ReAct 的“思考、行动、观察”轨迹示例：模型交替写出思考、执行搜索或查找动作，并读取观察结果\vtag}
+\end{figure}
+\srcnote{00:41:09--00:41:24}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_21_rlm_architecture.jpg}
+\caption{递归语言模型：长提示作为变量放入环境，根模型通过代码与环境交互，并递归调用语言模型处理提示的片段\vtag}
+\end{figure}
+\srcnote{00:41:18--00:41:33}
+
+\subsection{DSPy 小结}
+
+讲者总结 DSPy：签名定义输入输出契约；模块组合并规定如何履行签名契约，例如 \texttt{dspy.Predict}、\texttt{dspy.ChainOfThought} 和课上没有展示的 \texttt{dspy.BestOfN}；优化器在给定数据和指标时改进程序的提示词或权重，课上展示的是提示词优化器，如果能访问模型权重，也有权重优化器；DSPy 还内置了让智能体履行签名的模块，即 \texttt{dspy.ReAct} 和 \texttt{dspy.RLM}。关于优化器使用哪个模型，讲者回答由使用者指定，它是优化器的教师模型，本例中使用 GPT-5.4 Nano。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_22_dspy_summary.jpg}
+\caption{DSPy 小结：签名定义输入输出契约；模块规定如何履行契约；优化器根据数据和指标改进提示词或权重；内置的 \texttt{dspy.ReAct} 与 \texttt{dspy.RLM} 支持智能体\vtag}
+\end{figure}
+\srcnote{00:41:48--00:42:03}
+
+\subsection{本章小结}
+
+DSPy 用同一套签名概念覆盖了工作流和智能体：工作流由模块和 Python 控制流组成，智能体则由 \texttt{dspy.ReAct} 或 \texttt{dspy.RLM} 这样的模块把决策交给模型。DSPy 的特点是围绕签名契约组织程序，并用数据和指标显式地改进提示词。下一节用另一种抽象——共享状态上的图——重新实现同一个日历程序。
+
+\section{LangGraph：用状态、节点和边描述控制流}
+\label{sec:langgraph}
+
+LangGraph 要回答的问题是：如果把程序画成一张图，控制流会以什么形式出现。讲者认为 LangGraph 介于 DSPy 和后面要讲的编排库之间，并说明自己对 DSPy 比对 LangGraph 更熟悉。为了便于对照，LangGraph 和 Temporal 都重新实现同一个“从邮件写入日历”的程序。
+
+\subsection{工作流与智能体的图轮廓}
+
+LangGraph 的第一个概念是\textbf{状态}（state）。状态是图的共享工作区，可以把它看作一个会被图修改的对象，例如一组在整个工作流中固定存在的变量。每张图都需要开始节点和结束节点。\textbf{节点}（node）是读写共享状态的函数：一个节点可以更新状态中的某个变量，也可以读取状态来决定如何行动。\textbf{边}（edge）定义节点之间的控制流，图中的虚线边表示条件边：从某个节点出发，可以根据判断走向另一个节点，也可以直接走向结束。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_23_langgraph_workflow_outline.jpg}
+\caption{LangGraph 工作流轮廓：状态是图的共享工作区；开始与结束之间是读写状态的节点；边定义控制流，虚线表示条件边\vtag}
+\end{figure}
+\srcnote{00:43:18--00:43:33}
+
+LangGraph 智能体的轮廓是一张很简单的图：从开始进入语言模型，语言模型与工具之间可以循环任意多次，最后决定结束。这里的状态可以是消息历史。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_24_langgraph_agent_outline.jpg}
+\caption{LangGraph 智能体轮廓：状态可以是消息历史；语言模型与工具之间形成循环，最后到达结束\vtag}
+\end{figure}
+\srcnote{00:43:45--00:44:00}
+
+\subsection{结构化输出、状态与节点}
+
+LangGraph 同样支持结构化输出。\texttt{EventDetails} 是一个 Pydantic 模型，字段与 DSPy 的 \texttt{ExtractEvent} 相同：事件名、日期、开始时间、时长，都可以为空。字段描述会告诉模型期望的格式，例如事件名是简短标题，开始时间使用 24 小时制。调用 \texttt{langchain\_llm}\allowbreak\texttt{.with\_structured\_output(EventDetails)} 后，模型返回的就是这个结构的对象。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_25_langgraph_structured_output.jpg}
+\caption{LangGraph 中的结构化输出：Pydantic 模型 \texttt{EventDetails} 定义事件名、日期、开始时间和时长，\texttt{with\_structured\_output} 让模型按该结构返回\vtag}
+\end{figure}
+\srcnote{00:44:18--00:44:33}
+
+\begin{lstlisting}[language=Python,caption={LangGraph 中的结构化输出与共享状态}]
+class EventDetails(BaseModel):
+    """Extract event details from an email."""
+    event_name: str | None = Field(description="short title for the event, e.g. 'Dentist' or 'Meeting'. Always set when the email mentions an event")
+    date: dt.date | None
+    start: dt.time | None = Field(description="24-hour clock")
+    duration_minutes: int | None = Field(description="duration of the event in minutes, if known")
+
+extract_llm = langchain_llm.with_structured_output(EventDetails)
+
+class State(TypedDict):
+    email: str
+    details: EventDetails | None
+\end{lstlisting}
+\label{lst:lg-struct}
+
+状态用 \texttt{TypedDict} 定义，包含输入的 \texttt{email} 和抽取结果 \texttt{details}，由图中所有节点共享。节点接收状态，返回自己修改的部分：\texttt{extract\_node} 读取 \texttt{state["email"]}，返回 \texttt{\{"details": ...\}}。讲者解释，LangGraph 看到节点只改动了 \texttt{details}，就只更新这个字段。
+
+\subsection{构建并编译图}
+
+构建图时，先创建 \texttt{StateGraph(State)}，加入名为 \texttt{extract} 的节点，再添加从 \texttt{START} 到 \texttt{extract}、从 \texttt{extract} 到 \texttt{END} 的边，最后 \texttt{compile}。可视化结果是一条直线：开始、\texttt{extract}、结束，没有任何条件分支，总是走同一条路径。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_26_langgraph_build_graph.jpg}
+\caption{构建图：\texttt{StateGraph(State)} 添加 \texttt{extract} 节点，连接 \texttt{START} 与 \texttt{END}，然后编译\vtag}
+\end{figure}
+\srcnote{00:45:42--00:45:57}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_27_langgraph_simple_graph.jpg}
+\caption{单节点抽取图的可视化：\texttt{start} 到 \texttt{extract} 再到 \texttt{end}，路径固定\vtag}
+\end{figure}
+\srcnote{00:45:51--00:46:06}
+
+\begin{lstlisting}[language=Python,caption={节点只返回自己修改的字段；构建、编译并调用图}]
+def extract_node(state: State):
+    return {"details": extract_llm.invoke(state["email"])}
+
+builder = StateGraph(State)
+builder.add_node("extract", extract_node)
+builder.add_edge(START, "extract")
+builder.add_edge("extract", END)
+graph = builder.compile()
+
+graph.invoke({"email": "We have a meeting scheduled for this Friday, October 9th at 10 AM PST."})
+\end{lstlisting}
+\label{lst:lg-graph}
+
+调用图后返回的是整个状态：原邮件，以及抽取出的细节，事件名为 \texttt{Meeting}，日期 2026-10-09，开始时间 10:00，时长为空。
+
+有学生问，这张图是 LangGraph 自动生成的，还是需要用户提供。讲者区分了两种“用户”：编写 LangGraph 代码的人需要像演示中那样定义图；使用最终智能体系统的人不需要接触这张图，只需把输入交给系统，系统会沿图运行。
+
+\subsection{LangGraph 的独特价值}
+\label{sec:lg-why}
+
+有学生问 LangGraph 的独特用处，为什么要把程序写成这种形式。讲者的回答集中在图的编排上：可以做诸如“重试这个节点”之类的操作，更容易观察，也比较稳健；状态机是思考问题的一种好方式；图也适合分布式计算，因为每个节点可以在不同的机器上运行。
+
+\begin{importantbox}{LangGraph 的三个基本元素}
+状态是图的共享工作区，保存整个流程需要的变量；节点是读写状态的函数，只返回自己修改的字段；边定义节点之间的控制流，条件边由一个返回下一个节点名称的函数决定分支。理解一张 LangGraph 图，就是看清状态里有什么、每个节点改了什么、边在什么条件下走向哪里。
+\end{importantbox}
+
+\subsection{条件边：让工作流分支}
+
+条件边让图能够根据状态选择下一步。新的状态 \texttt{CalendarState} 在原状态上增加 \texttt{emoji} 和 \texttt{status}。新增两个节点。前者是 \texttt{pick\_emoji\_node}，调用模型并要求只回复一个表情符号；后者是 \texttt{add\_to\_calendar\_node} 调用 \texttt{tinycal}\allowbreak\texttt{.add\_event} 写入事件并返回状态“已加入日历”。
+
+条件边是一个函数 \texttt{route}，输入状态，输出下一个节点的名字。如果抽取结果中事件名、日期和开始时间都存在，就走向 \texttt{pick\_emoji}，否则走向 \texttt{END}。这正是 DSPy 模块中那段 Python 判断，只是现在它决定图上的走向。
+
+\begin{lstlisting}[language=Python,caption={条件边：由普通 Python 函数返回下一个节点的名字}]
+def route(state: CalendarState) -> Literal["pick_emoji", "__end__"]:
+    d = state["details"]
+    return "pick_emoji" if d.event_name and d.date and d.start else END
+
+builder = StateGraph(CalendarState)
+builder.add_node("extract", extract_node)
+builder.add_node("pick_emoji", pick_emoji_node)
+builder.add_node("add_to_calendar", add_to_calendar_node)
+builder.add_edge(START, "extract")
+builder.add_conditional_edges("extract", route)   # dotted arrows in the drawing
+builder.add_edge("pick_emoji", "add_to_calendar")
+builder.add_edge("add_to_calendar", END)
+calendar_graph = builder.compile()
+\end{lstlisting}
+\label{lst:lg-cond}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_28_langgraph_conditional_code.jpg}
+\caption{带条件边的日历图：加入 \texttt{extract}、\texttt{pick\_emoji}、\texttt{add\_to\_calendar} 三个节点，用 \texttt{add\_conditional\_edges("extract", route)} 在抽取之后分支\vtag}
+\end{figure}
+\srcnote{00:49:30--00:49:45}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_29_langgraph_conditional_graph.jpg}
+\caption{条件边日历图的可视化：总是先执行 \texttt{extract}；有事件时依次经过 \texttt{pick\_emoji} 和 \texttt{add\_to\_calendar}，否则直接到 \texttt{end}；虚线表示条件边\vtag}
+\end{figure}
+\srcnote{00:49:42--00:49:57}
+
+可视化清楚地显示了这个状态机：总是先抽取；如果有事件，就选择表情并写入日历；否则直接结束。用“牙医预约确认，10 月 7 日星期三上午 11 点”调用，返回状态“已加入日历”，日历上出现了带牙齿表情的牙医预约。用“CS329Z 的 Open Router 额度已到账，请查看收件箱”调用，返回结果中只有事件名，没有日期和开始时间，也没有写入日历。
+
+\subsection{LangGraph 中的智能体}
+
+与 DSPy 类似，LangGraph 也能用很少的代码构建智能体：\texttt{create\_agent(langchain\_llm, tools=tinycal.TOOLS)}。讲者提到 LangGraph 与 LangChain 相互关联，并认为 \texttt{create\_agent} 底层做的事情类似 ReAct。生成的图从开始进入模型，模型与工具之间有条件循环，最后到达结束。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_30_langgraph_agent_graph.jpg}
+\caption{\texttt{create\_agent} 生成的智能体图：\texttt{model} 与 \texttt{tools} 之间循环，结束后到达 \texttt{end}；下方调用请求把与 John 的咖啡推迟 30 分钟\vtag}
+\end{figure}
+\srcnote{00:52:00--00:52:15}
+
+请求是“请把 10 月 7 日与 John 的咖啡推迟 30 分钟”。讲者解释，咖啡原本紧接在课后，他想留一点休息时间。返回的消息记录了智能体采取的所有动作，最后说明已经移动了与 John 的咖啡；工具返回的日历中，“Coffee with John”位于 15:00 到 15:30。
+
+\subsection{DSPy 与 LangGraph 的比较}
+
+学生多次追问两者的差别，讲者的回答可以归纳如下。
+
+\begin{table}[H]
+\centering
+\small
+\begin{tabular}{>{\raggedright\arraybackslash}p{3.0cm}>{\raggedright\arraybackslash}p{5.6cm}>{\raggedright\arraybackslash}p{5.6cm}}
+\toprule
+问题 & DSPy & LangGraph \\
+\midrule
+核心抽象 & 签名与模块 & 状态、节点与边 \\
+主要用途 & 常规的 Python 控制流，以及优化提示词 & 编排，构建遵循特定控制流的稳健图 \\
+改进方式 & 优化器根据数据和指标改进提示词或权重 & 讲者认为据他所知没有优化器，但他表示对此没有十足把握 \\
+大规模执行 & 可以嵌入 LangGraph 的节点中 & 适合大规模、分布式、并行地运行大型图编排 \\
+结构化输出 & 由签名和适配器保证 & 由 Pydantic 结构化输出保证；讲者认为两者在这方面都不分高下 \\
+\bottomrule
+\end{tabular}
+\caption{讲者对 DSPy 与 LangGraph 的比较}
+\label{tab:dspy-lg}
+\end{table}
+
+讲者强调两者可以组合：DSPy 调用可以作为 LangGraph 图中的一个节点。对于需要从大量数据中得到一致输出格式的处理任务，他认为两者的长处都不在结构化格式本身，两者都做得不错；如果要大规模、分布式、并行地执行，可能更倾向 LangGraph，同时仍可在其中使用 DSPy 优化提示词，再由图负责大规模编排。他也说明选择在一定程度上是偏好问题。关于节点能否使用不同模型，讲者回答可以，节点内部是自由的代码，可以包含多个语言模型。关于 \texttt{create\_agent} 生成的智能体能否扩展为不止“模型—工具”循环，讲者认为可以，并提到 LangChain 有一个类似 deep agents 的包适合这种需求，但他表示不了解细节。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_31_langgraph_summary.jpg}
+\caption{LangGraph 小结：在图上的共享状态中运行；节点读写状态；边定义节点之间的控制流；部分边可以是条件边；内置 \texttt{create\_agent} 用于创建智能体\vtag}
+\end{figure}
+\srcnote{00:54:48--00:55:03}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_32_workflow_frameworks_recap.jpg}
+\caption{工作流框架回顾：工作流把模型调用、工具和程序逻辑组合成更大的 AI 系统；DSPy 使用签名和模块，LangGraph 使用状态、节点和边；改进需要数据和评估，DSPy 通过优化器把这一点显式化\vtag}
+\end{figure}
+\srcnote{00:55:00--00:55:15}
+
+回顾中讲者指出：工作流把模型调用、工具和程序逻辑组合成更大的 AI 系统；框架提供不同的抽象，DSPy 使用签名和模块，LangGraph 使用状态、节点和边，但它们可以解决相同的问题，也可以组合起来发挥各自的长处。设计者要设计控制流，并选择在哪里让模型做决定。改进需要数据和评估；DSPy 通过优化器把这一点显式化，但即使手工改进系统，也同样需要数据和评估。
+
+\subsection{本章小结}
+
+LangGraph 把程序表示为共享状态上的图：节点读写状态，边规定控制流，条件边让普通 Python 函数决定分支。同一个日历程序在 DSPy 中是 \texttt{forward} 里的 \texttt{if}，在 LangGraph 中是 \texttt{extract} 之后的条件边。图的形式便于重试、观察和分布式执行，而 DSPy 的优势在于提示词优化；两者可以组合。接下来从自己编写工作流转向现成的智能体，看开源智能体挽具在模型之外做了哪些设计选择。
+
+\section{开源智能体挽具：模型之外的设计选择}
+\label{sec:harness}
+
+前面两节都是自己编写工作流或智能体。框架版图的右端还有一类现成的智能体，讲者称之为智能体挽具（agent harness）。这一节要回答：挽具包含什么，不同挽具之间的差别来自哪些设计选择，以及这些选择为什么会影响效果。
+
+\subsection{什么是智能体挽具}
+
+讲者沿用第一讲的图：智能体包含规划与推理、记忆、工具，通过观察和行动与外部环境交互，外部环境包括桌面操作系统、网页浏览器、移动应用、游戏和数据库等。除外部环境之外，围绕语言模型核心构建、使智能体能够工作的部分，就是智能体挽具。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_33_agent_harness_definition.jpg}
+\caption{智能体挽具：语言模型核心之外的规划与推理、记忆、工具，以及与外部环境之间的观察和行动；外部环境包括桌面系统、浏览器、移动应用、游戏、数据库等\vtag}
+\end{figure}
+\srcnote{00:56:03--00:56:18}
+
+\subsection{区分挽具的设计选择}
+
+构建智能体涉及许多设计选择：提供给模型的工具、记忆管理、上下文管理、工具如何执行，以及工具返回结果后如何写回上下文。不同挽具为各自的任务和运行环境做出不同取舍。讲者认为，好的挽具要在任务成功率、成本、延迟和用户控制程度之间取得平衡，而合适的平衡取决于使用场景：对 Claude Code 这类工具，用户如何与它交互很重要；另一些挽具只为完成任务而设计，用户参与多少并不重要。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_34_harness_design_choices.jpg}
+\caption{区分智能体挽具的因素：工具、记忆、上下文管理和执行方式；不同挽具做出不同取舍；好的挽具平衡任务成功、成本、延迟和用户控制\vtag}
+\end{figure}
+\srcnote{00:56:21--00:56:36}
+
+\subsection{四个挽具的设计}
+
+\textbf{Mini SWE-Agent} 非常简单。它除了 bash 之外没有任何工具。上下文是线性历史：每次工具调用、每次读取文件都直接追加到消息中，没有复杂的上下文管理，就像与聊天机器人对话时不断追加对话一样。它用 \texttt{subprocess.run} 执行动作，因此每次动作都完全独立，而不是维持一个有状态的 shell 会话；讲者指出，这意味着不必处理在 Docker 环境中评估智能体时的那些复杂问题。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_35_mini_swe_agent.jpg}
+\caption{Mini SWE-Agent：只有 bash 工具；历史完全线性，每一步都追加到消息中；用 \texttt{subprocess.run} 执行动作，每次动作相互独立\vtag}
+\end{figure}
+\srcnote{00:57:33--00:57:48}
+
+\textbf{OpenHands} 把每一步存为一个事件，磁盘上每个事件一个 JSON 文件，每一步都从这些事件重新构建发送给模型的消息。与线性历史相比，这是一种更复杂的上下文管理方式。它保持一个持久终端，使用 tmux 会话，因此 \texttt{cd}、环境变量和虚拟环境会在命令之间保留。它还会在卡住时停止自己：检测器在同一动作和结果重复 4 次后结束运行。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_36_openhands.jpg}
+\caption{OpenHands：每一步存为一个事件（磁盘上每个事件一个 JSON 文件），消息每步从事件重建；保持持久终端；同一动作和结果重复 4 次后停止\vtag}
+\end{figure}
+\srcnote{00:58:12--00:58:27}
+
+\textbf{Pi Agent} 只有四个工具：读取、写入、编辑和 bash，系统提示词不到 1{,}000 个 token。它没有权限系统，以启动时拥有的权限运行。历史存成树而不是列表，可以回到较早的消息并从那里分支。它刻意保持简单，没有计划模式，也没有子智能体工具。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_37_pi_agent.jpg}
+\caption{Pi Agent：只有读取、写入、编辑、bash 四个工具，系统提示词不到 1{,}000 个 token；没有权限系统；历史存为树，可以回到早期消息并分支；没有计划模式和子智能体工具\vtag}
+\end{figure}
+\srcnote{00:58:42--00:58:57}
+
+\textbf{OpenClaw} 是一个在用户机器上运行的智能体，讲者说它在 AI 工程师群体之外也有很多人部署。它每 30 分钟唤醒自己一次，按计划执行一次心跳回合，如果不需要回应就回复 \texttt{NO\_REPLY} 保持沉默。它作为一个长期运行的网关（Gateway）运行，由单个进程管理所有聊天渠道。它从 Markdown 文件构建自己的身份：\texttt{AGENTS.md}、\texttt{SOUL.md}、\texttt{IDENTITY.md}、\texttt{USER.md} 和 \texttt{MEMORY.md} 会被注入系统提示词。它每晚存储记忆：凌晨 3 点，一个后台任务阅读当天的笔记，把值得保留的部分移入 \texttt{MEMORY.md}。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_38_openclaw.jpg}
+\caption{OpenClaw：每 30 分钟的心跳回合；作为长期运行的网关管理聊天渠道；从 Markdown 文件构建身份；每晚 3 点把当天值得保留的笔记写入 \texttt{MEMORY.md}\vtag}
+\end{figure}
+\srcnote{00:58:45--00:59:00}
+
+\begin{table}[H]
+\centering
+\small
+\begin{tabular}{>{\raggedright\arraybackslash}p{2.6cm}>{\raggedright\arraybackslash}p{3.6cm}>{\raggedright\arraybackslash}p{4.0cm}>{\raggedright\arraybackslash}p{3.8cm}}
+\toprule
+挽具 & 工具 & 历史与上下文 & 执行与其他设计 \\
+\midrule
+Mini SWE-Agent & 只有 bash & 完全线性的历史，逐步追加 & \texttt{subprocess.run}，每次动作独立 \\
+OpenHands & 终端等 & 每步存为事件，消息从事件重建 & 持久 tmux 终端；同一动作和结果重复 4 次后停止 \\
+Pi Agent & 读取、写入、编辑、bash 四个工具 & 历史存为树，可回到早期消息分支 & 无权限系统；无计划模式和子智能体工具 \\
+OpenClaw & 面向个人机器的助手 & Markdown 身份文件注入系统提示词；每晚整理记忆 & 每 30 分钟心跳；长期运行的网关 \\
+\bottomrule
+\end{tabular}
+\caption{四个开源智能体挽具的设计选择}
+\label{tab:harness}
+\end{table}
+
+\begin{knowledgebox}{比较挽具时看设计选择，而不是名称}
+四个挽具的差别可以落到几个具体问题上：给模型哪些工具，历史是线性列表、事件集合还是树，命令在有状态的终端中执行还是每次独立执行，是否有权限控制，记忆如何保存。回答这些问题，比记住挽具的名字更能帮助判断它是否适合某个任务。
+\end{knowledgebox}
+
+讲者展示这些挽具的目的，是说明挽具的设计没有唯一答案，设计空间中有许多可以权衡的地方。
+
+\subsection{挽具会显著影响结果}
+
+讲者说这张图在第二讲中出现过：在 Terminal-Bench 这一终端智能体基准上，同一个模型放在不同挽具中运行，成功率和每次运行的成本都会随挽具和模型而变化，图中比较了 Pi、Codex、Claude Code 等挽具。因此挽具本身是需要检查和优化的对象。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_39_harness_tax.jpg}
+\caption{挽具会带来很大差别：同一模型在不同挽具下的 Terminal-Bench 2 成功率与每次运行成本\vtag}
+\end{figure}
+\srcnote{00:59:36--00:59:51}
+
+\subsection{Meta-Harness：让模型编写自己的挽具}
+
+Meta-Harness 来自一篇研究论文。它的想法是让语言模型编写代码来构建自己的挽具，并针对下游任务优化。例如希望智能体擅长为科学研究写代码，就设置一些科学评估，让模型编写自己的挽具、构建自己的工具，比如与化学相关的工具。循环包括提出挽具、用挽具加语言模型执行任务、评估，并把所有经验存入文件系统供下一轮参考。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_40_meta_harness_loop.jpg}
+\caption{Meta-Harness 搜索循环：提出挽具，由挽具加语言模型执行任务，进行评估，并把全部经验保存在文件系统中供后续搜索使用\vtag}
+\end{figure}
+\srcnote{01:00:15--01:00:30}
+
+论文报告，在 TerminalBench-2 上，Meta-Harness 可以发现比人工编写的挽具更好的挽具。讲者提醒，把 Meta-Harness 与 Claude Code 等比较有些不公平：Meta-Harness 会查看 TerminalBench 的任务并针对该基准优化，而 Claude Code 的目标是在各种任务上都表现良好，因此这些结果需要有保留地看待。他展示这个例子，是为了介绍一个有趣的研究思路。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_41_meta_harness_results.jpg}
+\caption{Meta-Harness 的搜索进度，以及 TerminalBench-2 上 Meta-Harness 与人工编写挽具等方法的通过率比较\vtag}
+\end{figure}
+\srcnote{01:00:36--01:00:51}
+
+\subsection{本章小结}
+
+智能体挽具是围绕语言模型构建的规划、记忆、工具和执行机制。Mini SWE-Agent、OpenHands、Pi Agent 和 OpenClaw 在工具数量、历史组织、终端状态、权限和记忆方式上做出了不同选择，而同一模型在不同挽具下的基准成绩和成本也会不同。课程的第一次作业就是构建一个智能体挽具，需要考虑上下文管理、暴露哪些工具以及如何处理记忆。挽具决定智能体怎样行动；当智能体长时间运行时，还需要保证运行本身可靠，并能看清内部发生了什么，这是下一节的主题。
+
+\section{编排与遥测：Temporal 与可观测性工具}
+\label{sec:temporal}
+
+这一节回答：当智能体运行时间变长，怎样保证支撑它的基础设施可靠，又怎样在出错时知道发生了什么。
+
+\subsection{为什么需要编排与遥测}
+
+讲者展示了 METR 的一张图：横轴是模型发布日期，纵轴是不同语言模型能以 50\% 的成功率完成的软件任务长度。趋势表明模型能完成的任务越来越长。讲者特别指出，纵轴是\emph{人类}完成这些任务所需的时间，而不是模型运行的时间；但可以推想，这些任务对模型来说也需要更长的运行时间。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_42_metr_time_horizon.jpg}
+\caption{METR 时间跨度：不同语言模型能以 50\% 成功率完成的任务长度随发布日期增长；纵轴表示人类完成任务所需的时间\vtag}
+\end{figure}
+\srcnote{01:02:48--01:03:03}
+
+由此得到三点理由。第一，智能体运行时间很长，支撑它们的基础设施必须可靠，否则运行智能体的机器一旦出问题，任务就会失败。第二，调试这些长时间运行的过程需要日志和可观测性工具。第三，这些是软件工程中来之不易的经验，同样适用于智能体工程。
+
+\subsection{Temporal 的执行模型}
+
+Temporal 把系统分成两部分：一侧是用户代码（客户端），另一侧是服务器。\textbf{活动}（activity）是可能失败的功能单元；\textbf{工作流}（workflow）把活动连接起来。\textbf{工作者}（worker）是实际执行代码的进程，活动和工作流可以各自有工作者。服务器维护任务队列，根据连接关系决定下一步把任务分派给哪个工作者，并存储执行历史与状态。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_43_temporal_execution_model.jpg}
+\caption{Temporal 执行模型：客户端代码定义活动（可能失败的功能单元）和工作流（连接活动）；活动工作者和工作流工作者执行代码；服务器维护任务队列，并存储执行历史与状态\vtag}
+\end{figure}
+\srcnote{01:03:48--01:04:03}
+
+\subsection{把日历程序写成持久工作流}
+
+由于时间关系，讲者在课上没有逐行讲解 Temporal 代码，只运行并展示了输出和 Temporal 界面，建议课后克隆仓库阅读代码。配套笔记本把同一个日历程序改写成 Temporal 工作流，下面依据笔记本说明其结构。
+
+\begin{warningbox}{工作流代码必须保持确定性}
+Temporal 会根据保存的执行历史重新执行工作流代码，因此工作流自身不能调用语言模型，也不能做输入输出；这些可能失败或结果不确定的操作应放进活动。如果工作流在重放时走出不同的路径，记录的历史就无法与代码对应。
+\end{warningbox}
+
+三个活动复用了前面的 DSPy 模块：\texttt{extract\_event} 用思维链抽取事件，缺少事件名、日期或开始时间时返回 \texttt{None}；\texttt{select\_emoji} 为标题选择表情；\texttt{add\_to\_calendar} 写入日历。
+
+\begin{lstlisting}[language=Python,caption={Temporal 活动：可能失败的功能单元}]
+@activity.defn
+def extract_event(email: str) -> dict | None:
+    d = extract_cot(email=email)
+    if d.event_name is None or d.date is None or d.start is None:
+        return None
+    return {"title": d.event_name, "date": str(d.date),
+            "start": str(d.start)[:5], "duration_minutes": d.duration_minutes}
+
+@activity.defn
+def select_emoji(title: str) -> str:
+    return emoji_cot(event_name=title).emoji
+\end{lstlisting}
+\label{lst:temporal-activity}
+
+工作流 \texttt{CalendarWorkflow} 的逻辑与 \texttt{UpdateCalendarFromEmail.forward} 相同，只是每个可能失败的调用都包在 \texttt{workflow.execute\_activity} 中，并设置超时和重试策略。笔记本注释强调，工作流必须是确定性的，自身不能调用语言模型，也不能做输入输出，因为 Temporal 会根据记录重新执行工作流。
+
+\begin{lstlisting}[language=Python,caption={Temporal 工作流：连接活动，并为每个活动设置超时与重试策略}]
+RETRY = RetryPolicy(initial_interval=timedelta(seconds=1), maximum_attempts=5)
+
+@workflow.defn(sandboxed=False)
+class CalendarWorkflow:
+    @workflow.run
+    async def run(self, email: str) -> str:
+        details = await workflow.execute_activity(extract_event, email,
+                        start_to_close_timeout=timedelta(minutes=1), retry_policy=RETRY)
+        if details is None:
+            return "no event found in email"
+        emoji = await workflow.execute_activity(select_emoji, details["title"],
+                        start_to_close_timeout=timedelta(minutes=1), retry_policy=RETRY)
+        return await workflow.execute_activity(add_to_calendar, args=[details, emoji],
+                        start_to_close_timeout=timedelta(minutes=1), retry_policy=RETRY)
+\end{lstlisting}
+\label{lst:temporal-workflow}
+
+工作者监听名为 \texttt{calendar} 的任务队列，注册这个工作流和三个活动。运行两封邮件后，办公时间邮件返回“已加入日历”，感谢幻灯片的邮件返回“邮件中没有找到事件”。每一步都被记录，可以在本地 Temporal 界面中查看。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_44_temporal_workflow_list.jpg}
+\caption{Temporal Web UI 中的工作流列表：\texttt{calendar-1}、\texttt{calendar-2}、\texttt{retry-1}、\texttt{reminder-1} 等工作流均已完成\vtag}
+\end{figure}
+\srcnote{01:05:18--01:05:33}
+
+\subsection{重试不稳定的活动}
+
+活动会因为速率限制、超时或网络不稳定而失败。笔记本模拟了一个不稳定的服务：名为 \texttt{select\_emoji} 的活动在前两次尝试时抛出“503 Service Unavailable”，第三次才成功。工作者按活动名称匹配活动，因此只需把不稳定版本注册到 \texttt{retries} 队列，工作流代码不变。
+
+\begin{lstlisting}[language=Python,caption={模拟前两次失败的表情选择活动}]
+@activity.defn(name="select_emoji")  # activities are matched by name
+def flaky_select_emoji(title: str) -> str:
+    print("select_emoji attempt", activity.info().attempt)
+    if activity.info().attempt < 3:
+        raise RuntimeError("503 Service Unavailable")
+    return emoji_cot(event_name=title).emoji
+\end{lstlisting}
+\label{lst:temporal-retry}
+
+运行输出依次打印第 1、2、3 次尝试，最后返回“已加入日历”。讲者在 Temporal 界面中打开 \texttt{retry-1} 的事件历史：先抽取事件，然后选择表情重试，直到成功，再写入日历，整个过程用了两秒左右。事件历史记录了每一步的时间戳和执行情况，既能帮助观察发生了什么，也体现了系统在部分组件失败时自动重试的机制。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_45_temporal_retry_history.jpg}
+\caption{\texttt{retry-1} 工作流的事件历史：抽取事件后，选择表情的活动经历失败与重试，最终成功并写入日历\vtag}
+\end{figure}
+\srcnote{01:05:45--01:06:00}
+
+\subsection{基于服务器的计时：工作者消失后继续运行}
+
+笔记本的最后一个例子展示持久性。\texttt{ReminderWorkflow} 先以子工作流运行 \texttt{CalendarWorkflow} 写入事件，然后 \texttt{workflow.sleep} 等待一段时间再返回提醒；笔记本注释说明，工作流可以用一行代码休眠数月甚至数年。
+
+\begin{lstlisting}[language=Python,caption={提醒工作流：写入事件后由服务器计时等待}]
+@workflow.defn(sandboxed=False)
+class ReminderWorkflow:
+    @workflow.run
+    async def run(self, email: str, seconds: int) -> str:
+        status = await workflow.execute_child_workflow(CalendarWorkflow.run,
+                                email, id="reminder-1-calendar")
+        await workflow.sleep(seconds)
+        return f"Reminder! ({email})"
+\end{lstlisting}
+\label{lst:temporal-reminder}
+
+演示启动提醒工作流，邮件是 2026 年 10 月 8 日星期四上午 11 点、持续 60 分钟的实验室会议，等待 20 秒。日历步骤完成后，在休眠中途取消工作者；查询状态显示工作流仍然是 \texttt{RUNNING}，尽管已经没有存活的工作者。重新启动工作者后，计时器触发，工作流完成并返回提醒。语言模型步骤不会重新运行，因为它们的结果已经被记录；查看 10 月 8 日的事件，只有一个实验室会议，而不是两个。这个例子对应前面可靠性与可观测性的区分：执行进程消失后，服务器保存的历史和计时让工作流能够接着完成。
+
+\subsection{其他可观测性框架}
+
+讲者随后介绍了几种可观测性框架，它们做的事情相似：显示输入和输出，让人查看实际执行了什么。MLflow 的追踪界面展示调用记录；LangSmith 与 LangGraph 生态相关，尤其用于观察 LangGraph 程序，可以看到运行记录、使用的 token 数、延迟和评估分数；LangFuse 可以按时间观察系统的可靠性、成本和延迟。讲者总结，可观测性框架的意义在于看到系统内部发生了什么。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_46_mlflow_traces.jpg}
+\caption{MLflow 的追踪界面：查看一次运行的输入、输出和执行记录\vtag}
+\end{figure}
+\srcnote{01:06:36--01:06:51}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_47_langsmith_traces.jpg}
+\caption{LangSmith 的生产追踪列表：可以看到运行状态、token 用量、延迟和评估反馈\vtag}
+\end{figure}
+\srcnote{01:06:51--01:07:06}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_48_langfuse_dashboard.jpg}
+\caption{LangFuse 仪表盘：按时间展示请求、成本、延迟等指标\vtag}
+\end{figure}
+\srcnote{01:07:03--01:07:18}
+
+回顾中讲者指出：编排让智能体保持可靠，可观测性支持调试和监控；软件工程的最佳实践和工具可以延续到智能体工程；建立评估、监控和持久执行，正是“搭建智能体”与“工程化智能体”的区别所在。
+
+\subsection{本章小结}
+
+智能体能完成的任务越长，运行过程越需要可靠的基础设施和可查看的记录。Temporal 把可能失败的活动交给工作流连接，由工作者执行，服务器保存任务队列和执行历史；活动失败时按重试策略重试，工作者消失时工作流仍保持运行，恢复后不会重复已经记录的语言模型步骤。MLflow、LangSmith、LangFuse 则负责把输入输出、轨迹、成本和延迟呈现出来。最后一节把这些工具放回工程实践，讨论何时使用它们以及框架的局限。
+
+\section{最佳实践与框架的局限}
+\label{sec:practices}
+
+最后一部分回答：面对众多框架，构建智能体系统时应遵循哪些实践，又要警惕哪些局限。
+
+\subsection{保持简单}
+
+第一条实践是保持简单。讲者回到框架版图：不一定总需要构建智能体，有时工作流或复合系统更合适。工作流的可靠性和可调试性更高。如果任务很具体，例如“把我所有邮件中的事件加入日历”，讲者认为工作流很合适；如果任务更开放，例如“让一个助手替我管理日历”，可能就需要智能体系统。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_49_keep_it_simple.jpg}
+\caption{保持简单：沿模型、工作流、智能体的谱系选择；不一定需要构建智能体，构建智能体时要仔细考虑包含哪些工具，数据很多时甚至可以端到端优化一个模型\vtag}
+\end{figure}
+\srcnote{01:08:06--01:08:21}
+
+如果确实要构建智能体，应仔细考虑给它哪些工具。如果拥有大量数据，甚至可能回到谱系最左端：取决于任务和步骤数量，有时会希望只有一个输入、一个输出，由一个专门为该任务训练的模型完成。讲者举的例子是信息抽取：与其构建一个包含多个串联步骤的抽取工作流，如果有足够的数据，也可以微调一个模型，让它擅长从文档中抽取信息。
+
+\begin{importantbox}{增加复杂度需要理由}
+保持简单意味着先选择能满足任务的最简单形态：具体、重复的任务适合工作流，开放式任务才可能需要智能体；数据充足时，甚至可以训练一个专门的模型。每增加一层控制流或一个工具，都应能说明它带来的收益，并用评估验证。
+\end{importantbox}
+
+\subsection{让失败可观察且可恢复}
+
+第二条实践是让失败可观察且可恢复，可观测性框架在这里发挥作用。应当追踪模型调用、工具调用、状态变化和错误，并记录下来；设置超时、重试次数上限和执行预算；记录输出并诊断失败；持续监控系统状态。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_50_failures_observable.jpg}
+\caption{让失败可观察且可恢复：追踪模型调用、工具调用、状态变化和错误；设置超时、重试上限和执行预算；记录输出、诊断失败并监控系统状态；也可以把错误交回智能体让它重试\vtag}
+\end{figure}
+\srcnote{01:09:33--01:09:48}
+
+另一种恢复方式是把错误交回智能体，让它重试。讲者以 Claude Code 为例：模型执行了一次工具调用，调用失败，Claude Code 挽具把失败信息传回模型，告诉它这次工具调用或代码执行失败了，请再试一次。
+
+\subsection{Shepherd：由元智能体负责观察}
+
+Shepherd 是另一个研究例子。它定义了元智能体（meta-agent），由元智能体承担可观测性层。任务智能体执行工具调用时可能出现错误，元智能体可以拦截，要求重试，或者分叉出另一条执行分支，之后运行恢复正常。图中比较了有无运行时干预时的表现，讲者概括为：与没有元智能体观察任务智能体相比，缺少这一层时表现更低，因此需要某种可观测性层。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.62\textwidth]{figures/fig_51_shepherd_meta_agent.jpg}
+\caption{Shepherd 示例：元智能体观察任务智能体的执行，在出错时干预、回退或分叉；下方比较了有无运行时干预的结果\vtag}
+\end{figure}
+\srcnote{01:10:48--01:11:03}
+
+\subsection{运行评估}
+
+第三条实践是运行评估。讲者认为，为智能体做设计决策的最好方式是以评估为依据，而且评估使优化成为可能：前面之所以能定义任务数据并运行优化器改进系统，是因为已经建立了评估，即邮件数据上的精确匹配分数。因此，构建合适的评估是构建 AI 系统时最重要的步骤之一。讲者特别建议学生在项目提案中深入思考评估方式，认为这是一个容易被低估的环节；没有好的评估，就只能凭感觉判断某种做法是否更好，而有了评估，就可以检验假设是否真的有效。他建议把构建好的评估作为项目中最先做的事情之一。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_52_run_evaluations.jpg}
+\caption{运行评估：做设计决策的最好方式是以评估为依据；评估使优化成为可能；构建合适的评估是最重要的步骤之一；谨慎选择指标；测试代表性任务、边缘情况和失败场景\vtag}
+\end{figure}
+\srcnote{01:11:39--01:11:54}
+
+指标要谨慎选择。准确率是显而易见的指标，但根据应用不同，成本和延迟也可能重要，面向用户的应用尤其要关注延迟。测试时应覆盖有代表性的情况、多样的情况、边缘情况和不同的失败场景，把系统放进真正有挑战的情形中，而不只测试顺利路径；否则如果以为系统总会按某种方式工作，就可能做出错误的设计决策。
+
+\begin{warningbox}{不要追逐与目标无关的通用基准}
+讲者说，人们很容易看到各大公司用来测试智能体的头条基准，就认为那是自己需要优化的目标。他主张关注自己的领域：如果要构建一个擅长安排日历的智能体，就应该构建日历评估，而不是去证明它在 SWE-bench 上表现很好，因为那不是使用这个智能体的目的。他也给出例外：如果正在构建通用的编程智能体挽具，或者测试通用的智能体系统改进，这些标准编程基准才是合适的。
+\end{warningbox}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_53_custom_domain_eval.jpg}
+\caption{优先构建自己的领域评估：除非在构建通用编程智能体挽具或测试通用的智能体系统改进，否则不应以标准编程基准作为优化目标\vtag}
+\end{figure}
+\srcnote{01:13:36--01:13:51}
+
+\subsection{挑战与局限}
+
+框架有三类局限。第一，抽象让使用者离底层系统细节更远，因此要确保了解底层发生了什么。讲者回到开头的 PyTorch 例子：刚学会 PyTorch 的人可以在从未学过反向传播的情况下写出神经网络，但有时理解反向传播很重要。类似地，即使没有上过这门课，也可以用本讲的框架编写智能体代码；但真正理解系统如何工作，才能构建更好的系统，这也是这门课的目的。
+
+第二，构建复杂 AI 系统时，很难判断失败来自哪里。本讲展示的系统都很简单，但如果把十几个甚至上百个语言模型调用串在一起，就需要查看轨迹，可以借助可观测性工具，也可以借助智能体来分析。
+
+第三，基于框架构建会增加依赖，需要依赖外部库的持续维护。讲者认为本讲介绍的三个库都在积极维护，可以是不错的选择，但也可能出现以更优雅方式解决问题的新库。另一个考虑是时间跨度：如果希望系统运行五年、十年甚至更久，就要考虑这个库是否会一直存在、一直得到维护。幻灯片引用的博客文章标题是“Show me the prompt”，提醒使用者弄清框架背后实际发生了什么。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_54_challenges_limitations.jpg}
+\caption{框架的挑战与局限：抽象使人远离底层细节；复杂系统中难以定位失败来源，需要查看轨迹；基于框架会增加需要维护的外部依赖\vtag}
+\end{figure}
+\srcnote{01:13:54--01:14:09}
+
+\subsection{本章小结}
+
+三条实践相互支撑：保持简单，先判断任务需要模型、工作流还是智能体；让失败可观察且可恢复，通过追踪、超时、重试和把错误交回智能体来处理失败；运行评估，用与自身领域相关的指标和有挑战的测试场景支撑设计决策。框架的局限提醒我们，抽象不能替代对底层机制的理解，复杂系统需要轨迹来定位失败，外部依赖也需要考虑长期维护。
+
+\section{总结与延伸}
+\label{sec:summary}
+
+\subsection{讲者的收尾}
+
+讲者最后把工程化智能体描述为一个循环：构建、运行、评估、改进。构建智能体，运行智能体，运行评估，改进智能体，然后不断迭代；不要认为第一个构建出来的系统就是应该交付的系统。他给出四点建议：从简单开始，并为增加的复杂度提供理由；为失败和恢复而设计，例如使用 Temporal 这类帮助从失败中恢复的工具，并提前想清楚系统失败时怎么办；用证据和评估衡量质量、成本和延迟，即建立评估、运行评估、根据评估做设计决策；充分理解系统如何工作，因为一旦出问题，原因可能出在底层。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_55_engineering_cycle_recap.jpg}
+\caption{全讲回顾：工程化智能体是构建、运行、评估、改进的循环；从简单开始并为复杂度提供理由；为失败和恢复而设计；用证据和评估衡量质量、成本和延迟；充分理解系统如何工作\vtag}
+\end{figure}
+\srcnote{01:15:42--01:15:57}
+
+讲者总结本讲内容：什么叫工程化智能体；用于工作流和程序的框架，其中 DSPy 占了较多时间；开源智能体挽具；编排与遥测，由于 Temporal 的代码演示被略过，他建议感兴趣的同学查看仓库并自己阅读代码；以及使用框架时的最佳实践与挑战。
+
+\subsection{核心结论}
+
+\begin{enumerate}
+  \item \textbf{工程化需要三支柱。}搭建一个智能体可以没有数据和评估，但要改进它、判断它是否可靠，就必须有数据和评估。DSPy 的优化器把这一点写进了框架。
+  \item \textbf{抽象的差别在于控制流如何表达。}DSPy 用签名规定模型的输入输出契约，用模块和 Python 逻辑组合调用；LangGraph 用共享状态、节点和边把控制流画成图，条件边承担分支判断；两者都能构建智能体，也可以组合使用。
+  \item \textbf{优化依赖评估。}在邮件抽取任务上，Gemma 3 12B 优化前测试集精确匹配为 55\%，GEPA 只改写指令后达到 100\%，与 GPT-5.4 Nano 的 100\% 相同。这个结果成立的前提是指标确实测量了关心的东西，并且测试集没有参与优化。
+  \item \textbf{挽具是模型之外的设计空间。}工具、历史组织、终端状态、权限和记忆方式都会影响同一模型的成功率和成本，没有唯一正确的挽具。
+  \item \textbf{长时间运行需要可靠性和可观测性。}Temporal 通过活动、工作流、工作者和服务器保存的历史实现重试与恢复；MLflow、LangSmith、LangFuse 让人看到轨迹、成本和延迟。
+\end{enumerate}
+
+\subsection{同一个日历程序的三种写法}
+
+本讲最有对照价值的地方，是同一个“从邮件写入日历”的程序在三种框架中的不同形态。
+
+\begin{table}[H]
+\centering
+\small
+\begin{tabular}{>{\raggedright\arraybackslash}p{2.6cm}>{\raggedright\arraybackslash}p{4.0cm}>{\raggedright\arraybackslash}p{4.0cm}>{\raggedright\arraybackslash}p{3.6cm}}
+\toprule
+ & DSPy & LangGraph & Temporal \\
+\midrule
+模型调用的契约 & \texttt{ExtractEvent} 签名 & Pydantic \texttt{EventDetails} & 复用 DSPy 模块，放在活动中 \\
+组合方式 & \texttt{forward} 中顺序调用模块 & 节点读写共享状态 & 工作流依次执行活动 \\
+“没有事件”的分支 & \texttt{if} 判断后提前返回 & \texttt{route} 条件边直接到结束 & 工作流中判断 \texttt{details is None} \\
+失败处理 & 依赖调用本身 & 讲者提到可对节点重试 & 重试策略、超时、服务器保存历史 \\
+改进方式 & GEPA 等优化器 & 手工改进，仍需数据和评估 & 不负责改进提示词，负责可靠执行 \\
+\bottomrule
+\end{tabular}
+\caption{同一个日历程序在 DSPy、LangGraph 与 Temporal 中的对应关系}
+\label{tab:three-frameworks}
+\end{table}
+
+这张表说明三种框架并不互相排斥：Temporal 的活动直接复用了 DSPy 模块，DSPy 调用也可以成为 LangGraph 的节点。选择框架时，可以先问控制流应该由谁决定、失败应该由谁处理、改进依据什么数据和指标，再决定哪一种抽象最贴近问题。
+
+\subsection{延伸}
+
+讲者多次把细节留给后续课程或课后阅读：GEPA 等优化算法会在之后的课程中专门讲解；ReAct 会在下一讲周一再次深入讨论；Temporal 的代码建议课后阅读配套仓库。对读者而言，可以按本讲的顺序自己运行笔记本：先写签名和模块，再用数据和指标优化小模型，然后用 LangGraph 重写同一程序，最后在 Temporal 界面中观察重试和恢复。每一步都对应工程循环中的一个环节，而评估应当尽早建立。
+
+阅读这些代码时，可以带着三个问题对照：这一步的输入输出契约写在哪里，是签名、Pydantic 模型，还是活动的参数和返回值；下一步做什么由谁决定，是 \texttt{forward} 中的 \texttt{if}、条件边 \texttt{route}、工作流中的判断，还是模型自己选择的工具；如果某一步失败，谁负责发现并重试，是调用本身、框架的重试策略，还是把错误交回智能体。回答这三个问题，就能把本讲的框架放回控制流、可靠性和评估这三条线索中。
+
+还要注意讲者保留的限定。他明确说自己对 DSPy 有偏好，对 LangGraph 不如对 DSPy 熟悉；关于 LangGraph 是否有优化器，他说据他所知没有，但没有十足把握。关于 Meta-Harness 与 Claude Code 的比较，他也提醒前者针对基准任务做了优化，结果需要有保留地看待。这些限定说明，框架选择依赖任务、数据和运行条件，而不是某个框架在所有情况下都更好。
+
+\end{document}

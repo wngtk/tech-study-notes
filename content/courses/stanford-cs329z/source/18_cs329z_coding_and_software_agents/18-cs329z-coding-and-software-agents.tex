@@ -1,0 +1,1227 @@
+\documentclass[a4paper]{article}
+
+% CJK support: prefer ctex, fallback to XeTeX native line breaking
+\IfFileExists{ctex.sty}{
+  \usepackage[fontset=fandol]{ctex}
+}{
+  % Fallback for minimal TeX installs (e.g. MacTeX Basic, TeX Live scheme-basic)
+  % without ctex/xeCJK. Uses XeTeX's built-in CJK line breaking.
+  \usepackage{fontspec}
+  \XeTeXlinebreaklocale "zh"
+  \XeTeXlinebreakskip = 0pt plus 1pt
+  \IfFontExistsTF{Songti SC}{\setmainfont{Songti SC}}{%
+    \IfFontExistsTF{Noto Serif CJK SC}{\setmainfont{Noto Serif CJK SC}}{}%
+  }
+  \IfFontExistsTF{Heiti SC}{\setsansfont{Heiti SC}}{%
+    \IfFontExistsTF{Noto Sans CJK SC}{\setsansfont{Noto Sans CJK SC}}{}%
+  }
+}
+
+% Basic packages
+\usepackage{amsmath, amssymb}
+\usepackage{graphicx}
+\usepackage[margin=2.5cm]{geometry}
+\emergencystretch=3em
+\usepackage[most]{tcolorbox}
+\usepackage{etoolbox}
+\usepackage{listings}
+\usepackage{hyperref}
+\usepackage{xurl}
+\usepackage{booktabs}
+\usepackage{multirow}
+\usepackage{array}
+\usepackage{subcaption}
+\usepackage{float}
+\usepackage{tikz}
+\IfFileExists{pgfplots.sty}{
+    \usepackage{pgfplots}
+    \pgfplotsset{compat=1.18}
+}{}
+
+% ===== Highlight boxes =====
+\newtcolorbox{knowledgebox}[1]{
+    enhanced, colback=blue!5!white, colframe=blue!75!black, colbacktitle=blue!75!black,
+    coltitle=white, fonttitle=\bfseries, title={#1}, attach boxed title to top left={yshift=-2mm, xshift=2mm},
+    boxrule=1pt, sharp corners
+}
+
+\newtcolorbox{importantbox}[1]{
+    enhanced, colback=yellow!10!white, colframe=yellow!80!black, colbacktitle=yellow!80!black,
+    coltitle=black, fonttitle=\bfseries, title={#1}, sharp corners
+}
+
+\newtcolorbox{warningbox}[1]{
+    enhanced, colback=red!5!white, colframe=red!75!black, colbacktitle=red!75!black,
+    coltitle=white, fonttitle=\bfseries, title={#1}, sharp corners
+}
+
+\newtcolorbox{practicebox}[1]{
+    enhanced, colback=black!3!white, colframe=black!75, colbacktitle=black!75,
+    coltitle=white, fonttitle=\bfseries, title={#1}, sharp corners
+}
+
+% ===== Code listings =====
+\lstset{
+    basicstyle=\ttfamily\small,
+    keywordstyle=\color{blue},
+    stringstyle=\color{red!60!black},
+    commentstyle=\color{green!60!black},
+    breaklines=true,
+    frame=single,
+    numbers=left,
+    numberstyle=\tiny\color{gray},
+    captionpos=b,
+    extendedchars=false
+}
+
+% ===== Figure provenance and unit macros =====
+% \vtag goes inside \caption{...}; \srcnote{MM:SS--MM:SS} follows the figure environment.
+\newcommand{\vtag}{\protect\footnotemark}
+\newcommand{\srcnote}[1]{\footnotetext{视频画面时间区间：#1。若为裁剪图，时间区间仍对应原视频画面。}}
+% Units work in text and math mode; never hand-write $^\circ$ or \AA inside \mathrm.
+\newcommand{\degC}{\ensuremath{^{\circ}\mathrm{C}}}
+\newcommand{\um}{\ensuremath{\mu\mathrm{m}}}
+\newcommand{\nm}{\ensuremath{\mathrm{nm}}}
+\newcommand{\angstrom}{\ensuremath{\text{\AA}}}
+
+% ===== Front-page metadata =====
+% Fill these in when generating notes.
+\newcommand{\notetitle}{Stanford CS329Z 第 18 讲：\\[4pt] 编码与软件智能体}
+\newcommand{\notesubtitle}{Engineering AI Agents · John Yang}
+\newcommand{\noteauthors}{lecture-to-notes}
+\newcommand{\notedate}{2026年12月27日}
+\newcommand{\videochannel}{Stanford Online}
+\newcommand{\videopublishdate}{2026 年秋季学期}
+\newcommand{\videoduration}{01:22:31}
+\newcommand{\videourl}{https://www.youtube.com/watch?v=kx6314HoVPI}
+\newcommand{\videocoverpath}{cover.jpg}
+
+\begin{document}
+
+
+
+\begin{titlepage}
+\centering
+{\Large 课程笔记\par}
+\vspace{1.2cm}
+{\huge\bfseries \notetitle\par}
+\ifdefempty{\notesubtitle}{}{
+\vspace{0.3cm}
+{\large \notesubtitle\par}
+}
+\vspace{0.5cm}
+{\large \noteauthors\par}
+\vspace{0.3cm}
+{\large \notedate\par}
+\vspace{1.0cm}
+\includegraphics[width=0.82\textwidth,height=0.40\textheight,keepaspectratio]{\videocoverpath}\par
+\vfill
+\begin{tcolorbox}[width=0.9\textwidth, colback=black!2!white, colframe=black!60, sharp corners]
+\textbf{视频作者/频道}：\videochannel\par
+\textbf{发布日期}：\videopublishdate\par
+\textbf{视频时长}：\videoduration\par
+
+\textbf{视频链接}：\href{\videourl}{\nolinkurl{\videourl}}\par
+\textbf{官方讲义}：\href{https://web.stanford.edu/class/cs329z/slides/lecture18.pdf}{\nolinkurl{web.stanford.edu/class/cs329z/slides/lecture18.pdf}}\par
+\textbf{课程主页}：\href{https://cs329z.stanford.edu/}{\nolinkurl{cs329z.stanford.edu}}
+\end{tcolorbox}
+\end{titlepage}
+
+\tableofcontents
+\newpage
+
+\section{导论：什么是编码智能体}
+\label{sec:intro}
+
+本讲由 John Yang 主讲，是他在这门课中的最后一次授课。讲者把本讲定位为一次回顾：前几周课程分别讨论了智能体的构建、数据的制作和评估的设计，而编码智能体恰好把这三条线索串在一起。因此，本讲的重点不在于介绍听众没见过的新材料（HumanEval、SWE-bench、Terminal-Bench 都已在作业中出现），而在于展示一条研究主线如何随时间演变：为什么在 SWE-bench 之后会出现 Terminal-Bench，为什么今天作业里使用的挽具（harness）如此简单，以及这种简单是怎样从大量复杂设计中筛选出来的。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.92\textwidth]{figures/fig_01_roadmap.png}
+\caption{本讲路线图：编码智能体的定义、会写代码的机器简史、语言模型编码评估（上）、编码智能体、语言模型编码评估（下）\vtag}
+\end{figure}
+\srcnote{00:03:27--00:03:30}
+
+路线图把全讲分成五段：先给出编码智能体的工作定义，再回顾语言模型出现之前“让机器写代码”的历史，然后沿着评估的演变讲三次观察，接着讨论由这些评估催生的智能体设计，最后看一批更难的新评估。贯穿全讲的论点写在路线图下方：本讲先在研究语境中界定“编码智能体”，再梳理评估与智能体设计共同演化的过程，正是这一过程造就了今天基于语言模型的编码系统。
+
+\subsection{产品众多，定义不一}
+
+讲者从旧金山 101 公路两旁的广告牌说起：OpenHands、Claude Code、Codex、Cursor、Devin、Factory、Muse Code、Antigravity、GitHub Copilot、xAI Grok Code 等产品都自称编码智能体或软件工程智能体，而且每隔一段时间就会出现新的编码挽具。面对这样一组形态各异的产品，本讲需要先选定一个足够核心、足够精简的定义，作为后续讨论的共同基础。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.92\textwidth]{figures/fig_02_coding_agent_billboards.png}
+\caption{“编码智能体的广告牌随处可见”：幻灯片列出 OpenHands、Claude Code、Codex、Cursor、Devin、Factory 等产品\vtag}
+\end{figure}
+\srcnote{00:04:00--00:04:03}
+
+\subsection{从 ReAct 到终端中的 ReAct}
+
+这个定义建立在课程前面讲过的 ReAct（Yao 等人，2023）之上。ReAct 是一种提示范式，让语言模型通过“动作—观察”循环与环境交互：模型给出一个动作，环境返回一个观察，如此反复。讲者强调，ReAct 是一个概念框架，它本身并不规定环境、动作和观察具体是什么。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.92\textwidth]{figures/fig_03_react_paper.png}
+\caption{回顾 ReAct（Yao 等人，2023）：课程中讨论过的主要智能体设计模式之一\vtag}
+\end{figure}
+\srcnote{00:04:24--00:04:27}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.92\textwidth]{figures/fig_04_coala_react_loop.png}
+\caption{ReAct 的动作—观察循环：语言智能体接收观察、作出动作，作用于外部环境（引自 CoALA，Sumers 等人，2023）\vtag}
+\end{figure}
+\srcnote{00:04:51--00:04:54}
+
+把这个循环具体化，就得到本讲使用的定义。
+
+\begin{importantbox}{本讲对“编码智能体”的定义}
+编码智能体是 ReAct 框架的一个具体实例：环境是终端，动作空间是 bash 代码。模型发出 bash 动作，接收命令行的标准输出作为观察，也可以主动查看环境中哪些文件发生了变化。
+\end{importantbox}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.80\textwidth]{figures/fig_05_coding_agent_definition.png}
+\caption{编码智能体的定义：语言模型智能体通过“智能体—计算机接口”向计算机发出 bash 命令，计算机返回终端输出；接口包含导航、搜索、查看、编辑等命令（Yang 等人，2024）\vtag}
+\end{figure}
+\srcnote{00:05:21--00:05:24}
+
+定义的另一半是任务。编码智能体在可以于终端中完成的任务上接受评估，例如修复一个 GitHub issue，或者从零写出一个代码库（讲者称之为 vibecoding，即“氛围式编程”）。讲者指出，任务的范围随时间扩大：早期评估更集中于传统软件工程，也就是写代码让单元测试通过；后来，正如 Terminal-Bench 客座讲座所讨论的，终端环境可以容纳各种各样的任务，评估的领域也随之扩展。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.92\textwidth]{figures/fig_06_terminal_tasks_swebench.png}
+\caption{编码智能体的评估任务：在终端中完成的任务，例如修复 GitHub issue 或从零编写代码库；图示为 SWE-bench 的任务设置（Jimenez 等人，2023）\vtag}
+\end{figure}
+\srcnote{00:05:39--00:05:42}
+
+讲者用 ProgramBench 的一段轨迹演示这个循环。ProgramBench 要求模型写出一个代码库，使其行为模仿某个目标可执行文件，例如复现 FFmpeg。轨迹开始时，智能体先查看环境中有什么、阅读文件，然后开始调用目标可执行文件、尝试不同的动作。智能体写出代码，通过命令行收到执行代码后的标准输出，代码也可能改变环境状态，然后重复这一过程。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.92\textwidth]{figures/fig_07_programbench_step1.png}
+\caption{ProgramBench 轨迹的开始：智能体查看环境中的文件列表（ProgramBench，Yang，2026）\vtag}
+\end{figure}
+\srcnote{00:06:36--00:06:39}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.92\textwidth]{figures/fig_08_programbench_step3.png}
+\caption{ProgramBench 轨迹的后续步骤：智能体阅读文件、调用目标程序并继续编写代码，每一步都收到命令行输出\vtag}
+\end{figure}
+\srcnote{00:07:09--00:07:12}
+
+\begin{knowledgebox}{定义之外：任务范围在扩大}
+定义说明编码智能体怎样与环境交互，任务则说明它被要求完成什么。讲者指出，早期评估集中于传统软件工程，即写代码让单元测试通过；后来终端环境被用来承载更多领域的任务，评估范围随之扩大。本讲最后一部分的新评估正是这一扩展的体现。
+\end{knowledgebox}
+
+\subsection{本章小结}
+
+在本讲的定义下，编码智能体就是终端环境中的 ReAct 循环：动作是 bash 代码，观察是命令行输出，任务是能在终端中完成的软件工作。这个定义把“挽具本身”和“交给它的任务”分开，后面的内容正是沿着这两条线展开：先看人类在语言模型之前如何尝试让机器写代码，再看评估如何一步步变得更真实，以及智能体设计如何随之改变。
+
+\section{会写代码的机器：一段简史}
+\label{sec:history}
+
+讲者认为，理解这段历史有助于看清后来那些有代表性的“语言模型写代码”工作从哪里获得启发。让机器生成代码的愿望并不始于 AI：自从有了编程语言，编程语言和软件工程领域就一直在研究这个问题。粗略地说，从 1960 年代至今的大约八十年里，人们先用更程序化的方式生成代码：给定一种规格说明，例如一组输入输出对、一份形式化规格或一组约束，它划定了候选程序的空间，再用某种方法在这个空间中搜索，找出满足要求的程序。随后，方法逐渐从这类符号式方法转向神经方法，即训练神经网络，让模型直接生成代码。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.92\textwidth]{figures/fig_09_history_timeline.png}
+\caption{编程系统从符号式合成演进到神经代码生成：时间轴上依次出现编译器、程序合成、归纳式合成、演绎式合成、自然语言规格、神经程序归纳与合成，以及 code2vec、NL2Bash、CodeBERT、CodeBLEU 等 2010 年代末的工作\vtag}
+\end{figure}
+\srcnote{00:08:36--00:08:39}
+
+\subsection{编译器：最早的“会写代码的机器”}
+
+编译器常被视为最早能够写代码的机器。人提供用高级语言写成的程序，机器为它写出汇编。讲者把编程语言的发展概括为逐层建立抽象：从汇编和指令集，到 Fortran，再到后来的 C 等语言，每一层都为下面一层提供更适合人阅读和编写的表达方式。因此，“把一段较一般的描述变成可执行程序”这个问题早已存在，只是当时停留在较低的层次，离自然语言还很远。人们很早就在想，能否只描述问题而不必处理实现，让实现被自动推导出来。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.92\textwidth]{figures/fig_10_compilers_automatic_programming.png}
+\caption{1950 年代：编译器把高级语言程序转换为汇编，被称为“自动编程”（Automatic Programming）\vtag}
+\end{figure}
+\srcnote{00:09:09--00:09:12}
+
+\begin{knowledgebox}{规格说明的形式在变化}
+从编译器到程序合成，再到自然语言，变化的核心之一是规格说明的形式：编译器接收高级语言程序，归纳式合成接收输入输出示例，演绎式合成接收形式化约束，2010 年代的研究则开始把自然语言当作规格说明。讲者把编程语言的发展描述为逐层建立更适合人的抽象，自然语言规格可以看作这一趋势的延续。
+\end{knowledgebox}
+
+\subsection{程序合成：从规格说明生成程序}
+
+1960 年代，程序合成（program synthesis）作为编程语言领域的一个子领域出现，代表了从规格说明自动生成程序的最初努力。它大致分为两类，区别在于规格说明的形式。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.92\textwidth]{figures/fig_11_program_synthesis.png}
+\caption{程序合成的两类设定：演绎式合成从形式化规格出发，归纳式合成从输入输出示例出发\vtag}
+\end{figure}
+\srcnote{00:10:36--00:10:39}
+
+\textbf{归纳式合成}（inductive synthesis）引入了“从示例编程”的想法：给定一批输入输出对，生成一个满足它们的程序，而生成过程被建模为在一个搜索空间中寻找。讲者提到，这类方法通常把输入输出对组织成某种图或树结构，通过遍历这棵树得到程序；遗传编程（genetic programming）也属于这一类，它通过不断演化程序来满足更多约束。另一种迭代思路是：先找一个满足第一个输入输出对的程序，再引入第二个输入输出对，修改程序使其也满足第二个，如此重复，直到覆盖所有关心的输入输出对。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.92\textwidth]{figures/fig_12_inductive_synthesis_lisp.png}
+\caption{归纳式合成：从输入输出示例构造程序，示例来自用 LISP 编写程序的早期研究，右侧为搜索树示意\vtag}
+\end{figure}
+\srcnote{00:11:48--00:11:51}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.92\textwidth]{figures/fig_13_finding_patches_genetic.png}
+\caption{用遗传编程寻找程序补丁：把程序当作可演化的对象，逐步使其满足更多示例\vtag}
+\end{figure}
+\srcnote{00:12:18--00:12:21}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.92\textwidth]{figures/fig_14_goal_directed_search.png}
+\caption{目标导向的搜索：在候选程序构成的搜索空间中，逐步逼近满足示例的程序\vtag}
+\end{figure}
+\srcnote{00:12:45--00:12:48}
+
+\textbf{演绎式合成}（deductive synthesis）在 1980 年代受到关注。它接收形式化规格，例如约束或不变量，然后通过证明或保持正确性的重写一步步推导出程序，因此得到的程序在构造上就是正确的。讲者用写 Lean 证明或写出凸优化问题的约束来类比：先确立问题的约束，再寻找一个程序并证明它满足这些约束。这类方法至今仍用于数学和形式化程度较高的场景。讲者举例说，如果要把卫星送上月球，就不能指望一批无法穷尽所有情况的输入输出对；人们需要程序可被证明正确。“可证明”指向形式化方法和编程语言理论，本讲不展开，但其含义是：在整个输入空间中，不存在程序处理不正确的输入。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.92\textwidth]{figures/fig_15_deductive_synthesis.png}
+\caption{1980 年代：演绎式合成从约束、不变量等形式化规格出发，通过证明或保持正确性的重写推导程序，“依构造正确”\vtag}
+\end{figure}
+\srcnote{00:13:03--00:13:06}
+
+\begin{table}[H]
+\centering
+\caption{两类程序合成的对比（据本讲幻灯片与讲授整理）}
+\label{tab:synthesis}
+\begin{tabular}{p{2.6cm}p{4.6cm}p{6.2cm}}
+\toprule
+类型 & 规格说明 & 生成方式与特点 \\
+\midrule
+归纳式合成 & 一组输入输出示例（“从示例编程”） & 把候选程序建模为搜索空间，通过遍历、演化或逐个加入示例的迭代找到满足示例的程序 \\
+演绎式合成 & 形式化规格，例如约束、不变量 & 通过证明或保持正确性的重写逐步推导程序，程序依构造正确，适用于高可靠性场景 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{自然语言作为规格说明}
+
+到了 2010 年代，研究者开始把自然语言当作一种规格说明形式，并讨论编程语言与自然语言之间的相似性。讲者特别提到“软件的自然性”（naturalness of software）这一想法：在 2010 年代之前的约五十年里，编程语言越来越多，也越来越适合人而不是机器，软件工程形成了最佳实践和文档规范，Python、JavaScript 等语言以可读性为设计目标，Python 还去掉了 Java 中的许多样板代码。沿着这个趋势，自然语言离成为一种规格说明也许并不遥远；软件工程师目前承担的最后一层工作，是把自然语言规格翻译成可运行的程序，问题在于能否弥合这段差距。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.92\textwidth]{figures/fig_16_natural_language_specification.png}
+\caption{2010 年代：研究者开始把自然语言视为规格说明形式，讨论编程语言与自然语言的相似性（“软件的自然性”）\vtag}
+\end{figure}
+\srcnote{00:14:57--00:15:00}
+
+\subsection{神经方法进入编程}
+
+此后，方法越来越多地转向神经模型。研究者既训练模型去表现得像程序（程序归纳，program induction），也训练模型去写程序（程序合成）。讲者回顾，早期的神经编码论文使用的模型比较专门，例如用分类模型判断一段代码属于哪种语言，或预测代码中的下一个实体是类型定义还是变量赋值，并检验神经方法是否优于启发式方法。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.92\textwidth]{figures/fig_17_neural_induction_synthesis.png}
+\caption{神经方法兴起：模型既被训练成像程序一样执行（程序归纳），也被训练来写出程序（程序合成）\vtag}
+\end{figure}
+\srcnote{00:15:12--00:15:15}
+
+2017 至 2018 年前后，BERT、ELMo 等早期语言模型在自然语言处理中证明，可以把文本变成向量并在向量上完成各种任务。由于代码同样以文本形式存在，一个自然的问题是：把同样的训练目标用于代码，能否得到便于代码检索的模型？到 2020 年代，多项工作把这些早期语言模型的训练与评估方式迁移到了编程上。
+
+\begin{itemize}
+  \item \textbf{code2vec}（Alon 等人，2018）借鉴 word2vec 的思路，把代码片段表示为向量，用于预测代码的语义标签。
+  \item \textbf{NL2Bash}（Lin 等人，2018）不再停留在嵌入表示，而是端到端地从自然语言描述生成 bash 命令。它是一个基准：给定自然语言指令，作者整理出能够满足该指令的若干 bash 命令作为参考，再用模糊的文本匹配判断模型输出是否正确。讲者指出，这里没有任何模型与环境反复交互的成分，仍属于序列到序列的时代。他还提到，Terminal-Bench 最初被提出时，他曾想它与 NL2Bash 有何不同，后来发现两者差别很大。
+  \item \textbf{CodeBERT}（Feng 等人，2020）代表编码器类模型：把代码和自然语言查询都映射到向量空间，在嵌入层面而非文本层面比较相似度，从而改进代码检索。
+  \item 解码器或编码器—解码器模型则用于生成，例如给定一段留有空缺的程序，补全正确的代码。讲者由此提到\textbf{中间填充}（fill-in-the-middle）训练目标：与只预测下一个词元的因果语言建模不同，它同时利用空缺之前和之后的代码来决定填入什么，而代码恰好是展示这一目标效果的合适场景。
+  \item \textbf{CodeBLEU}（Ren 等人，2020）是这一时期的评估指标。人们把 BLEU 等文本相似度指标改造得适合代码；正如 BLEU 是多种相似度度量的加权组合，CodeBLEU 也对代码做了相应调整。验证指标是否合理的办法，是看它是否给人类判断或执行结果认为一致的代码对打高分，给不一致的代码对打低分。
+\end{itemize}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.92\textwidth]{figures/fig_18_code2vec.png}
+\caption{code2vec（Alon 等人，2018）：把代码片段的抽象语法树路径聚合为向量表示\vtag}
+\end{figure}
+\srcnote{00:16:51--00:16:54}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.92\textwidth]{figures/fig_19_nl2bash.png}
+\caption{NL2Bash（Lin 等人，2018）：从自然语言描述生成 bash 命令，按与参考命令的文本匹配评分\vtag}
+\end{figure}
+\srcnote{00:18:18--00:18:21}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.92\textwidth]{figures/fig_20_codebert.png}
+\caption{CodeBERT（Feng 等人，2020）：用自然语言与编程语言的双模态数据预训练编码器，支持代码检索等任务\vtag}
+\end{figure}
+\srcnote{00:19:09--00:19:12}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.92\textwidth]{figures/fig_21_codebleu.png}
+\caption{CodeBLEU（Ren 等人，2020）：在 n-gram 匹配之外加入语法与数据流信息，使相似度指标更贴近代码语义\vtag}
+\end{figure}
+\srcnote{00:20:30--00:20:33}
+
+\begin{warningbox}{文本相似度评分的局限}
+早期神经代码模型用 CodeBLEU 等指标衡量输出与参考程序的相似度。下一节的观察一指出，这种评分既可能给接近参考但有关键错误的代码打高分，也可能给写法不同但正确的代码打低分，因此相似度不能代表正确性。
+\end{warningbox}
+
+\subsection{本章小结}
+
+在语言模型写代码之前，自动编程已经走过了从编译器、归纳式与演绎式程序合成，到自然语言规格和早期神经代码模型的路程。符号式方法依赖明确的规格和搜索或证明；神经方法则把代码当作文本来表示和生成，并用 CodeBLEU 这类文本相似度指标衡量生成结果。下一节从这里出发，讨论一系列观察如何把评估从“简单程序的语义相似度”推向“GitHub 代码库上的执行评估”。
+
+\section{语言模型写代码：评估的三次转变}
+\label{sec:eval1}
+
+进入评估部分时，讲者先交代出发点。到 2010 年代末、2020 年代初，神经方法已经能够把代码转成嵌入，并在一定程度上把这些嵌入用于检索和生成。生成式方法通常用输出程序与参考程序之间的文本相似度来评估，CodeBLEU 就是为代码语义校准过的 BLEU。接下来的一系列观察，把评估从简单程序的语义相似度，推向 GitHub 代码库上基于执行的评估。讲者提醒听众关注这些工作之间的因果联系，并希望对编码感兴趣的同学将来能自己发布编码基准。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.92\textwidth]{figures/fig_22_eval_pt1_starting_point.png}
+\caption{评估（上）的出发点：神经方法已能建模和生成程序（code2vec、CodeBERT 做嵌入，CodeXGlue、CodeT5、PLBART 做自然语言到代码），生成结果按与参考程序的文本相似度评估；接下来是一连串把评估推向执行的观察\vtag}
+\end{figure}
+\srcnote{00:22:03--00:22:06}
+
+\subsection{观察一：代码相似度并不真正重要}
+
+第一个观察是：相似的代码不一定是正确的代码。一段代码可以和参考答案非常相似，但如果漏掉一个关键字符，它和完全错误的代码一样不可用。讲者认为，文本相似度既不能代表代码是否正确，也不是一个真正可以持续优化的目标；后来有论文研究按表面形式打分能否作为执行结果的替代奖励，结论不一，但总体上并不能。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.92\textwidth]{figures/fig_23_code_similarity_not_matter.png}
+\caption{观察一：看起来差别很大的代码可以完成同样的功能；图中三段候选代码写法不同\vtag}
+\end{figure}
+\srcnote{00:23:00--00:23:03}
+
+幻灯片上的例子是阶乘函数。候选 B 与参考实现非常接近，用 CodeBLEU 比较会得到很高的分数，但它漏掉了一个有意义的边界情况，在编程面试中会被认为不正确；候选 A 写法与参考差别很大，却是正确的实现，而 CodeBLEU 无法识别这一点。
+
+讲者由此引出一个他认为至今仍值得反复思考的问题：对于编码模型，我们关心的是它写得像人，还是它把任务做对？两者未必有唯一正确的取舍。他举了一个例子：大约一年前，有用户抱怨 Claude 在代码中加入了过多 \texttt{try-except} 语句。一种解释是，在后训练的强化学习中，模型被激励去避免出错、避免暴露错误；结果模型并没有真正解决问题，只是把错误压了下去。这个例子说明，模型可以不像人类开发者那样写代码，却仍然完成了任务；但如果奖励信号与真实目标不一致，或者留下了可被钻空子的边缘情况，就可能出现奇怪的行为。讲者把这描述为一种钟摆：在多大程度上要求模型符合人类代码风格、追求可读性，在多大程度上只要求它解决问题，两边都有合理的理由。
+
+\subsection{HumanEval：用执行和单元测试评判代码}
+
+带来这一转变的代表性工作是 HumanEval，由 Mark Chen 等来自 OpenAI 的研究者在 2021 年发布。讲者提醒，2021 年的 Codex 指的是 OpenAI 发布的一个编码模型，而不是今天的 Codex 编码挽具；HumanEval 正是随 Codex 一起发布的基准。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.92\textwidth]{figures/fig_24_humaneval_authors.png}
+\caption{HumanEval 引入了对编码语言模型的执行式评估（Evaluating Large Language Models Trained on Code）\vtag}
+\end{figure}
+\srcnote{00:25:30--00:25:33}
+
+HumanEval 的任务是根据文档字符串生成独立的 Python 函数，并通过单元测试自动判断代码样本是否正确。论文指出，这与自然语言生成不同：后者通常依靠启发式指标或人工评估。为此，作者构建了 164 道原创编程题及其单元测试，涵盖语言理解、算法和简单数学，其中一些相当于简单的软件面试题。题目数量不多，难度也偏易到中等，但关键的转变在于评分方式：不再使用 BLEU 或 CodeBLEU，而是执行代码，检查输入输出是否符合预期。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.92\textwidth]{figures/fig_25_humaneval_unit_tests.png}
+\caption{HumanEval 论文摘要：根据文档字符串生成独立的 Python 函数，用单元测试自动评估正确性，数据集包含 164 道原创编程题\vtag}
+\end{figure}
+\srcnote{00:26:12--00:26:15}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.92\textwidth]{figures/fig_26_humaneval_example.png}
+\caption{一道典型的 HumanEval 题目：函数签名、文档字符串和示例，难度接近简单的技术面试题\vtag}
+\end{figure}
+\srcnote{00:26:21--00:26:24}
+
+\begin{importantbox}{从“像不像参考答案”到“能不能通过测试”}
+观察一的核心是评分标准的改变：判断代码好坏的依据不再是它与参考实现有多相似，而是它在单元测试给出的输入上能否产生预期输出。HumanEval 用 164 道题和配套单元测试把这一原则落实为可自动执行的基准。
+\end{importantbox}
+
+\subsection{pass@k：为多次采样设计的指标}
+
+除了执行式评估，HumanEval 还为编码场景正式确立了 \textbf{pass@k} 指标。讲者解释，作业中要求对同一道题多次运行模型，原因并不在于智能体，而是来自语言建模本身。符号式方法基本是确定的，而神经方法生成的结果有随机性：只生成一次，方差太大。因此，对每道题生成多个样本，再用 pass@k 估计“在 $k$ 次尝试中至少有一次正确”的可能性，并且消除样本顺序对指标的影响。
+
+幻灯片引用了论文中的无偏估计量。为了评估 pass@k，对每道题生成 $n \ge k$ 个样本（论文取 $n = 200$，$k \le 100$），统计其中通过单元测试的正确样本数 $c \le n$，然后计算
+\[
+\operatorname{pass@}k := \mathbb{E}_{\text{Problems}}\left[1 - \frac{\binom{n-c}{k}}{\binom{n}{k}}\right]
+\]
+\begin{itemize}
+  \item $n$：每道题生成的样本总数，要求 $n \ge k$；
+  \item $c$：这 $n$ 个样本中通过单元测试的正确样本数；
+  \item $k$：考察的尝试次数；
+  \item $\binom{n-c}{k} / \binom{n}{k}$：从 $n$ 个样本中抽取 $k$ 个、且全部来自 $n-c$ 个错误样本的概率，即 $k$ 次尝试全部失败的概率；
+  \item $\mathbb{E}_{\text{Problems}}$：对数据集中所有题目取平均。
+\end{itemize}
+论文还指出，直接计算这个估计量会出现非常大的数和数值不稳定，因此给出了逐项相乘的数值稳定实现；而用 $1-(1-\hat{p})^k$（$\hat{p}$ 是 pass@1 的经验估计）来估计 pass@k 是有偏的。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.92\textwidth]{figures/fig_27_agents_different_solutions.png}
+\caption{同一道题，编码模型写出的解法并不一致；右侧表格给出 Codex、GPT-Neo、TabNine 等模型在 HumanEval 上的 pass@1、pass@10、pass@100，并给出 pass@k 的无偏估计式\vtag}
+\end{figure}
+\srcnote{00:26:24--00:26:27}
+
+这张幻灯片的标题还指出，面对同一任务，编码智能体写出的解法并不一致，这也再次说明按文本相似度评分并不可靠。表格显示，Codex-12B 的 pass@1 为 28.81\%，pass@100 为 72.31\%；讲者提到，大约五年前模型在这些相当容易的题目上大约只有 30\% 的水平，而如今模型已经能从零完成复杂得多的编码任务。
+
+\subsection{观察二：编码是交互式的}
+
+第二个观察是：人写代码是一个“编写—执行—修改”的循环，因此也应该在带有执行反馈的多轮循环中评估语言模型。HumanEval 虽然改用了执行评分，却仍然把模型放在序列到序列的设定中：给出问题，直接生成答案。人写程序时会先运行它，看到各种错误或段错误，再据此修改。随着 ReAct 和更智能体化的语言模型出现，研究者开始考虑：如果把模型放进一个循环，并给它合适的工具和环境，让它迭代地修改代码，会发生什么？
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.92\textwidth]{figures/fig_28_observation2_interactive.png}
+\caption{观察二：编码是交互式的。人按“编写—执行—修改”循环处理代码，因此也应在带执行反馈的多轮循环中评估语言模型\vtag}
+\end{figure}
+\srcnote{00:28:33--00:28:36}
+
+HumanEval、APPS、MBPP 都属于函数补全式任务：输入问题，输出代码，再对一组测试运行，中间没有交互。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.92\textwidth]{figures/fig_29_function_completion_apps.png}
+\caption{HumanEval、APPS、MBPP 都在函数补全式任务上评估模型（图为 APPS，Hendrycks 等人，2021）\vtag}
+\end{figure}
+\srcnote{00:29:00--00:29:03}
+
+\subsection{InterCode：把终端交给模型}
+
+InterCode 是讲者参与的工作。它把一批静态的、非多轮的环境改造成交互式环境，包括 MBPP、HumanEval、NL2Bash，以及当时流行的 BIRD-SQL（根据自然语言请求生成满足要求的 SQL 命令）。讲者概括说，在 SWE-bench 成为 SWE-bench、Terminal-Bench 成为 Terminal-Bench 之前，先有 InterCode。它的思路是给模型一个终端，让它在原有任务之上进行 ReAct 循环。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.92\textwidth]{figures/fig_30_intercode_abstract.png}
+\caption{InterCode：用执行反馈做基准测试的交互式编码框架\vtag}
+\end{figure}
+\srcnote{00:29:54--00:29:57}
+
+论文摘要说明了动机：人写代码本质上是交互式的，依赖持续的执行反馈来纠正错误、消除歧义、分解任务；而当时的编码基准大多把任务看作静态的“指令到代码”序列转换，容易造成错误传播，也使生成的代码与最终执行环境脱节。InterCode 因此把交互式编码实现为标准的强化学习环境，以代码为动作，以执行反馈为观察。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.92\textwidth]{figures/fig_31_single_turn_vs_multiturn.png}
+\caption{单轮设定与多轮设定的对比：单轮中模型直接给出答案后立即评估；多轮中模型在环境中执行动作、获得观察，可以反复尝试\vtag}
+\end{figure}
+\srcnote{00:30:15--00:30:18}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.92\textwidth]{figures/fig_32_intercode_react_loop.png}
+\caption{InterCode 的 ReAct 循环：智能体在思考后执行动作，环境（Bash、SQL、Python）返回执行反馈和奖励，智能体据此继续；任务结束时由评估器给出奖励\vtag}
+\end{figure}
+\srcnote{00:30:42--00:30:45}
+
+讲者回忆，这个项目最困难的部分是把各个环节接通：如今用 Dockerfile 配置环境已经很平常，但当时把一次 GPT 调用接入终端并不容易。InterCode 引入的基本构件包括 ReAct 循环、定义 Dockerfile、启动 Docker 容器作为环境，这些后来成为编码智能体评估的基础设施。
+
+\begin{knowledgebox}{结果奖励与过程奖励}
+结果奖励只根据最终结果给分，不关心解法如何得到；过程奖励还要求以合适的方式得到结果，可能对整条轨迹打分。讲者指出，编码领域目前主要使用结果奖励，因为过程奖励在强化学习压力下容易被钻空子，例如按文档行数奖励会诱使模型写出冗长的文字。
+\end{knowledgebox}
+
+\subsection{课堂问答：多轮交互的奖励信号}
+
+有同学提问：怎样为多轮对话设计奖励，例如客服场景或一对一的对话？讲者把这个问题归结为\textbf{过程奖励}与\textbf{结果奖励}的区别。结果奖励只看最终结果，不关心解法是怎样得到的；过程奖励则要求不仅得到正确结果，还要以正确的方式得到，因此可能对整条轨迹打分。
+
+在编码领域，结果奖励迄今更流行。讲者解释，一旦引入过程奖励并施加强化学习压力，模型可能出现奇怪的行为：例如按文档行数奖励“写文档”，模型就可能写出一大段文字来获取奖励。过程奖励对于希望模型既答对、又写得像人、更易读的人仍然有吸引力，但目前编码任务主要使用结果奖励。
+
+对于客服智能体，讲者推荐 $\tau$-bench，它正是这类设定，而且同样使用结果奖励：检查请求是否被满足，具体做法是查看模型操作的数据库。例如用户要取消订单，就检查订单数据库中该订单的状态是否已变为“已取消”。许多这类要求都可以用单元测试来表达。讲者说，他没有在流行基准中看到“必须在 10 轮内完成”或“必须对顾客友好”之类的过程性要求，因为人们通常不希望基准对完成方式规定得过于具体。
+
+\subsection{InterCode 的结果：多轮交互普遍带来提升}
+
+InterCode 比较了当时的多个模型在单轮直接生成与多轮设定下的表现。以 InterCode-Bash 为例（它由 NL2Bash 改造而来），表格分别报告了单轮和多轮（$n = 10$）在四个文件系统及总体上的成功率。表中的“Try Again”是多轮 ReAct 设定的名称，讲者认为这个名字起得不好：在这个设定中，模型不会被告知代码为何失败，只会被告知答案不正确、需要继续。讲者承认，这相当于泄露了一点信息，并不公平，但数字本身表明迭代是有帮助的。
+
+\begin{table}[H]
+\centering
+\caption{InterCode-Bash 上单轮与多轮（Try Again，$n=10$）的总体成功率（\%，据幻灯片表格）}
+\label{tab:intercode}
+\begin{tabular}{lcc}
+\toprule
+模型 & 单轮 & 多轮（Try Again，$n=10$） \\
+\midrule
+text-davinci-003 & 24.6 & 38.7 \\
+gpt-3.5-turbo & 34.5 & 46.5 \\
+gpt-4 & 34.0 & 48.5 \\
+text-bison-001 & 17.0 & 22.5 \\
+chat-bison-001 & 17.7 & 19.2 \\
+Vicuna-13B & 16.0 & 24.5 \\
+StarChat-16B & 17.7 & 23.7 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.92\textwidth]{figures/fig_33_intercode_results_table.png}
+\caption{InterCode-Bash 上各模型在单轮与多轮设定下、四个文件系统中的成功率：允许模型通过终端编写和调试答案后，各模型的表现普遍提高\vtag}
+\end{figure}
+\srcnote{00:35:00--00:35:03}
+
+所有模型在获得通过终端编写和调试答案的机会后，表现都有所提高。不过讲者指出，提升幅度大约在 40\% 到 60\% 之间，虽然可观，却远没有接近 100\%。由此得到的一个结论是，当时的模型还没有完全准备好应对交互式设定。他联系到 SWE-bench 客座讲座中 Carlos 的说法：构建 SWE-agent 挽具时，需要对提示和观察做很多调整，让终端观察看起来更像对话，因为当时的模型是作为聊天模型训练的。这类基准暴露了这一问题，也促使前沿实验室在聊天对话之外，专门为交互式设定训练模型，后来这个问题逐渐消失。
+
+\begin{warningbox}{“Try Again”设定中的信息泄露}
+InterCode 的多轮设定只告诉模型答案不正确，而不说明失败原因。讲者承认，这相当于向模型泄露了一点信息，并不公平；因此解读多轮提升时，应把这部分信息带来的帮助考虑在内。
+\end{warningbox}
+
+\subsection{随交互轮数变化的成功率：早期的测试时计算曲线}
+
+另一张图展示成功率随交互轮数的变化。讲者认为，这实际上是一张很早期的测试时计算（test-time compute）曲线：给模型更多轮次、更多计算、更多时间，性能会提高多少？对于当时较弱的模型，曲线在某个位置之后趋于平坦；GPT-4 的趋势则尤其令人兴奋。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.92\textwidth]{figures/fig_34_intercode_turns_curves.png}
+\caption{成功率随交互轮数的变化：左为 InterCode-Bash，右为 InterCode-SQL；较弱模型逐渐趋于平坦，较强模型随轮数继续上升\vtag}
+\end{figure}
+\srcnote{00:36:30--00:36:33}
+
+这篇论文发表于 GRPO、DPO 等强化学习方法兴起之前。讲者认为，后来人们之所以对这些算法产生兴趣，部分原因正是看到了这类曲线：同一个问题多次展开，有时能解决，有时不能；既然存在这种差异，能否逐步调整模型权重，使它更倾向于产生正确的解？
+
+\subsection{本章小结}
+
+前两次观察分别修正了编码评估的评分方式和交互方式：评分从文本相似度改为执行和单元测试，交互从单轮直接生成改为带执行反馈的多轮循环。但两者使用的题目仍然是函数补全式的面试题。下一个问题是，这些题目本身能否代表真实的软件工程工作。
+
+\section{真实软件工程任务：从函数补全到 SWE-bench}
+\label{sec:swebench}
+
+第三次观察针对问题本身：现有问题不能反映有意义的真实软件工程。本节沿着这一观察，看 SWE-bench 如何把任务换成真实代码库中的 issue 修复，以及它为什么同时满足真实、困难和可扩展三个要求。
+
+\subsection{观察三：现有问题不能反映真实的软件工程}
+
+前两个观察分别指出评分方式不够真实、交互设定不够真实；第三个观察针对问题本身：现有问题不能反映有意义的真实软件工程。讲者开玩笑说，HumanEval 其实反映了真实编码工作中的面试环节：人们平时并不写 LeetCode 题，只在面试时做一次归并排序。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.92\textwidth]{figures/fig_35_interview_stage.png}
+\caption{观察三：现有问题不能反映真实的软件工程；幻灯片用面试场景的漫画说明，函数补全题更像面试题\vtag}
+\end{figure}
+\srcnote{00:38:51--00:38:54}
+
+真实的软件工作是什么样的？幻灯片列出代码库的特点：庞大的功能接口、复杂的依赖图、大量文档、众多维护者和更多的用户。相应的挑战包括：极长的上下文、找出缺陷和需要修改的位置、理解函数之间的关系、遵循代码结构与风格、不同解法带来不同后果，等等。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.92\textwidth]{figures/fig_36_real_codebase_challenges.png}
+\caption{真实代码库的特点与挑战：庞大的 API、复杂依赖、大量文档、众多维护者；长上下文、定位缺陷、理解函数关系、遵循结构与风格等\vtag}
+\end{figure}
+\srcnote{00:40:38--00:40:41}
+
+讲者强调，从 HumanEval 走向 SWE-bench 的关键问题是“怎样才算真实的设定”。他特别强调 SWE-bench 的另一个动机：可扩展性。手工编写 Terminal-Bench 那样的题目非常困难，这也是如今众多数据供应商出现的原因之一。当时 MMLU、SuperGLUE 等基准已有数百到数千道题；如果要人工写出 1000 道真实而困难的编码题，需要很长时间。更好的办法是找到一个天然适合这一设定的测试来源，而开源开发中大量存在的 issue 与修复它的 PR 正好构成这样的配对。讲者认为，如今模型规模已经很大，可扩展性的意义容易被忽视，但在模型只有数百万参数的年代，这一点相当重要。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.92\textwidth]{figures/fig_37_oss_issue_pr_timeline.png}
+\caption{开源开发的一个案例：issue 提出问题，随后的 PR 提交修复，两者构成天然的“问题—补丁”配对\vtag}
+\end{figure}
+\srcnote{00:40:57--00:41:00}
+
+SWE-bench 仍然使用 InterCode 提出的终端设定，但与函数补全任务不同：后者通常只给模型一个 Python 或 Java 文件，而这里给的是整个代码库。讲者提到早期的一个有趣现象：模型查看代码库时，一条轨迹中 90\% 的轮次都在漫无目的地四处查找，始终找不到所需的内容。因此，除了修复缺陷，模型还必须先定位到正确的文件，这是函数补全设定中不存在的子问题，也呼应了 SWE-bench 作为长上下文评估的特点。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.92\textwidth]{figures/fig_38_swebench_task_setup.png}
+\caption{把 issue–PR 对转化为编码任务：给定 issue 和代码库，模型生成 PR，再由执行得到的测试结果评判（Jimenez 等人，2023）\vtag}
+\end{figure}
+\srcnote{00:40:59--00:41:02}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.92\textwidth]{figures/fig_39_swebench_task_instance.png}
+\caption{一个 SWE-bench 任务实例：issue 描述、代码库中的相关文件、模型生成的补丁与对应的测试\vtag}
+\end{figure}
+\srcnote{00:41:03--00:41:06}
+
+SWE-bench 的统计数据说明了任务规模。issue 文本平均长 195.1 个词，最长 4477 个词；代码库平均包含 3010 个非测试文件、438K 行非测试代码；标准补丁平均修改 32.8 行、1.7 个文件、3 个函数；每个任务平均有 9.1 个 fail-to-pass 测试和 120.8 个测试。任务来自 12 个流行的开源 Python 仓库，其中 django 有 850 个任务，sympy 有 386 个。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.92\textwidth]{figures/fig_40_swebench_task_statistics.png}
+\caption{SWE-bench 任务在 12 个开源仓库中的分布，以及 issue 长度、代码库规模、补丁修改量和测试数量的平均值与最大值\vtag}
+\end{figure}
+\srcnote{00:42:08--00:42:11}
+
+发布之初，模型在这个任务上表现很差。幻灯片表格显示，Claude 3 Opus 解决了 3.79\% 的任务，Claude 2 为 1.97\%，GPT-4-turbo 为 1.31\%，ChatGPT-3.5 为 0.17\%，SWE-Llama 7B 和 13B 均为 0.70\%。讲者说，2023 年 9 月时性能很低，SWE-bench 在此后一段时间里很好地追踪了性能进步，直到大约 2025 年性能变得非常高之后，人们才逐渐不再使用 SWE-bench Verified。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.92\textwidth]{figures/fig_41_swebench_initial_results.png}
+\caption{模型在 SWE-bench 上表现很差：各模型的解决率与补丁应用率，以及 Claude 2 在不同输入长度下的表现\vtag}
+\end{figure}
+\srcnote{00:42:21--00:42:24}
+
+\begin{importantbox}{SWE-bench 的三个要求}
+讲者强调，SWE-bench 的价值不只在于更真实。它把任务放在真实代码库中，要求模型先定位再修复，因此足够困难；同时利用开源项目中天然存在的 issue–PR 对，避免了人工逐题编写的成本，因此可以扩展到大量任务。
+\end{importantbox}
+
+\begin{table}[H]
+\centering
+\caption{SWE-bench 任务实例的规模（据幻灯片表格，按任务微平均）}
+\label{tab:swebenchstats}
+\small
+\begin{tabular}{llrr}
+\toprule
+对象 & 属性 & 平均 & 最大 \\
+\midrule
+Issue 文本 & 长度（词） & 195.1 & 4477 \\
+代码库 & 非测试文件数 & 3,010 & 5,890 \\
+代码库 & 非测试代码行数 & 438K & 886K \\
+标准补丁 & 修改行数 & 32.8 & 5888 \\
+标准补丁 & 修改文件数 & 1.7 & 31 \\
+标准补丁 & 修改函数数 & 3 & 36 \\
+测试 & fail-to-pass 测试数 & 9.1 & 1633 \\
+测试 & 测试总数 & 120.8 & 9459 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[H]
+\centering
+\caption{SWE-bench 发布初期各模型的解决率与补丁应用率（\%，据幻灯片表格）}
+\label{tab:swebenchinitial}
+\begin{tabular}{lrr}
+\toprule
+模型 & 解决率 & 应用率 \\
+\midrule
+Claude 3 Opus & 3.79 & 46.56 \\
+Claude 2 & 1.97 & 43.07 \\
+GPT-4-turbo & 1.31 & 26.90 \\
+SWE-Llama 7B & 0.70 & 51.74 \\
+SWE-Llama 13B & 0.70 & 53.62 \\
+ChatGPT-3.5 & 0.17 & 26.33 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{评估（上）小结}
+
+讲者用一张对比总结这一部分。2020 年的出发点是：模型根据自然语言提示直接生成程序，评估依据输出与参考之间的语义相似度。到 2024 年：模型在终端环境中编写和完善解法，评估依据输出能否通过一组隐藏的单元测试。评估方式、交互设定和问题本身都变得更交互、更真实、也更困难。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.92\textwidth]{figures/fig_42_eval_pt1_summary.png}
+\caption{评估（上）小结：从 2020 年的直接生成加语义相似度，到 2024 年的终端环境加隐藏单元测试\vtag}
+\end{figure}
+\srcnote{00:42:33--00:42:36}
+
+\subsection{本章小结}
+
+这一部分的三次观察分别改变了编码评估的三个要素。评分从文本相似度改为执行和单元测试，因为相似不等于正确；交互从单轮直接生成改为带执行反馈的多轮循环，InterCode 表明这普遍提高了成绩，但也暴露出当时的模型并不擅长利用交互；任务从函数补全改为真实代码库中的 issue 修复，SWE-bench 同时做到了真实、困难和可扩展。然而，模型在交互式设定和 SWE-bench 上的成绩仍然很低，这就引出下一个问题：能否通过设计模型接触环境的方式来提高性能？
+
+\section{编码智能体的挽具：SWE-agent}
+\label{sec:sweagent}
+
+评估已经变得交互、真实而困难，但模型在这些设定中的表现并不好。InterCode 显示，面对简单问题，大多数模型并没有因为获得更多迭代机会而大幅提升。下一部分因此转向模型接触环境的方式：能否设计好中间层的脚手架，从而提高性能？
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.92\textwidth]{figures/fig_43_scaffold_question.png}
+\caption{模型性能深受它接触环境的方式影响：能否设计脚手架中间层来提高性能？\vtag}
+\end{figure}
+\srcnote{00:44:15--00:44:18}
+
+\subsection{挽具研究的时间线与递归自我改进}
+
+讲者先给出一条时间线。2024 年是编码智能体挽具诞生的一年，人们大量探索挽具应该是什么样、应该配备哪些工具。2025 年，以 Darwin Gödel Machine 和斯坦福的 Meta-Harness 为代表，人们开始问：能否让挽具作用于自身？同一年，研究者还生成大量轨迹，让模型学会借助挽具解决这些问题。
+
+讲者还把这条线与 2026 年经常讨论的递归自我改进（RSI）联系起来。他认为，很多关于 RSI 的讨论建立在编码智能体之上：没有编码智能体，就很难谈论 RSI。如果追溯 RSI 的来源，它始于挽具开发，也就是从最接近评估、最接近推理时的一层开始，递归地改进挽具；当这一点有了证据和信心之后，问题进一步向前推进到后训练阶段，于是出现了 PostTrainBench 这样的评估和相应的数据；如今这一问题已经推进到预训练阶段，变成“AI 能否做 AI 研究”，而这实际上就是编码智能体尝试改进挽具、改进后训练或改进预训练。讲者说明这是一段三分钟的压缩叙述，用来说明编码智能体挽具的意义。
+
+\subsection{SWE-bench 最初的基线是 RAG}
+
+SWE-bench 论文最初的基线并不是智能体式的。它使用了 InterCode 的基础设施，但没有采用完整的 InterCode 循环，而是一个检索增强生成（RAG）系统：先用稀疏检索器找出与 issue 相关的文件，再让模型修改这些文件。讲者把它与课程作业 1 中建立索引、让模型检索邮件或记忆的做法类比，区别在于这里的检索只用来确定哪些文件可能有问题，模型并不能迭代；随后模型根据 BM25 找出的最相关文件生成修改。讲者评价说，这是一个非常简单直接、但事后看来非常弱的基线。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.92\textwidth]{figures/fig_44_swebench_rag_baseline.png}
+\caption{SWE-bench 最初的 RAG 基线：检索相关文件后由模型修改；CodeLlama-Python 7B/13B 经 LoRA 微调、支持最长 30K 词元序列，得到 SWE-Llama 7B/13B，训练数据 SWE-bench-train 包含 37 个仓库、19000 个 issue–PR 对\vtag}
+\end{figure}
+\srcnote{00:46:00--00:46:03}
+
+\subsection{为什么不能直接把 GPT-4 接入终端}
+
+当时一个自然的问题是：既然有 InterCode，也有 SWE-bench，为什么不把两者结合起来？最简单的做法是让语言模型给出 bash 动作，再把标准输出返回给模型。问题在于，InterCode 面对的是相对简单的任务，而这里换成了困难得多的问题：模型不再只是在一个文件上迭代，而是在整个代码库上迭代。语言模型难以理解原始的终端输出。人类依靠 bash、VSCode、vim 等工具开发软件，而当时的语言模型并不能很好地使用它们。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.92\textwidth]{figures/fig_45_why_not_gpt4_terminal.png}
+\caption{为什么不能直接把 GPT-4 接入终端：最简单的做法是模型给出 bash 动作、收回标准输出，但语言模型难以理解原始终端输出；人类依赖 bash、VSCode、vim 等工具\vtag}
+\end{figure}
+\srcnote{00:47:45--00:47:48}
+
+讲者举了一个失败案例。执行 \texttt{rm -rf} 这类命令时，终端不会产生任何标准输出；如果把空输出原样返回，模型会以为这是一段聊天对话，而用户什么也没说。他记得一条来自 ChatGPT 3.5 的轨迹：模型删除了一个文件，早期版本的智能体把空输出直接传回，模型于是推断“用户一定是对我不满，所以不说话，我应该确保这次删干净”，仿佛在说服自己没有做好。10 轮之后，模型还在说自己已经尝试删除这个文件 10 次，用户仍然不说话，自己做得太糟了。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.92\textwidth]{figures/fig_46_lms_differ_from_humans.png}
+\caption{语言模型与人类软件用户的差异：在环境中离散地采取步骤，对噪声输入敏感，不能依赖图形界面或视觉信息，但同样可以受益于人类所用工具的许多功能\vtag}
+\end{figure}
+\srcnote{00:49:15--00:49:18}
+
+讲者从这个例子中总结出一条规律：把语言模型放进新的设定时，往往会发现它因为某些原因表现不佳，通常是因为它没有合适的动作，或者没有正确理解观察。挽具是应对这类问题的第一道防线，人们通过挽具施加干预。在这个案例中，干预很简单：让交互更像对话，当标准输出为空时，明确告诉模型“（无标准输出）”。
+
+\begin{warningbox}{空输出会被当成对话中的沉默}
+终端命令没有输出时，如果把空字符串原样返回给模型，模型可能把它理解为聊天对象没有回应，并据此推断自己做错了事，随后反复执行同一动作。挽具层面的修正是在输出为空时明确写出“（无标准输出）”，让观察不再依赖模型对沉默的猜测。
+\end{warningbox}
+
+\subsection{智能体—计算机接口}
+
+SWE-agent 的做法是把 InterCode 引入的编码 ReAct 循环应用到 SWE-bench 上。它的核心概念是\textbf{智能体—计算机接口}（Agent-Computer Interface，ACI）：语言模型智能体通过一组专门设计的命令操作计算机，计算机再把经过整理的反馈返回给智能体。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.92\textwidth]{figures/fig_47_swe_agent_aci.png}
+\caption{SWE-agent：把 InterCode 的编码 ReAct 循环应用于 SWE-bench；语言模型智能体通过智能体—计算机接口发出导航、搜索、查看、编辑等命令，接口返回环境反馈（Yang 等人，2024）\vtag}
+\end{figure}
+\srcnote{00:49:33--00:49:36}
+
+\begin{knowledgebox}{官方幻灯片补充：几个名称指同一件事}
+官方幻灯片第 57 页指出：“Agent Computer Interface”“Harness”“Scaffold”“Agent”这些术语指的是同一件事，即帮助语言模型与终端环境交互的接口（Yang 等人，2024）。录像在第 56 页之后切到讲者，没有单独显示这一页。本讲义沿用讲者在课堂上最常用的说法“挽具”（harness），并在需要时使用“脚手架”（scaffold）和“智能体—计算机接口”。
+\end{knowledgebox}
+
+\subsection{编辑命令：从 sed 到按行编辑}
+
+讲者用编辑文件的例子说明接口设计。当时在终端里编辑文件，模型无法使用 VS Code，通常只能使用查找替换命令 \texttt{sed}，而它对空格非常敏感：替换内容中若有空格，不能直接写空格，必须用分隔符标出。下面是讲者描述的这类命令的形式示意：
+
+\begin{lstlisting}[language=bash,caption={终端中用 sed 做查找替换的形式示意：需要用分隔符标出被替换和替换后的内容，空格处理繁琐}]
+sed -i 's/old text/new text/' path/to/file.py
+\end{lstlisting}
+
+当时的模型一方面不擅长 bash，另一方面也没有经过足够训练，难以在长文件中定位正确位置并完成修改。因此，第一项改进是编写一个更符合模型与人对话方式的编辑工具：指定起始行和结束行，例如“把第 1055 行到第 1058 行替换为下面的内容”。
+
+\begin{lstlisting}[caption={SWE-agent 按行编辑命令的形式示意：指定起止行，并给出替换后的代码}]
+edit 1055:1058
+<替换后的代码行>
+end_of_edit
+\end{lstlisting}
+
+这个工具让模型更容易成功完成编辑，因为生成的内容可以直接按行书写。但新的问题随之出现：模型会困惑 1055 到 1058 是包含两端还是不包含，即第 1058 行是否也被替换，以及之后的行会怎样。这一理解上的困难会让模型在代码中引入新的错误。
+
+\subsection{编辑后的语法检查}
+
+因此，仅有编辑命令还不够，还要给编辑工具配上自动的 Python 语法检查（linter），在刚被编辑的文件上运行。如果模型因为误解行号边界而多写了一个花括号，系统不会让这次编辑生效，而是运行检查器并告诉模型：这次编辑被拦截了，因为它会引入错误。讲者记得有一条轨迹连续出现了 17 个这样的右花括号，模型一遍又一遍地犯同样的错误。他还提到幻灯片上有其他例子，但因时间关系略过。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.92\textwidth]{figures/fig_48_vanilla_intercode_failures.png}
+\caption{为什么原始的 InterCode（模型给出 bash、收回标准输出）不能直接奏效：基本 CLI 策略下的失败案例，包括难以使用的 sed 编辑、行号边界混淆，以及加入编辑命令和语法检查后的改进\vtag}
+\end{figure}
+\srcnote{00:50:57--00:51:00}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.92\textwidth]{figures/fig_49_vanilla_intercode_failures_zoom.png}
+\caption{同一组失败案例的放大视图：基本 CLI 策略中的编辑困难，与 SWE-agent 搜索、编辑命令的对比\vtag}
+\end{figure}
+\srcnote{00:52:45--00:52:48}
+
+\subsection{上下文管理与级联失败}
+
+另一项设计是上下文管理，也就是记忆管理。讲者说，当时的语言模型（Claude 3 Opus、GPT-4 Turbo）经常出现“级联”失败：一次错误之后，后续步骤接连出错。早期研究把上下文管理作为一种干预手段来防止这类错误。如果模型做了一个错误动作，之后又从中恢复，那么应该把错误和恢复过程保留在上下文中，还是把它们删除？两种做法各有理由：保留修正过程，模型可以回头参考自己曾在哪里出错；删除它们，则是担心模型过度关注这个错误，误以为正确的做法就是先犯错再改正。幻灯片指出，从历史中移除错误动作似乎有助于提高模型性能。讲者认为模型如今已经好了很多，这不再是一个问题，但许多这类设计选择都被固化在挽具之中。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.92\textwidth]{figures/fig_50_cascading_failures.png}
+\caption{级联失败：语言模型常在早期错误之后接连出错；早期研究尝试用上下文管理进行干预，从历史中移除错误动作似乎有助于提高性能\vtag}
+\end{figure}
+\srcnote{00:53:03--00:53:06}
+
+\begin{knowledgebox}{保留还是删除错误动作}
+上下文管理面临一个取舍：保留错误及其修正过程，模型可以回头参考；删除它们，可以避免模型误以为正确流程就是先犯错再改正。幻灯片指出，从历史中移除错误动作似乎有助于提高性能；讲者同时说明，随着模型变强，这一问题已不再突出。
+\end{knowledgebox}
+
+\subsection{SWE-agent 的主要结果}
+
+SWE-agent 显著提高了性能。讲者给出的数字是：同一个模型从只解决 1.31\% 的问题提高到 12.47\%，测试集共有 2294 道题。这是 2024 年初，Devin 在此之前不久发布，编码智能体从此迅速兴起。
+
+\begin{table}[H]
+\centering
+\caption{SWE-agent 在 SWE-bench 完整测试集与 Lite 子集上的解决率和平均成本（据幻灯片表格）}
+\label{tab:sweagent}
+\small
+\begin{tabular}{p{3.2cm}p{2.6cm}p{3.4cm}p{3.6cm}}
+\toprule
+设定 & 模型 & SWE-bench 解决率（\%） / 成本（\$） & SWE-bench Lite 解决率（\%） / 成本（\$） \\
+\midrule
+RAG & GPT-4 Turbo & 1.31 / 0.13 & 2.67 / 0.13 \\
+RAG & Claude 3 Opus & 3.79 / 0.25 & 4.33 / 0.25 \\
+仅 shell 的智能体 & GPT-4 Turbo & 11.00 / 1.46 & -- \\
+仅 shell 的智能体（无示例） & GPT-4 Turbo & 7.33 / 0.79 & -- \\
+SWE-agent & GPT-4 Turbo & 12.47 / 1.59 & 18.00 / 1.67 \\
+SWE-agent & Claude 3 Opus & 10.46 / 2.59 & 13.00 / 2.18 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.92\textwidth]{figures/fig_51_swe_agent_results.png}
+\caption{SWE-agent 的主要结果：在 RAG、基本 CLI 和 SWE-agent 三种设定下比较 GPT-4 Turbo 与 Claude 3 Opus，性能提升与 InterCode 为模型带来的提升相呼应\vtag}
+\end{figure}
+\srcnote{00:54:06--00:54:09}
+
+表格还显示，仅使用 shell 的智能体配合 GPT-4 Turbo 已达到 11.00\%，高于 RAG 基线的 1.31\%；SWE-agent 在此基础上进一步提高到 12.47\%，在 Lite 子集上达到 18.00\%。
+
+\subsection{挽具设计的消融实验}
+
+讲者强调，今后设计自己的挽具或开发编码智能体产品时，挽具的设计决策往往决定其成败。SWE-agent 通过消融实验展示了不同设计选择的影响：改变工具或工具的参数，性能会随之变化。
+
+\begin{table}[H]
+\centering
+\caption{SWE-bench Lite 上对 SWE-agent 接口的消融（\%，据幻灯片表格；默认配置为带语法检查的编辑命令、摘要式搜索、100 行文件查看窗口、保留最近 5 条观察）}
+\label{tab:ablation}
+\small
+\begin{tabular}{p{3.3cm}p{3.0cm}p{3.2cm}p{3.6cm}}
+\toprule
+编辑器 & 搜索 & 文件查看窗口 & 上下文 \\
+\midrule
+编辑命令：15.0（$\downarrow$3.0） & 摘要式：18.0 & 30 行：14.3（$\downarrow$3.7） & 最近 5 条观察：18.0 \\
+带语法检查：18.0 & 迭代式：12.0（$\downarrow$6.0） & 100 行：18.0 & 完整历史：15.0（$\downarrow$3.0） \\
+无编辑命令：10.3（$\downarrow$7.7） & 无搜索：15.7（$\downarrow$2.3） & 整个文件：12.7（$\downarrow$5.3） & 无示例：16.3（$\downarrow$1.7） \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.92\textwidth]{figures/fig_52_harness_ablations.png}
+\caption{对挽具设计选择的消融：编辑方式、搜索方式、文件查看窗口大小和上下文管理方式对 SWE-bench Lite 成绩的影响\vtag}
+\end{figure}
+\srcnote{00:54:57--00:55:00}
+
+文件查看窗口的结果尤其值得注意。讲者说，当时存在一个“恰到好处”的窗口大小：查看的文件内容不能太少，但如果面对一个 1000 行的文件，模型直接 \texttt{cat} 整个文件，就会被信息淹没。消融表中，100 行窗口得到 18.0\%，30 行窗口下降 3.7 个百分点，显示整个文件则下降 5.3 个百分点。讲者指出，即使今天的模型不再使用这类复杂挽具，观察它们查看文件的方式，仍能看到类似的决策：有的模型先用 \texttt{wc} 查看文件有多少行，有的用 \texttt{cat file | head -100} 或 \texttt{tail -50} 查看某一段，而不是输出整个文件。这说明许多挽具层面的干预，在模型足够强之后，会转化为模型自身的行为，因为模型是在这些挽具上接受后训练的。
+
+\begin{importantbox}{文件查看窗口的“恰到好处”}
+文件查看窗口太小，模型看不到足够的上下文；直接显示整个文件，又可能让模型被信息淹没。消融结果显示，100 行窗口的成绩最好，30 行窗口和显示整个文件都会降低成绩。今天的模型也会先查看文件行数，或只输出文件的一段，而不是打印整个文件。
+\end{importantbox}
+
+\subsection{课堂问答：怎样做好主结果与消融}
+
+有同学询问，怎样正确地完成主结果和消融实验，以及如何判断实验是否足够好。讲者建议，今后写论文时一定先完成主结果，因为那是论文的主体。对于智能体实验，他建议运行三到五次以获得置信区间，因为读者想知道重新运行时结果会有多大波动。SWE-agent 的消融是在评估集的一个较小子集上进行的，原因只是成本太高；现在或许可以在完整测试集上做消融。具体来说，这些消融在 300 个任务的子集上各运行了 5 次，目的是证明各项挽具设计的正面效果是真实的，而不是偶然。
+
+\subsection{轨迹分析}
+
+讲者接着讨论轨迹分析，并把它与即将进行的作业测验和期末项目联系起来。他认为，验证一个任务是否有意思的好办法，是深入分析轨迹；任务和运行次数越多，越能观察汇总后的趋势。他还把话题延伸到安全：如今人们不仅关心能力，也关心安全，如何大规模监控轨迹成为一个问题。在 SWE-agent 的研究中，这相对容易处理，只需分析约 2000 个 JSON 文件并绘制图表；但如果评估或强化学习每天产生数百万次运行，就需要考虑如何构建能够妥善监控这些轨迹的系统。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.92\textwidth]{figures/fig_53_trajectory_analysis.png}
+\caption{轨迹分析：左图为各轮次中不同动作类别的分布，右图为动作类别的总体占比；模型的行为呈现出结构\vtag}
+\end{figure}
+\srcnote{00:58:12--00:58:15}
+
+分析表明，模型并不是一直在随机行动。在第一轮，它通常做两件事之一：一是运行搜索，根据 GitHub issue 寻找问题所在；二是执行 create，这是 \texttt{touch} 的简写，用来创建文件。后者的原因是，有些 GitHub issue 附带了复现问题的代码，模型把 issue 中的代码写入一个新的 Python 文件并运行，以复现问题。轨迹分析由此说明，模型的行为是有结构、有意义的，而不是盲目尝试。
+
+\subsection{本章小结}
+
+SWE-agent 说明，在同一个模型和同一个终端环境中，接口设计本身就能大幅改变成绩：为模型设计按行编辑命令、在编辑后运行语法检查、提供合适的搜索和文件查看窗口、管理上下文，使 GPT-4 Turbo 在 SWE-bench 上的解决率从 RAG 基线的 1.31\% 提高到 12.47\%。挽具在这里扮演的角色，是弥补模型当时不擅长的事情。接下来的问题是，在 SWE-agent 之后，挽具设计沿着哪些方向分化，又为什么最终回到了简单的形式。
+
+\section{挽具的分化与回归简单}
+\label{sec:scaffolds}
+
+SWE-bench Verified 在 2023 至 2026 年间较好地追踪了模型和挽具两方面的创新。2024 年以后，脚手架创新大量涌现，新的脚手架表现更好、成本更低、工具更先进。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.92\textwidth]{figures/fig_54_scaffold_explosion.png}
+\caption{2024 年至今脚手架创新大量涌现：性能更好、成本更低、工具更先进（数据来自 LLMStats）\vtag}
+\end{figure}
+\srcnote{01:00:39--01:00:42}
+
+\subsection{智能体式与工作流式系统}
+
+讲者区分了两类系统。SWE-agent 属于智能体式系统：模型不被规定先复现问题、再做某一步，没有预设的工作流，只是被告知“这是终端，你自己想办法”。它想先复现缺陷就可以先复现，想先运行搜索也可以先搜索。与之相对的是工作流式系统：让模型解决问题，但规定第一阶段找出有问题的文件，第二阶段做某件事，依此类推。2024 年到 2025 年初，研究者同时探索这两类系统；到 2025 年年中，几乎所有 AI 编码系统都变成了智能体式。讲者认为，随着模型变强，智能体式系统比工作流式系统更受欢迎，但两者的比较仍然有意义。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.92\textwidth]{figures/fig_55_agent_vs_workflow.png}
+\caption{2024 年到 2025 年初，研究者同时探索智能体式与工作流式系统；到 2025 年年中，几乎所有 AI 编码系统都是智能体式的\vtag}
+\end{figure}
+\srcnote{01:01:15--01:01:18}
+
+\begin{knowledgebox}{智能体式与工作流式的分工}
+智能体式系统把每一步的决定交给模型，只提供终端和工具；工作流式系统预先规定定位、修复、验证等阶段，缩小模型需要自行决定的范围。讲者观察到，2024 年到 2025 年初两类系统并行发展，到 2025 年年中几乎所有 AI 编码系统都转向智能体式。
+\end{knowledgebox}
+
+\subsection{AutoCodeRover：更强的检索工作流}
+
+AutoCodeRover（Zhang 等人，2024）紧随 SWE-agent 之后出现，仍然偏向 RAG，但对搜索施加了更强的约束。它的出发点是：模型还不够有能力自行决定整体计划，但如果给它合适的信息，它可以完成更具体的事情。因此，它设计了一套上下文检索流程，在 SWE-bench 的 RAG 基线之上改进检索，也让生成更有依据，并加入了一定的循环。
+
+讲者在这里补充了 SWE-bench 原论文的一个细节：模型并不是被要求修改代码库，而是被要求直接生成一个补丁。在 GitHub 仓库中有未提交的修改时运行 \texttt{git diff}，看到的那些以加号、减号开头的行，就是模型被要求生成的格式，而这种格式相当棘手。AutoCodeRover 对此施加了一些干预。相比之下，在 SWE-agent 中，模型不需要自己生成补丁格式，修改完成后可以直接用 \texttt{git diff} 得到补丁。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.92\textwidth]{figures/fig_56_autocoderover.png}
+\caption{AutoCodeRover（Zhang 等人，2024）：仍偏 RAG 的方法，但对搜索施加较强约束，包含上下文检索与补丁生成的工作流\vtag}
+\end{figure}
+\srcnote{01:01:54--01:01:57}
+
+\subsection{OpenHands：工具生态与通用智能体}
+
+OpenHands（Wang 等人，2024）与 SWE-agent 很相似。讲者认为，OpenHands 做得很好的一点是展示了可以围绕挽具构建一整套基础设施生态。SWE-agent 力求简单，只是把 ReAct 循环落实到终端中；OpenHands 则做了大量工程工作，使平台可以接入不同的工具，例如网页浏览工具和图像查看工具。挽具获得的工具与模型展现的能力相互促进：给模型某种工具，就能发现它因此能完成某类事情，例如给它图像查看工具后，模型可以查看图片。
+
+这些能力又推动了超出原始 SWE-bench 范围的基准。例如 SWE-bench Multimodal 中的 GitHub issue 本身是图片或视频，问题在于：如果模型有合适的工具查看这些视觉内容，它能否理解并解决视觉上的缺陷？OpenHands 一方面展示了挽具这一层能做的事情，另一方面也开始表明，编码智能体实际上就是通用智能体：它们不只用于 SWE-bench，许多不同类型的基准都可以被纳入终端设定，并用这套编码智能体框架完成。讲者认为，这一想法在过去两年中已经得到充分体现。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.92\textwidth]{figures/fig_57_openhands.png}
+\caption{OpenHands（Wang 等人，2024）：类似 SWE-agent，但对更广泛的工具集做了深入研究，并扩展了评估范围；编码智能体是否就是通用智能体？\vtag}
+\end{figure}
+\srcnote{01:04:30--01:04:33}
+
+\subsection{Agentless：去掉模型的逐步决策}
+
+Agentless（Xia 等人，2024）来自 UIUC 由 Lingming Zhang 教授领导的团队，该团队此前做过大量编程语言研究。SWE-agent 让模型决定每一步，Agentless 则完全去掉这些决策，按“定位—修复—验证”（localize $\rightarrow$ repair $\rightarrow$ validate）的固定流程工作，并以低得多的成本保持了竞争力。讲者说，如果要重新选择一个工作流式方法，他会选 Agentless。
+
+Agentless 还引入了传统编程语言和软件工程技术。例如，它不只使用 BM25 稀疏检索或稠密检索，而是利用代码库图或抽象语法树：运行语言服务器，构建整个代码库的图，理解类与函数之间的关系以及调用与被调用关系，再把这张图作为上下文，帮助模型更容易地解决问题。讲者说，答案是肯定的，这样做有帮助。Agentless 取得了很好的性能；在很长一段时间里，OpenAI 开发推理模型时并没有使用 SWE-agent 这类更智能体化的挽具，而是使用这类把解题空间约束得更明确的工作流式方法。总体而言，这类方法后来让位于 SWE-agent 这样更放手的挽具，但论文中注入了许多很好的想法。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.92\textwidth]{figures/fig_58_agentless.png}
+\caption{Agentless（Xia 等人，2024）：按定位、修复、验证三个阶段工作，不让模型逐步决策，以较低成本保持竞争力\vtag}
+\end{figure}
+\srcnote{01:05:12--01:05:15}
+
+\subsection{SWE-Search 与 CodeMonkeys：在测试时投入更多计算}
+
+SWE-Search（Antoniades 等人，2024）针对的是另一个限制：SWE-agent 只沿着一条轨迹前进，而 SWE-Search 用树搜索探索多条轨迹，并能从死路回溯，在测试时花费更多计算以获得更好的结果。讲者还提到 Azalia 以及斯坦福的 Jordan Juravsky、Bradley Brown 等人关于 CodeMonkeys 的论文。它们的出发点是 pass@k：如果运行 100 次，模型总会在其中一次解决任务；那么能否在推理时就这样做，让模型生成 100 个候选，再从中挑选？也就是在智能体挽具中加入一个阶段，生成多个候选并选出正确的解，从而提高性能。这些论文表明，投入问题的测试时计算和词元越多，性能越好，这也为在这类任务上做后训练提供了依据。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.92\textwidth]{figures/fig_59_swe_search.png}
+\caption{SWE-Search（Antoniades 等人，2024）：用树搜索探索多条轨迹，从死路回溯，以更多测试时计算换取更好的结果\vtag}
+\end{figure}
+\srcnote{01:06:45--01:06:48}
+
+\subsection{回归简单：模型“吸收”了挽具}
+
+过去一两年出现了回归简单的趋势。讲者从应用层面解释其原因：面对许多复杂挽具及其各自的工具，人们担心某个挽具的工具、提示和定制是否过度适配 Claude 或 GPT 中的某一个模型。在底层，前沿实验室的判断是，最终需要的是一个足够稳健、能在任何人的挽具中都表现良好的模型。如今许多业务模式是“自带挽具”：无论接入 OpenCode、Pi、Claude Code、Gemini CLI 还是 Qwen CLI，模型都应表现很好。
+
+具体做法是，模型在 SWE-bench 问题上运行，进入后训练循环去解决问题，同时被训练在多种不同挽具下解决这些问题。例如 OpenAI 不只在 Codex 上微调或做强化学习，还会使用 SWE-agent、OpenCode 以及其他流行挽具。讲者从概念上解释：让模型用不同的工具组合解决同一个问题，也会让它更擅长解决这个问题本身。结果是模型几乎“吸收”了挽具。讲者认为这是一个可能持续出现的主题：挽具是对模型尚不擅长之事的临时弥补；经过足够的后训练，这些弥补可以被“反向传播”进模型，使模型本身擅长这些事情。于是模型不再有 \texttt{sed} 的问题，也不会在 \texttt{cat} 整个文件上出错，不再依赖挽具；复杂、处处照顾和约束模型的挽具，就可以换成更简单的挽具。
+
+讲者提到，今年早些时候 Claude Code 的代码曾因某个漏洞而泄露。如果查看这些代码，会发现 Claude Code 的 ReAct 循环其实非常简单；代码库的大部分是插件、回退操作以及用户会用到的各种斜杠命令。就挽具本身而言，即工具、循环和记忆管理，除了一些上下文压缩之外，其实相当简单。这说明在编码智能体领域，人们不再需要由 50 种不同工具组成的复杂工具箱：只要模型能写 bash 动作并能访问互联网，基本就足以完成工作。
+
+\subsection{mini-SWE-agent：约 100 行的 bash 挽具}
+
+mini-SWE-agent（Lieret 等人，2025）是 SWE-agent 的直接后代，代表了这一趋势。SWE-agent 主张语言模型需要定制接口，而 mini-SWE-agent 表明，一旦模型足够强，一个只用 bash、约 100 行的脚手架就足够了，相当于回到了 InterCode。讲者说，SWE-agent 一度有数十万行代码，而 mini-SWE-agent 追求极其简单、易于定制，卖点就是只有大约 100 行；如今许多基准都使用它。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.92\textwidth]{figures/fig_60_mini_swe_agent.png}
+\caption{mini-SWE-agent（Lieret 等人，2025）：模型足够强之后，约 100 行、只用 bash 的脚手架就已足够，回到 InterCode 的简单形式\vtag}
+\end{figure}
+\srcnote{01:11:48--01:11:51}
+
+\subsection{live-SWE-agent：让模型现场合成工具}
+
+live-SWE-agent（Xia 等人，2025）构建在 mini-SWE-agent 之上。它在提示中加入一句话：如果在解决问题时发现某些工具会有帮助，例如发现自己在重复大量动作，就可以写一个脚本，把五轮的工作压缩到一轮完成。这样，模型在运行过程中现场合成自己的工具，性能甚至优于 mini-SWE-agent。讲者认为，这说明不仅可以使用相当简单的挽具，甚至可能不再需要人类在构建工具和挽具时注入归纳偏置，而可以让模型自己完成。他还提到，live-SWE-agent 也顺畅地引出了 Meta-Harness 以及挽具层面的递归改进工作。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.92\textwidth]{figures/fig_61_live_swe_agent.png}
+\caption{live-SWE-agent（Xia 等人，2025）：在 mini-SWE-agent 基础上，让模型在解决问题的过程中现场合成自己的工具\vtag}
+\end{figure}
+\srcnote{01:12:15--01:12:18}
+
+\begin{importantbox}{挽具是临时弥补}
+讲者提出，挽具是对模型尚不擅长之事的临时弥补。模型在多种挽具上接受后训练后，这些弥补逐渐被模型自身掌握，于是复杂的专用工具可以被简单的 bash 接口取代，模型甚至可以现场为自己编写工具。
+\end{importantbox}
+
+\subsection{成绩跃升与编码智能体公司}
+
+这一切的结果是，许多编码智能体公司相继出现。讲者说，SWE-bench 的成绩从 2\% 上升到 90\%，按 Opus 5.5 的模型卡已达 98\%；基本的 GitHub issue 任务设定如今已接近被解决，智能体系统的表现非常出色。幻灯片也显示，SWE-bench 成绩的提升与模型能力的提升相关，同时出现了专注于构建强大脚手架的公司。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.92\textwidth]{figures/fig_62_swebench_gains_companies.png}
+\caption{2024 年至今：SWE-bench 成绩的提升与模型能力提升相关，同时出现了专注于构建强大智能体脚手架的公司\vtag}
+\end{figure}
+\srcnote{01:13:24--01:13:27}
+
+讲者用一张对比总结智能体部分。2024 年的出发点是：智能体系统仍然相当偏工作流（RAG）。到 2025 年：智能体系统高度以 ReAct 为导向，由语言模型主导；随着模型能力增强，它们需要的照顾（提示、工具）越来越少。脚手架创新与随后在这些脚手架上训练的模型共同演化，逐步产生了能够适应多种脚手架的高性能模型。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.92\textwidth]{figures/fig_63_agents_summary.png}
+\caption{智能体部分小结：从 2024 年偏工作流的系统，到 2025 年以 ReAct 为主、模型所需照顾更少的系统；脚手架创新与模型训练共同演化\vtag}
+\end{figure}
+\srcnote{01:13:57--01:14:00}
+
+\begin{table}[H]
+\centering
+\caption{SWE-agent 之后的代表性系统设计（据本讲幻灯片与讲授整理）}
+\label{tab:scaffolds}
+\begin{tabular}{p{3.1cm}p{2.3cm}p{7.6cm}}
+\toprule
+系统 & 类型 & 核心思路 \\
+\midrule
+AutoCodeRover（2024） & 工作流式 & 仍偏 RAG，但加强对搜索的约束，改进上下文检索与补丁生成 \\
+OpenHands（2024） & 智能体式 & 类似 SWE-agent，扩展工具集（网页浏览、图像查看）和评估范围，显示编码智能体可作为通用智能体 \\
+Agentless（2024） & 工作流式 & 去掉模型的逐步决策，按定位、修复、验证执行，利用代码库图或抽象语法树，成本较低 \\
+SWE-Search（2024） & 智能体式加搜索 & 用树搜索探索多条轨迹并可回溯，以更多测试时计算换取更好结果 \\
+mini-SWE-agent（2025） & 智能体式 & 模型足够强后，约 100 行、只用 bash 的脚手架即可 \\
+live-SWE-agent（2025） & 智能体式 & 在 mini-SWE-agent 基础上，让模型现场合成自己的工具 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{本章小结}
+
+SWE-agent 之后，挽具设计一度向多个方向分化：工作流式系统用固定流程和程序分析约束解题过程，OpenHands 扩展工具生态，搜索式方法用更多测试时计算探索多条轨迹。随后，模型在多种挽具上接受后训练，逐渐具备了过去需要挽具弥补的能力，挽具因此回归简单，甚至可以由模型现场创造工具。与此同时，SWE-bench 的成绩接近饱和，于是最后一个问题是：编码智能体的评估还有没有继续发展的空间？
+
+\section{评估与模型的共生：新一代编码评估}
+\label{sec:eval2}
+
+讲者在最后几分钟快速浏览了一批新评估，回答一个问题：编码智能体的评估是否还有空间？他的回答是肯定的。他认为，如今提出新问题要困难得多，因为模型在许多方面已经超过人类，但有大量经验证据表明，人们仍在思考这些问题并推出有价值的工作。
+
+\subsection{评估与模型能力的共生循环}
+
+评估与模型能力已经形成共生关系，幻灯片把它写成四个步骤：
+\begin{enumerate}
+  \item 评估找出已有模型难以解决的、真实而困难的任务；
+  \item 大规模构建与这些评估相似的任务环境；
+  \item 在这些任务上对语言模型做后训练；
+  \item 重复上述过程。
+\end{enumerate}
+这些评估通常试图覆盖尚未被追踪的软件任务。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.92\textwidth]{figures/fig_64_evals_models_symbiotic.png}
+\caption{评估与模型能力的共生：评估找出真实而困难的任务，构建相似的任务环境，后训练模型，然后重复；评估通常寻求覆盖尚未被追踪的软件任务\vtag}
+\end{figure}
+\srcnote{01:14:06--01:14:09}
+
+讲者展示了一张评估时间线图，显示不同评估及其出现在模型卡上的时间。他用这张图说明构建好的评估很重要：如果想进入 AI 领域并接近前沿，构建评估是一个很好的起点。他还指出，这张图甚至没有包括 Terminal-Bench 4、DeepSWE 等今年发布且仍被报告的评估。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.92\textwidth]{figures/fig_65_benchmark_timeline.png}
+\caption{编码评估的时间线：各基准出现在模型卡报告中的时间，从早期基准延伸到 SWE-bench 及其后续工作\vtag}
+\end{figure}
+\srcnote{01:14:48--01:14:51}
+
+\subsection{SWE-bench 的后续工作}
+
+SWE-bench 带动了一系列后续工作，扩展了语言、仓库和功能的覆盖范围。讲者列举了不同语言、多模态的版本，以及 SWE-bench Science，还有一个持续更新、无污染的 SWE-bench 版本：只取最近一个月的问题，确保它们不在模型的预训练数据中。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.92\textwidth]{figures/fig_66_swebench_followups.png}
+\caption{SWE-bench 的后续工作扩展了语言、仓库和功能覆盖范围\vtag}
+\end{figure}
+\srcnote{01:15:21--01:15:24}
+
+\subsection{Terminal-Bench：从软件到数字制品}
+
+Terminal-Bench 尝试走出“只编辑 GitHub 仓库”的范围，采用“任务大杂烩”式评估：由人工精心策划并审核的 70 到 100 个任务组成。讲者认为 Terminal-Bench 在版本管理上做得很好，引入了“基准是活的”这一观念：需要不断修补任务中的各种奖励作弊或其他问题。在它存在的一年半里，这种做法相当可行。至于手写题目是否仍是未来方向，讲者认为尚有争议，但即使是 Terminal-Bench，如今也更多是与 AI 共同设计任务，而不是完全由人从零编写。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.92\textwidth]{figures/fig_67_terminal_bench.png}
+\caption{Terminal-Bench：任务大杂烩式评估，由 70 到 100 个人工策划并审核的任务组成，并持续发布新版本\vtag}
+\end{figure}
+\srcnote{01:17:00--01:17:03}
+
+讲者建议对比 Terminal-Bench 1、2.1 和 4.0 的题目演变。最初版本的论文中有一张表显示，60\% 的题目是软件工程问题，其中有很大一部分类似 SWE-bench。到了第 2 版和第 4 版，题目越来越不是“为了让软件更好而做软件”，而是考察模型能否驾驭大型制品。讲者提出一个他认为值得思考的观点：不要再把评估局限在“代码坏了，模型能否修好并通过单元测试”，更有意思的是考虑从代码到制品的路径。例如，能否用代码制作一部电影？可以用 Blender 和 Three.js 让模型从零写出一部电影，也可以让模型从零作画，或从零创建一个 Mac 应用。任何数字制品，只要能在某个环节与代码连接起来，就可能成为一个评估；代码只是完成该任务的动作空间。
+
+因此，与第 1 版相比，Terminal-Bench 4 中几乎不再有“为了软件而软件”的题目，而是考察模型能否创造复杂的制品：能否完成一次大型后训练并在中途修改，能否从零写出 Ruby，能否根据一份大型产品需求文档构建游戏，并让不同模型相互比赛。这条演变线很好地记录了问题性质的变化：从“为了更好的代码而写代码”，转向“任何可以用代码完成的事情都可以成为任务”。
+
+\begin{knowledgebox}{从修代码到造制品}
+讲者建议不要把编码评估局限在“代码坏了，能否修好并通过单元测试”。任何数字制品，只要能在某个环节与代码连接，就可能成为评估任务；代码只是完成任务的动作空间。Terminal-Bench 从第 1 版到第 4 版的题目变化体现了这一转向。
+\end{knowledgebox}
+
+\subsection{让模型训练模型}
+
+MLE-bench、PaperBench 和 PostTrainBench 代表另一个方向，考察模型训练模型的能力。讲者认为，在某种意义上，RSI 就是让模型完成 AI 研究任务：它能否正确地完成一次预训练，能否做出降低损失的算法或数据修改，或者在后训练中能否提升 Qwen 在 MATH-500 上的表现。如果对这个方向感兴趣并且有 GPU 资源，这是一个可以探索的领域。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.92\textwidth]{figures/fig_68_model_training_benchmarks.png}
+\caption{MLE-bench、PaperBench 与 PostTrainBench：考察模型训练模型的能力（Chan 等人，2024；Starace 等人，2025；Rank 等人，2026）\vtag}
+\end{figure}
+\srcnote{01:18:36--01:18:39}
+
+\subsection{从零编写代码库}
+
+讲者个人很喜欢从零编写代码的方向。这一系列工作包括 2024 年的 Commit0、2025 年的 NL2Repo 和 2026 年的 ProgramBench，难度逐级提高，考察模型能否从零写出一个代码库。最初的动机是为“氛围式编程”建立基准；如今，ProgramBench 所暗示的已经不只是能否重新实现 SymPy 之类的库，而是模型能否创造大型制品，只要这些制品可以用代码表示，甚至包括视频、电影或剧本这类更远的设想。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.92\textwidth]{figures/fig_69_scratch_codebase_benchmarks.png}
+\caption{Commit0、NL2Repo 与 ProgramBench：测试从零编写代码库的能力\vtag}
+\end{figure}
+\srcnote{01:19:12--01:19:15}
+
+\subsection{网络安全评估}
+
+CyBench 和 CyberGym 关注网络安全任务，例如夺旗赛（capture-the-flag）。讲者认为网络安全与安全问题联系紧密，而且具有竞争性：不同于单元测试指标，网络安全评估可以是模型之间的红队对抗，例如一方维护网站，攻击方试图对其发起 DDoS 攻击，让模型相互较量。正如前几周课程所讨论的，竞争性评估的一个优点是饱和得慢得多，而网络安全具备这方面的一些特点。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.92\textwidth]{figures/fig_70_cybersecurity_benchmarks.png}
+\caption{CyBench 与 CyberGym：关注夺旗赛等网络安全任务（Zhang 等人，2025；Wang 等人，2025）\vtag}
+\end{figure}
+\srcnote{01:20:33--01:20:36}
+
+\subsection{主动性评估：SWE-sweep}
+
+最后是讲者同事 Killian 的工作 SWE-sweep。它关注主动性：SWE-sweep 基本上就是 SWE-bench，但题目经过筛选，使得可以合理地期望模型在没有给定问题描述的情况下自己找出问题。模型必须主动到代码库中寻找问题。讲者认为，我们仍处在需要不断提示模型“做这个、做那个”的阶段，就像驱赶一头役畜，必须一直盯着它，确保它继续前进。一个有意思的问题是，能否构建有意义的主动性评估，让模型在问题本身的设定中，也要决定首先应该修复什么。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.92\textwidth]{figures/fig_71_swe_sweep.png}
+\caption{SWE-sweep、SWEeper-bench：把找出待修复缺陷的责任交给模型\vtag}
+\end{figure}
+\srcnote{01:21:00--01:21:03}
+
+\begin{table}[H]
+\centering
+\caption{SWE-bench 之后的评估方向（据本讲幻灯片与讲授整理）}
+\label{tab:newbenchmarks}
+\begin{tabular}{p{4.2cm}p{8.8cm}}
+\toprule
+方向 & 代表评估与考察内容 \\
+\midrule
+扩展 SWE-bench & 后续工作扩展语言、仓库和功能覆盖，包括多模态、科学领域和持续更新的无污染版本 \\
+终端任务大杂烩 & Terminal-Bench：70 到 100 个人工策划并审核的任务，持续版本化；后期版本转向创造数字制品 \\
+训练模型 & MLE-bench、PaperBench、PostTrainBench：考察模型训练模型的能力 \\
+从零编写代码库 & Commit0、NL2Repo、ProgramBench：难度逐级提高，最初用于衡量氛围式编程 \\
+网络安全 & CyBench、CyberGym：夺旗赛等任务，可引入模型间的对抗 \\
+主动性 & SWE-sweep、SWEeper-bench：不给问题描述，由模型自己找出需要修复的缺陷 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{本章小结}
+
+SWE-bench 接近饱和之后，评估并没有停止，而是沿着多个方向寻找尚未被追踪的能力：扩展语言和仓库范围，把终端任务从修软件扩展到创造制品，考察模型训练模型、从零编写代码库、网络安全对抗，以及在没有问题描述时主动发现问题。这些评估继续与模型能力形成共生循环：更难的评估推动更好的智能体，更好的模型又促使人们提出更难的评估。
+
+\section{总结与延伸}
+\label{sec:summary}
+
+\subsection{讲者的总结}
+
+讲者在结尾总结：过去大约 70 年发生了很多变化，而过去四到五年是一个巨大的转折点。他希望听众已经理解我们从哪里来、最新的进展是什么。对于“还有什么留给我们去做”的普遍担忧，他以乐观的态度结束：在评估、智能体和模型构建方面，近期仍然有事情可做。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.92\textwidth]{figures/fig_72_summary.png}
+\caption{全讲总结：早期自动编程系统是符号式的；早期神经方法深受 2010 年代中期语言模型研究启发；HumanEval 引入执行作为核心评估原则；InterCode、SWE-bench 系列和 SWE-agent 引入智能体式编码；评估与智能体共生演化；Terminal-Bench 系列、DeepSWE、ProgramBench、SWE-sweep 代表继续推动编码能力前沿的最新评估\vtag}
+\end{figure}
+\srcnote{01:22:06--01:22:09}
+
+\subsection{本讲义的整理}
+
+把全讲串起来，可以得到一条清晰的演化链。
+
+\begin{enumerate}
+  \item \textbf{定义}：编码智能体是终端环境中的 ReAct 实例，动作是 bash 代码，观察是命令行输出。
+  \item \textbf{前史}：编译器、归纳式与演绎式程序合成说明，从规格说明生成程序的想法由来已久；早期神经代码模型把代码当作文本处理，并用 CodeBLEU 评分。
+  \item \textbf{评估的三次转变}：HumanEval 用执行和单元测试取代文本相似度，并确立 pass@k；InterCode 把单轮生成变成带执行反馈的多轮循环；SWE-bench 把函数补全换成真实代码库中的 issue 修复，并利用 issue–PR 对实现规模化。
+  \item \textbf{挽具的作用}：当模型不擅长理解终端输出、使用 \texttt{sed} 或处理长文件时，SWE-agent 通过智能体—计算机接口弥补这些不足，使解决率从 1.31\% 提高到 12.47\%。
+  \item \textbf{分化与回归}：工作流式、工具扩展和搜索式设计相继出现；模型在多种挽具上后训练后，逐渐吸收了挽具的作用，mini-SWE-agent 用约 100 行 bash 挽具回到简单形式，live-SWE-agent 进一步让模型自己创造工具。
+  \item \textbf{新评估}：在共生循环中，评估转向制品创造、模型训练模型、从零编写代码库、网络安全对抗和主动性。
+\end{enumerate}
+
+这条链也给出一个工程上的判断依据：挽具的复杂度应当与模型的能力相匹配。模型较弱时，专门设计的命令、检查器和上下文管理能显著提高成绩；模型经过多挽具后训练后，同样的弥补可能已经内化到模型行为中，简单的 bash 接口反而更通用。评估一侧的判断依据则是：当一个基准接近饱和时，下一步往往不是把同类题目做得更多，而是改变任务的性质，例如从修复缺陷转向创造制品，或从给定问题转向主动发现问题。
+
+仍然开放的问题包括：手写题目与 AI 共同设计题目各自能走多远；主动性评估如何设计得既有意义又可验证；以及随着模型能力继续提高，编码评估是否仍然需要，以及未来的编码评估会是什么样子。
+
+\subsection{拓展阅读}
+
+课程主页为本讲列出了以下阅读材料，可与课堂内容对照：
+\begin{itemize}
+  \item Yang 等人，SWE-agent: Agent-Computer Interfaces Enable Automated Software Engineering，2024：\href{https://arxiv.org/abs/2405.15793}{\nolinkurl{arxiv.org/abs/2405.15793}}。对应 SWE-agent 部分。论文提出，语言模型智能体是一类有自身需求和能力的新用户，需要专门为其设计的软件接口；SWE-agent 的智能体—计算机接口显著提升了智能体创建和编辑代码文件、浏览整个仓库、执行测试和其他程序的能力，并在 SWE-bench 和 HumanEvalFix 上取得当时最好的成绩。
+  \item Wang 等人，OpenHands: An Open Platform for AI Software Developers as Generalist Agents，2024：\href{https://arxiv.org/abs/2407.16741}{\nolinkurl{arxiv.org/abs/2407.16741}}。对应 OpenHands 部分。该平台让 AI 智能体像人类开发者一样通过写代码、使用命令行和浏览网页与世界交互，支持在沙箱环境中安全执行代码、多智能体协作和接入评估基准，并在包括 SWE-bench、WebArena 在内的 15 个任务上评估智能体。
+  \item Anthropic，Best practices for Claude Code：\href{https://www.anthropic.com/engineering/claude-code-best-practices}{\nolinkurl{anthropic.com/engineering/claude-code-best-practices}}。对应挽具回归简单的讨论，介绍在实际使用中如何配置和运用 Claude Code 这类编码智能体。
+  \item Young（Anthropic），Effective harnesses for long-running agents：\href{https://www.anthropic.com/engineering/effective-harnesses-for-long-running-agents}{\nolinkurl{anthropic.com/engineering/effective-harnesses-for-long-running-agents}}。对应长程任务中的挽具设计，介绍如何用一个初始化智能体和一个增量式编码智能体，帮助 Claude Agent SDK 跨越多个上下文窗口持续推进工作。
+\end{itemize}
+
+\end{document}

@@ -1,0 +1,1163 @@
+\documentclass[a4paper]{article}
+
+\IfFileExists{ctex.sty}{
+  \usepackage[fontset=fandol]{ctex}
+}{
+  \usepackage{fontspec}
+  \XeTeXlinebreaklocale "zh"
+  \XeTeXlinebreakskip = 0pt plus 1pt
+  \IfFontExistsTF{Noto Serif CJK SC}{\setmainfont{Noto Serif CJK SC}}{}
+}
+
+\usepackage{amsmath, amssymb}
+\usepackage{graphicx}
+\usepackage[margin=2.5cm]{geometry}
+\emergencystretch=3em
+\usepackage[most]{tcolorbox}
+\usepackage{etoolbox}
+\usepackage{listings}
+\usepackage{hyperref}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{subcaption}
+\usepackage{float}
+\usepackage{tikz}
+
+\newtcolorbox{knowledgebox}[1]{
+    enhanced, colback=blue!5!white, colframe=blue!75!black, colbacktitle=blue!75!black,
+    coltitle=white, fonttitle=\bfseries, title={#1}, attach boxed title to top left={yshift=-2mm, xshift=2mm},
+    boxrule=1pt, sharp corners
+}
+\newtcolorbox{importantbox}[1]{
+    enhanced, colback=yellow!10!white, colframe=yellow!80!black, colbacktitle=yellow!80!black,
+    coltitle=black, fonttitle=\bfseries, title={#1}, sharp corners
+}
+\newtcolorbox{warningbox}[1]{
+    enhanced, colback=red!5!white, colframe=red!75!black, colbacktitle=red!75!black,
+    coltitle=white, fonttitle=\bfseries, title={#1}, sharp corners
+}
+
+\lstset{
+    basicstyle=\ttfamily\small,
+    breaklines=true,
+    frame=single,
+    numbers=left,
+    numberstyle=\tiny\color{gray},
+    captionpos=b,
+    extendedchars=false
+}
+
+\newcommand{\vtag}{\protect\footnotemark}
+\newcommand{\srcnote}[1]{\footnotetext{视频画面时间区间：#1。若为裁剪图，时间区间仍对应原视频画面。}}
+
+\newcommand{\notetitle}{Stanford CS329Z 第 2 讲：\\[4pt] 面向构建者的大语言模型：\\[4pt] 上下文工程}
+\newcommand{\notesubtitle}{Engineering AI Agents · LLMs for Builders (Context Engineering) · Michael Ryan}
+\newcommand{\noteauthors}{lecture-to-notes}
+\newcommand{\notedate}{2026年12月26日}
+\newcommand{\videochannel}{Stanford Online}
+\newcommand{\videopublishdate}{2026 年 11 月 10 日}
+\newcommand{\videoduration}{01:17:53}
+\newcommand{\videourl}{https://www.youtube.com/watch?v=Vr1NzH8bT44}
+\newcommand{\videocoverpath}{cover.jpg}
+
+\begin{document}
+
+\begin{titlepage}
+\centering
+{\Large 课程笔记\par}
+\vspace{1.2cm}
+{\huge\bfseries \notetitle\par}
+\ifdefempty{\notesubtitle}{}{
+\vspace{0.3cm}
+{\large \notesubtitle\par}
+}
+\vspace{0.5cm}
+{\large \noteauthors\par}
+\vspace{0.3cm}
+{\large \notedate\par}
+\vspace{1.0cm}
+\includegraphics[width=0.82\textwidth,height=0.40\textheight,keepaspectratio]{\videocoverpath}\par
+\vfill
+\begin{tcolorbox}[width=0.9\textwidth, colback=black!2!white, colframe=black!60, sharp corners]
+\textbf{视频作者/频道}：\videochannel\par
+\textbf{发布日期}：\videopublishdate\par
+\textbf{视频时长}：\videoduration\par
+\textbf{视频链接}：\href{\videourl}{\nolinkurl{\videourl}}\par
+\textbf{官方讲义}：\href{https://web.stanford.edu/class/cs329z/slides/lecture02.pdf}{\nolinkurl{web.stanford.edu/class/cs329z/slides/lecture02.pdf}}
+\end{tcolorbox}
+\end{titlepage}
+
+\tableofcontents
+\newpage
+
+%% --- 正文内容开始 --- %%
+
+\section{导论：构建智能体的人为什么要理解大语言模型}
+
+本讲是 Stanford CS329Z《Engineering AI Agents》（2026 年秋季）的第二讲，由 Michael Ryan 主讲。上一讲从系统层面回答了“什么是智能体系统”，本讲转向智能体的核心部件——大语言模型（Large Language Model, LLM）本身，要回答的问题是：\textbf{构建智能体的人需要理解 LLM 的哪些设计决策，这些决策又如何变成智能体应用中的能力边界？}
+
+讲者用一张“LLM 技术栈”图来定位本讲。他把这个技术栈分成三层，并说明这种划分是他自己的归纳：底层是 LLM 工程（LLM engineering），包括分布式计算、GPU 内核、架构、缩放定律（scaling laws）、预训练与后训练；中间是 LLM 适配（LLM adaptation），包括微调、蒸馏、上下文学习、低秩适配（LoRA）以及基于反馈的学习（RLHF/DPO）；顶层是应用，包括智能体、聊天机器人、RAG、智能体框架、多智能体、记忆与评估等。底层大致对应 Stanford 的 CS336（从零构建语言模型），中间的大部分内容对应 CS224N（自然语言处理导论），而 CS329Z 位于最顶层：课程主要在 LLM 之上构建系统。不过讲者强调，了解 LLM 是怎样构建的，会影响我们怎样使用 LLM。例如，知道 KV 缓存如何工作、不同形式的注意力有何差别，有助于判断某个模型是否适合长上下文场景，从而为应用选择合适的模型。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.92\textwidth]{figures/fig_01_llm_stack.jpg}
+\caption{LLM 技术栈：LLM 工程、LLM 适配与应用三层，CS329Z 位于应用层顶端。\vtag}
+\end{figure}
+\srcnote{00:02:30--00:02:45}
+
+课件列出的两个学习目标是：理解并解释现代 LLM 在训练与推理中的核心设计决策；综合分析这些设计决策如何导致影响应用使用 LLM 的局限。全讲按五个部分推进：什么是语言模型、语言模型架构、训练、推理，以及面向智能体的 LLM。
+
+\begin{knowledgebox}{本讲的路线}
+\begin{itemize}
+  \item \textbf{语言模型与采样}：序列概率的分解，贪心、核采样（Top-$p$）、Top-$k$、温度与束搜索。
+  \item \textbf{架构}：仅解码器 Transformer 的注意力层、因果掩码、多头注意力，以及为长上下文设计的线性注意力与混合架构。
+  \item \textbf{训练}：交叉熵损失，预训练数据流水线，数据混合与中期训练，指令微调、人类偏好学习、可验证奖励强化学习与面向智能体的训练数据。
+  \item \textbf{推理}：prefill 与 decode 两个阶段，KV 缓存，Roofline 模型与投机解码；推理时扩展，包括思维链、推理强度、重复采样与自一致性。
+  \item \textbf{面向智能体的 LLM}：结构化输入输出（约束解码、DSPy 签名、分类器、System One 模型、工具调用）与上下文工程。
+\end{itemize}
+\end{knowledgebox}
+
+\subsection{本章小结}
+
+本讲把 LLM 当作智能体的一个可分析部件：它的输出由下一词元分布和采样策略决定，它处理长上下文的成本与能力受架构影响，它的行为由训练阶段塑造，它的响应速度由推理系统的瓶颈决定，而智能体开发者最终能直接控制的主要是输入给它的上下文和约束它输出的方式。后面各节依次展开这条链，最后的上下文工程正是这条链在应用层的落点。
+
+\section{语言模型：序列概率与采样}
+
+语言模型的基本任务是什么？讲者给出的答案是：语言模型为一段文本序列赋予概率。它把整个序列的概率分解为逐步预测下一个词元（token）的条件概率。
+
+\subsection{序列的概率分解}
+
+一个长度为 $T$ 的词元序列 $x_{1:T}=(x_1,x_2,\ldots,x_T)$ 的概率，可以按链式法则分解为每一步条件概率的乘积：
+\[
+P(x_{1:T}) = \prod_{t=1}^{T} P(x_t \mid x_{<t})
+\]
+其中各符号的含义如下：
+\begin{itemize}
+  \item $x_{1:T}$：从第 1 个到第 $T$ 个词元组成的序列；
+  \item $P(x_{1:T})$：整个序列出现的概率；
+  \item $x_t$：序列中第 $t$ 个词元；
+  \item $x_{<t}$：第 $t$ 个词元之前的所有词元，即前文；
+  \item $P(x_t \mid x_{<t})$：在前文条件下，下一个词元为 $x_t$ 的概率。
+\end{itemize}
+
+课件用句子“The class was about agents.”逐步演示了这个分解。第一个词元“The”的概率为 $0.0377$；在“The”之后出现“class”的概率为 $0.0001$；在“The class”之后出现“was”的概率为 $0.0344$；在前文“The class was about agents”之后出现句号的概率为 $0.0252$。把这些条件概率连乘，整个句子的概率约为 $1.2\times 10^{-17}$。课件注明，实践中通常改为把各步概率的对数相加，因为这些数值非常小，直接连乘会带来数值稳定性问题。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.92\textwidth]{figures/fig_02_sequence_probability.jpg}
+\caption{句子概率的链式分解：各步条件概率连乘得到整句概率，约为 $1.2\times 10^{-17}$。\vtag}
+\end{figure}
+\srcnote{00:05:00--00:05:15}
+
+\begin{importantbox}{语言模型为什么算生成式模型}
+讲者承认生成式与判别式的边界是模糊的：下一步预测看起来像是在词表的各个词元之间做判别。他给出的判断依据是，语言模型可以为任意词元序列计算概率，这符合“对输入本身的概率建模”的生成式定义。由此得到的直接后果是：可以从语言模型中采样，逐步生成文本。
+\end{importantbox}
+
+\subsection{生成式模型与判别式模型}
+
+讲者接着区分两类模型。判别式模型学习区分不同的类别，例如逻辑回归和支持向量机（SVM）：给定猫和狗的图像，它们学习两者之间的分界面。生成式模型学习数据的分布，例如朴素贝叶斯和扩散模型：它们可以生成一张猫的图像，并给出一组像素有多大可能是猫。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.92\textwidth]{figures/fig_03_discriminative_vs_generative.jpg}
+\caption{判别式模型学习区分各类别，生成式模型学习数据的分布。\vtag}
+\end{figure}
+\srcnote{00:06:00--00:06:15}
+
+课堂提问是：对词元序列的概率建模的语言模型，属于生成式还是判别式？讲者认为两者的边界本身是模糊的，因为下一步预测看起来像是在词表中的各个词元之间做判别。但他的结论是语言模型属于生成式模型，理由是它可以为任意词元序列计算概率，而生成式的定义正是能够对输入本身的概率建模。语言模型是生成式的，意味着我们可以从中采样，这就是下一小节的主题。
+
+\subsection{从下一词元分布中采样}
+
+给定前文“The class was about”，模型会为词表中的每个候选词元给出概率。课件列出的部分候选及其概率包括：“to”为 $0.3171$，“as”为 $0.0491$，“the”为 $0.036$，“a”为 $0.033$，“two”为 $0.0147$。讲者在问答中说明，词元并不等于单词，而是把语言切分得到的小片段；词表是一个固定的集合，规模可能约为 $128{,}000$（128k），这是模型的一项设计决策。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.92\textwidth]{figures/fig_04_next_token_distribution.jpg}
+\caption{给定前缀“The class was about”后，词表中各候选词元的概率分布。\vtag}
+\end{figure}
+\srcnote{00:08:15--00:08:30}
+
+生成时不必总是选择概率最大的词元。课件列出的采样（解码）策略包括贪心、核采样（Top-$p$）和 Top-$k$ 等：
+\begin{itemize}
+  \item \textbf{贪心（greedy）}：每一步都选择概率最大的下一个词元。
+  \item \textbf{核采样（nucleus, Top-$p$）}：讲者的例子是只考虑概率最高的一部分词元，例如把候选概率从高到低累加，直到超过 $30\%$，再从这些候选中采样。
+  \item \textbf{Top-$k$}：只从概率最高的 $k$ 个词元中选择，例如前五个最可能的词元 be、begin、go、start、get。
+\end{itemize}
+在课件的动画中，模型在“to”之后采样了“begin”，得到“The class was about to begin.”
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.80\textwidth]{figures/fig_05_sampling_strategies.jpg}
+\caption{下一步候选词元的概率，以及贪心、核采样与 Top-$k$ 等采样策略。\vtag}
+\end{figure}
+\srcnote{00:09:15--00:09:30}
+
+\textbf{温度（temperature）}是另一个调节采样的超参数。课件的做法是：把所有概率（实际是转换为概率之前的 logits）除以温度 $T$，再重新归一化使它们的和为 1。$T$ 较高时文本更多样，$T$ 较低时更接近总是选择最可能的词元。讲者在回答提问时说明，温度只是一个缩放因子，某个具体数值本身并没有很直观的含义；温度在推理时使用，训练时不用，但强化学习训练中需要生成 rollout，因此也会设定温度。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.92\textwidth]{figures/fig_06_temperature.jpg}
+\caption{温度：把分布除以 $T$ 后重新归一化，高温使分布更平坦。\vtag}
+\end{figure}
+\srcnote{00:10:15--00:10:30}
+
+\subsection{束搜索：向前看多步再决定}
+
+前面的策略都是每一步只决定下一个词元。束搜索（beam search）可以看得更远：它同时保留多条候选延续，例如分别从“the”和“arrived”开始继续解码，最后再决定保留哪一条。代价是时间和内存复杂度都更高，因为需要保存所有这些状态。关于如何比较不同的束，讲者在回答提问时提到，可以使用外部验证器或价值函数来引导，例如在数学题中；也可以让语言模型自己比较向前看若干词元后的序列概率。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.92\textwidth]{figures/fig_07_beam_search.jpg}
+\caption{束搜索：同时展开多条候选路径，再选择保留哪一条。\vtag}
+\end{figure}
+\srcnote{00:10:45--00:11:00}
+
+\begin{knowledgebox}{采样参数是推理时的设置}
+温度、Top-$p$、Top-$k$ 都在推理时作用于模型给出的分布，不改变模型权重。讲者在问答中说明，温度通常不是学出来的参数，因为推理阶段没有针对它的梯度信号；但强化学习训练需要生成 rollout，因此训练过程中也会设定温度。
+\end{knowledgebox}
+
+\subsection{如何选择采样策略}
+
+课件把采样策略的选择归纳为几点：每种策略都有不同的权衡；温度和 Top-$p$/Top-$k$ 有助于提高多样性；策略取决于任务，数学和代码更可预测，适合较低的温度，创意写作可能受益于更高的多样性；策略也取决于预算，束搜索的时间和内存复杂度更高。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.92\textwidth]{figures/fig_08_sampling_considerations.jpg}
+\caption{采样策略的考虑因素：任务类型、多样性与计算预算。\vtag}
+\end{figure}
+\srcnote{00:11:30--00:11:45}
+
+\begin{table}[H]
+\centering
+\small
+\begin{tabular}{@{}>{\raggedright\arraybackslash}p{2.8cm}>{\raggedright\arraybackslash}p{6.4cm}>{\raggedright\arraybackslash}p{5.4cm}@{}}
+\toprule
+策略 & 做法 & 讲中提到的特点 \\
+\midrule
+贪心 & 每一步选择概率最大的词元 & 确定性，不做多样性探索 \\
+核采样（Top-$p$） & 累加最高概率直到超过阈值（例：$30\%$），在其中采样 & 候选集合大小随分布形状变化 \\
+Top-$k$ & 只从前 $k$ 个最可能的词元中选择（例：$k=5$） & 候选数量固定 \\
+温度 & 把 logits 除以 $T$ 后重新归一化 & 高温更多样，低温更接近贪心 \\
+束搜索 & 同时保留并扩展多条候选序列 & 时间和内存复杂度更高 \\
+\bottomrule
+\end{tabular}
+\caption{本讲介绍的采样策略（据课件与讲解整理）。}
+\label{tab:sampling}
+\end{table}
+
+\subsection{本章小结}
+
+语言模型为序列赋予概率，并把这个概率分解为逐步的下一词元条件概率；因为它是生成式的，所以可以从它的分布中采样。贪心、核采样、Top-$k$ 和温度控制单步选择的随机性，束搜索则在多步之间比较候选序列。对智能体而言，这些设置是按任务和预算选择的推理参数：需要稳定、可预测的输出时降低随机性，需要多样方案时提高多样性，但更复杂的搜索会带来额外的时间和内存开销。下一节讨论模型内部如何计算这个分布。
+
+\section{架构：Transformer、线性注意力与长上下文}
+
+模型怎样根据前文算出下一词元的分布？本讲的答案集中在 Transformer 的核心机制——注意力（attention）上，并进一步讨论注意力在长上下文上的计算与记忆代价。
+
+\subsection{从计数模型到 Transformer}
+
+课件先给出一段简史：2010 年代之前的 N-gram 模型通过统计词元出现的次数来估计概率；第一个神经语言模型出现在 2003 年；循环神经网络语言模型出现在 2010 年；长短期记忆网络（LSTM）发明于 1997 年，在 2014 年被推广用于语言模型。讲者说明这些内容因时间关系略过，本讲直接讨论支撑大多数现代 LLM 的 Transformer 及其变体。
+
+\subsection{编码器--解码器与仅解码器}
+
+Transformer 来自 Google 在 2017 年发表的论文《Attention Is All You Need》，原始结构是编码器--解码器模型：左侧的编码器把输入文本转换为嵌入，这些嵌入被送入解码器并与解码器的表示混合，最终输出前文所说的文本概率。讲者随后去掉编码器，因为许多现代语言模型是仅解码器（decoder-only）的，而且使用的是同样的基本构件。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.92\textwidth]{figures/fig_09_transformer_encoder_decoder.jpg}
+\caption{原始 Transformer 的编码器--解码器结构。\vtag}
+\end{figure}
+\srcnote{00:17:30--00:17:45}
+
+以“The class was about”为例，仅解码器模型先把每个词元嵌入为向量，这可以通过一个训练得到的嵌入表完成。接着加入位置嵌入（positional embedding），因为架构本身并不包含位置信息，需要把“这是第 1 个位置的词元”“这是第 2 个位置”等信息混入向量。最后把这些向量堆叠成一个矩阵，便于表示后续的矩阵运算。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.92\textwidth]{figures/fig_10_decoder_only_inputs.jpg}
+\caption{仅解码器 Transformer 的输入：词元嵌入加上位置嵌入。\vtag}
+\end{figure}
+\srcnote{00:18:45--00:19:00}
+
+\subsection{注意力层的计算}
+
+讲者特别提醒，注意力层是本讲后续内容的基础。输入向量先经过层归一化（Layer Norm），即按均值和方差做归一化。然后分别乘以三个权重矩阵 $W_Q$、$W_K$、$W_V$，得到查询（query）、键（key）和值（value）。在讲者的图示中，方块表示权重，圆点表示矩阵乘法得到的激活；四个词元对应序列长度方向，另一个方向是键、查询和值的隐藏维度。
+
+查询与转置后的键相乘，得到一个 $n \times n$ 的注意力分数矩阵，其中 $n$ 是序列长度。课件给出的注意力公式为：
+\[
+\mathrm{Attention}(Q, K, V) = \mathrm{softmax}\!\left(\frac{QK^{T}}{\sqrt{d_k}}\right) V
+\]
+其中各符号的含义如下：
+\begin{itemize}
+  \item $Q$：查询矩阵，由输入乘以 $W_Q$ 得到；
+  \item $K$：键矩阵，由输入乘以 $W_K$ 得到，$K^{T}$ 表示它的转置；
+  \item $V$：值矩阵，由输入乘以 $W_V$ 得到；
+  \item $d_k$：键向量的维度，除以 $\sqrt{d_k}$ 用于调整数值大小以保持稳定；
+  \item $\mathrm{softmax}$：使注意力分数矩阵的每一行之和为 1。
+\end{itemize}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.92\textwidth]{figures/fig_11_attention_causal_mask.jpg}
+\caption{注意力层：查询与转置键相乘得到 $n\times n$ 分数矩阵，施加因果注意力掩码后缩放并做 softmax。\vtag}
+\end{figure}
+\srcnote{00:21:30--00:21:45}
+
+\textbf{因果注意力掩码（causal attention mask）}的作用是禁止向前看。训练时整个序列“The class was about”都是已知的，但生成时并不知道后面的词元。如果不加掩码，对“The”之后应出现“class”的预测就会以“class”本身为条件。掩码使训练与生成保持一致：例如“about”可以与“The”交互，但“The”的注意力不能依赖“about”。
+
+有学生问，既然掩码已经按矩阵中向量的顺序设计，为什么还需要位置嵌入？讲者的解释是，没有位置嵌入时，模型难以知道“was”出现在“class”之前，词元顺序会被混淆；另一位同学补充说，掩码带来的顺序信息很少，模型不容易自己学会这种计数，而直接告诉模型位置编号更容易。讲者还说明，图中的小三点向量是偏置，对理解影响不大；这些权重一开始是随机初始化的，第一次运行时输出完全是无意义的内容。
+
+softmax 之后的结果与值相乘，再乘以一个投影矩阵，把结果投影回模型维度。最后加上残差连接（residual connection），它有助于训练稳定，使梯度能够顺利流过网络。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.92\textwidth]{figures/fig_12_attention_layer_full.jpg}
+\caption{完整的注意力层：softmax 权重与值相乘，经输出投影后与输入做残差相加。\vtag}
+\end{figure}
+\srcnote{00:22:15--00:22:30}
+
+\begin{importantbox}{因果掩码与位置嵌入回答不同的问题}
+因果掩码决定一个位置\emph{能不能}看到后面的词元，保证训练时的预测与生成时一样只依赖前文。位置嵌入告诉模型词元\emph{处在哪个位置}：讲者解释，没有位置嵌入时，模型难以区分词元的先后，顺序信息会被混淆。两者都与顺序有关，但不能互相替代。
+\end{importantbox}
+
+\subsection{多头注意力、Transformer 块与语言建模头}
+
+多头注意力是注意力的一个简单扩展：把权重矩阵堆叠起来，多次执行同样的计算，再把各头的输出拼接在一起，用一个更大的投影矩阵投影，输出尺寸保持不变。这样做的好处是，同一序列可以有多种不同的表示。
+
+把多头因果自注意力层的输出做层归一化、加上残差连接，再接一个前馈网络（本质上是矩阵乘法）和另一个残差连接，就构成一个 Transformer 块。堆叠多个 Transformer 块得到深层网络，最后接一个语言建模头（LM Head），它把隐藏维度映射到词表大小，从而得到每个位置上的下一词元预测；最后一个位置的输出就是对下一个词元的预测。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.92\textwidth]{figures/fig_13_decoder_block_lm_head.jpg}
+\caption{解码器 Transformer：堆叠的 Transformer 块、语言建模头与各位置的 softmax 输出。\vtag}
+\end{figure}
+\srcnote{00:28:00--00:28:15}
+
+\subsection{注意力与循环结构的比较}
+
+课件引用原始论文中的表格，比较自注意力层与循环层。讲者强调，自注意力每层的顺序操作数为 $O(1)$，这对在 GPU 上并行训练非常关键：图中的四个词元是一次性处理的，对一大段文本做一次前向传播即可；而循环模型要逐个生成词元，顺序操作数为 $O(n)$。另一方面，自注意力在序列长度上是 $O(n^2)$，因此长上下文对 Transformer 来说变得昂贵。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.92\textwidth]{figures/fig_14_attention_vs_recurrence.jpg}
+\caption{注意力与循环结构在每层复杂度、顺序操作数和最大路径长度上的比较。\vtag}
+\end{figure}
+\srcnote{00:28:15--00:28:30}
+
+论文中的另一张表比较了翻译质量和训练成本。Transformer (base) 在 WMT 2014 英德任务上的 BLEU 为 27.3，英法任务上为 38.1，英德训练成本为 $3.3 \cdot 10^{18}$ FLOPs；Transformer (big) 分别为 28.4、41.8 和 $2.3 \cdot 10^{19}$ FLOPs。讲者的结论是，在当时 Transformer 更好也更便宜；他也指出，表中的“big”大约只有 2 亿参数，而今天的大语言模型达到万亿参数规模，放在今天只能算非常小的模型。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.92\textwidth]{figures/fig_15_transformers_better_cheaper.jpg}
+\caption{原始 Transformer 与同期模型在 BLEU 和训练成本（FLOPs）上的比较。\vtag}
+\end{figure}
+\srcnote{00:29:45--00:30:00}
+
+\subsection{线性注意力：去掉 softmax 以改变计算顺序}
+
+线性注意力是对注意力层的一种改造，用来缓解上下文长度上的 $O(n^2)$ 问题。做法是去掉 softmax，这样整串矩阵乘法都变成线性运算，从而可以改变结合顺序：不再先计算 $Q$ 与 $K^{T}$ 的乘积，而是先把 $K$ 与 $V$ 相乘。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.92\textwidth]{figures/fig_16_linear_attention.jpg}
+\caption{线性注意力：去掉 softmax 后先计算键与值的乘积，得到状态。\vtag}
+\end{figure}
+\srcnote{00:30:15--00:30:30}
+
+在讲者的图示中，softmax 注意力的分数矩阵是 $4 \times 4$，大小取决于序列长度；而 $K$ 与 $V$ 相乘得到的是 $3 \times 3$ 的矩阵，大小取决于隐藏维度，这个矩阵就是状态，记为 $S_1$（此时只处理了一个词元）。用 $Q$ 与状态相乘，再经过输出投影，就得到该层的输出。
+
+更新规则是：清除不再需要的中间记忆，保存状态；下一个词元到来时，同样由它的键和值得到一个新的矩阵，并把它加到已有状态上；然后用新的查询读取状态。每个词元都重复这一过程。好处是内存占用恒定，只需保存并更新这个固定大小的状态矩阵。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.92\textwidth]{figures/fig_17_linear_attention_update.jpg}
+\caption{线性注意力的更新规则：清除不重要的中间结果，保存状态，并把新词元的贡献累加进去。\vtag}
+\end{figure}
+\srcnote{00:31:30--00:31:45}
+
+课件引用《Transformers are RNNs》的实验说明，线性注意力快得多，内存占用也更好。图中比较了一次前向/反向传播的时间和 GPU 显存随序列长度的变化：线性注意力和 Reformer 随序列长度线性增长，而 softmax 注意力在内存和时间上都随序列长度的平方增长。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.92\textwidth]{figures/fig_18_linear_attention_speed.jpg}
+\caption{线性注意力、Reformer 与 softmax 注意力的时间和显存随序列长度的变化。\vtag}
+\end{figure}
+\srcnote{00:32:15--00:32:30}
+
+\subsection{线性注意力在长上下文上的弱点}
+
+线性注意力的缺点是在更长的上下文上表现更差。课件用 RULER 基准中的“大海捞针”（needle in a haystack）任务说明：在一篇文章中插入“One of the special magic numbers for long-context is: 12345.”，之后再提问这个特殊数字是多少。使用标准注意力时，模型可以在被提问时回头关注序列并找到答案；而线性注意力类模型必须把这段信息一路压缩保存在那个小矩阵里。图中 Llama2-7b 使用标准注意力，RWKV-v5-7b 和 Mamba-2.8b-slimpj 使用线性注意力类结构，后两者在更长序列的任务上下降更多，到 8k 长度时三者的准确率都降到接近 0。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.92\textwidth]{figures/fig_19_long_context_struggle.jpg}
+\caption{RULER 大海捞针任务：线性注意力类模型在更长序列上下降更多。\vtag}
+\end{figure}
+\srcnote{00:32:30--00:32:45}
+
+讲者还补充了一点：Transformer 和线性注意力本身都没有强制一个严格的上下文长度，唯一的例外是模型处理位置嵌入的方式。实践中模型需要学会使用这些位置嵌入，因此上下文长度受限于训练时使用的上下文长度。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.92\textwidth]{figures/fig_20_context_length_note.jpg}
+\caption{关于上下文长度的说明：限制来自位置嵌入以及训练时的上下文长度。\vtag}
+\end{figure}
+\srcnote{00:33:15--00:33:30}
+
+\begin{warningbox}{线性注意力的长上下文风险}
+线性注意力把全部历史压缩进固定大小的状态。在大海捞针这类需要找回某个具体片段的任务上，模型无法像 softmax 注意力那样回头关注原文，只能依赖状态中保留下来的信息，因此在更长序列上下降更多。为长上下文智能体选择模型时，这一点需要与它的速度和内存优势一起考虑。
+\end{warningbox}
+
+\subsection{对比与混合架构}
+
+课件把两种注意力的差别归纳如下表。
+
+\begin{table}[H]
+\centering
+\small
+\begin{tabular}{@{}>{\raggedright\arraybackslash}p{7.2cm}>{\raggedright\arraybackslash}p{7.2cm}@{}}
+\toprule
+完整 softmax 注意力 & 线性注意力 \\
+\midrule
+在上下文长度上为 $O(n^2)$ & 在上下文长度上为 $O(n)$ \\
+所有词元都可以回看所有先前词元 & 新词元与一个压缩的状态表示交互 \\
+有利于长上下文 & 对长上下文更困难 \\
+KV 缓存（内存）按 $O(n)$ 增长 & 状态表示使用恒定内存 \\
+\bottomrule
+\end{tabular}
+\caption{完整 softmax 注意力与线性注意力的对比（译自课件）。}
+\label{tab:softmax-linear}
+\end{table}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.92\textwidth]{figures/fig_21_softmax_vs_linear.jpg}
+\caption{完整 softmax 注意力与线性注意力在复杂度、信息访问方式和内存上的对比。\vtag}
+\end{figure}
+\srcnote{00:34:00--00:34:15}
+
+实践中人们会混合使用全局注意力和线性注意力。课件以 DeltaNet（一种线性注意力）为基础，比较加入滑动窗口注意力或全局注意力后的效果。大多数层可以使用线性注意力，每隔若干层插入一层完整的全局注意力，以获得完整的交互。
+
+\begin{table}[H]
+\centering
+\small
+\begin{tabular}{@{}lccc@{}}
+\toprule
+模型 & Wiki. ppl $\downarrow$ & Avg. Common-sense $\uparrow$ & Avg. Retrieval $\uparrow$ \\
+\midrule
+DeltaNet & 28.24 & 42.1 & 22.7 \\
++ Sliding Attn & 27.06 & 42.1 & 30.2 \\
++ Global Attn & 27.51 & 42.1 & 32.7 \\
+\bottomrule
+\end{tabular}
+\caption{在 DeltaNet 上混合滑动窗口注意力或全局注意力的效果（据课件表格）。}
+\label{tab:hybrid}
+\end{table}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.92\textwidth]{figures/fig_22_hybrid_attention_mix.jpg}
+\caption{混合全局注意力与线性注意力：检索任务明显提升，常识任务基本不变。\vtag}
+\end{figure}
+\srcnote{00:34:45--00:35:00}
+
+从表中可以看到，加入滑动窗口注意力或全局注意力后，平均检索得分从 22.7 分别提高到 30.2 和 32.7，Wiki 困惑度也有所下降；而平均常识得分保持在 42.1 不变。讲者的解释是，检索需要从上下文中取回信息，因此受益于全局交互；常识问题不需要回看上下文，所以加入这些层后不会退化。
+
+讲者最后以 Kimi K3 为例，说明现代模型的架构。它交替使用线性注意力和（带潜在表示的）多头注意力，并配合前馈网络；讲者指出其中有一些改动，例如线性注意力中加入了门控，但在较高层次上，前面介绍的构件足以帮助理解这类模型。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.92\textwidth]{figures/fig_23_kimi_k3_architecture.jpg}
+\caption{Kimi K3 架构：线性注意力与多头（潜在）注意力交替，并配合前馈网络。\vtag}
+\end{figure}
+\srcnote{00:35:15--00:35:30}
+
+\subsection{这些架构选择为什么与智能体有关}
+
+课件给出四点理由：智能体可能需要处理非常长的上下文；推理效率是构建智能体系统时的一项设计考虑；了解底层模型架构有助于为智能体应用选择合适的模型；围绕所用模型的优势与弱点来开发 harness 和脚手架，会让人成为更好的智能体工程师。讲者举例说，如果任务涉及长上下文，而候选模型使用线性注意力，就可能需要改用带完整全局注意力的模型。
+
+\subsection{本章小结}
+
+Transformer 用注意力让每个位置直接读取前文，并用因果掩码保证训练与生成一致。它的并行性是大规模训练的关键，但注意力的计算量随序列长度平方增长。线性注意力把历史压缩进固定大小的状态，换来线性的时间和恒定的内存，却在需要精确回看长上下文时更容易出错；混合架构用少量全局注意力层补回检索能力。对智能体构建者来说，模型采用哪种注意力，会影响长上下文任务的成本和可靠性，因此是选择模型、设计 harness 时需要了解的信息。下一节讨论这些模型是如何训练出来的。
+
+\section{训练：从预训练数据到面向智能体的训练}
+
+一个随机初始化的 Transformer 只会输出无意义的内容。训练要回答的问题是：怎样利用数据调整模型的权重，使它先获得广泛的知识，再学会按要求回答问题、遵循偏好，并完成智能体任务？
+
+\subsection{损失函数：交叉熵}
+
+任何深度学习模型都需要一个损失函数，根据模型离目标有多远来更新权重。讲者用一段训练数据举例：“The class was about how agents work, and how to build AI systems\ldots”。给定前文“The class was about”，模型给出下一词元分布，其中“to”的概率最高（$0.3171$），而训练数据中真实的下一个词元是“how”，模型给它的概率是 $0.0124$。损失取这个概率的负对数：
+\[
+\mathrm{Loss} = -\log(0.0124) = 1.907
+\]
+其中 $0.0124$ 是模型分配给训练数据中真实下一词元“how”的概率。如果模型给真实词元更高的概率，损失就更低，而损失越低越好。
+
+把这个想法写成对整个词表求和的形式，就是交叉熵损失：
+\[
+L = -\sum_{i=1}^{V} y_i \log(p_i)
+\]
+其中各符号的含义如下：
+\begin{itemize}
+  \item $L$：交叉熵损失；
+  \item $V$：词表大小，求和对词表中的每个词元进行；
+  \item $y_i$：指示量，当第 $i$ 个词元是数据中的真实词元时为 1，否则为 0；
+  \item $p_i$：模型给第 $i$ 个词元分配的概率，$\log(p_i)$ 是它的对数概率。
+\end{itemize}
+由于只有真实词元对应的 $y_i$ 为 1，求和实际上只保留了真实词元那一项，与上面的例子 $-\log(0.0124)$ 一致。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.92\textwidth]{figures/fig_24_cross_entropy_loss.jpg}
+\caption{交叉熵损失：对词表中每个词元，用指示量 $y_i$ 乘以该词元的对数概率后求和并取负。\vtag}
+\end{figure}
+\srcnote{00:37:45--00:38:00}
+
+\subsection{预训练：从网页到训练数据}
+
+预训练数据在很大程度上来自互联网。流程从网络爬取得到的 HTML 文件开始，先用基于规则的抽取工具（例如 Resiliparse、Trafilatura）把需要浏览器渲染的原始 HTML 转成纯文本；然后根据需要做语言识别，例如只保留英文；接着用基于规则的过滤器去掉可疑的低质量文档，例如符号相对字母过多、同一段文本重复过多的文档；再用模型做质量过滤；最后去重，避免同一页面在训练数据中反复出现。讲者提到，过多重复训练同一数据对模型不利，但也有例外。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.92\textwidth]{figures/fig_25_data_pipeline.jpg}
+\caption{预训练数据处理流水线：HTML、文本抽取、语言识别、规则过滤、质量过滤、去重与最终训练数据。\vtag}
+\end{figure}
+\srcnote{00:39:15--00:39:30}
+
+DCLM 是一个开源项目，目标是尽可能生成高质量的训练数据，并以竞赛形式组织。它从 Common Crawl 出发，依次经过英文过滤（这一步过滤掉大量内容）、词长、页面长度和重复过滤、去重以及基于模型的过滤等步骤，最终只保留所处理内容的 $1.4\%$。讲者在回答提问时说明，训练数据本质上就是文本，只是使用前还需要分词。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.92\textwidth]{figures/fig_26_dclm_construction.jpg}
+\caption{DCLM 数据集的构建流程：从 Common Crawl 逐步过滤，最终保留 $1.4\%$ 的内容。\vtag}
+\end{figure}
+\srcnote{00:40:00--00:40:15}
+
+Nemotron-CC-Math 是一个面向数学的数据集，因此额外加入了数学相关的过滤器。讲者指出，这类流水线的整体结构很相似：获取原始数据，过滤，转成文本，再去重和去污染，最终得到符合目标的文本分布。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.92\textwidth]{figures/fig_27_nemotron_cc_math.jpg}
+\caption{Nemotron-CC-Math 的数据流水线：在通用流程上加入面向数学的过滤。\vtag}
+\end{figure}
+\srcnote{00:40:30--00:40:45}
+
+讲者随机抽取了几篇 DCLM 文档，说明经过大量过滤后的数据仍然五花八门：有动漫论坛的帖子，有关于美国烹饪学院（Culinary Institute of America）的文章开头，也有汇编语言中 EOSHIFT 函数的文档。模型正是在这样主题各异的文本上学习预测词元，从而获得广泛的知识。除互联网外，训练数据还会收集其他来源；课件以 The Pile 为例，它还包含学术来源、对话等数据。
+
+\subsection{数据混合与中期训练}
+
+不同来源的数据需要按一定比例混合。讲者简要说明了思路：训练许多很小的模型，或使用其他代理方法，来预测某种数据分布是否对关心的目标有用，然后优化混合比例，例如让 $30\%$ 的内容来自互联网、$20\%$ 来自 GitHub。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.92\textwidth]{figures/fig_28_data_mixing.jpg}
+\caption{数据混合：用小模型或代理方法评估数据分布，再优化各来源的混合比例。\vtag}
+\end{figure}
+\srcnote{00:42:15--00:42:30}
+
+中期训练（midtraining）是把数据混合调整为更关注目标领域（如数学、代码）的阶段。课件以开放语言建模项目 Marin 为例，展示了预训练混合与 cooldown 混合两组权重的变化，例如 cooldown 阶段给商业软件类数据的权重比预训练阶段略高。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.80\textwidth]{figures/fig_29_midtraining_data_mix.jpg}
+\caption{Marin 的预训练数据混合与 cooldown 数据混合：各来源的权重发生变化。\vtag}
+\end{figure}
+\srcnote{00:42:45--00:43:00}
+
+讲者提到，文献中有证据表明，在预训练或中期训练中混入更多目标领域数据往往有帮助。课件展示的情形是：当希望模型特别擅长数学等专门领域时，如果把该领域数据混入预训练数据，之后再在这些数据上微调，领域测试损失（例如数学测试损失）会更好；而且在微调之后，这种做法似乎对其他领域也有帮助。因此，如果事先知道模型之后要针对什么任务微调，可以在预训练数据中混入一部分相关数据。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.92\textwidth]{figures/fig_30_specialized_pretraining_mix.jpg}
+\caption{把目标领域数据混入预训练：专门化模型在领域测试损失上的变化。\vtag}
+\end{figure}
+\srcnote{00:43:30--00:43:45}
+
+中期训练的直觉是一座桥梁。最终希望模型擅长的是回答查询或完成智能体任务，这是目标分布；中期训练通过调整数据分布，缩小预训练分布与目标分布之间的差距。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.80\textwidth]{figures/fig_31_midtraining_bridge.jpg}
+\caption{中期训练作为预训练分布与目标任务分布之间的桥梁。\vtag}
+\end{figure}
+\srcnote{00:43:45--00:44:00}
+
+在问答中，讲者给出了一个区分三个阶段的“感觉式”说法：预训练时基本不知道数据里有什么；中期训练时大致知道里面可能有不错的数学等内容，会抽查样本，但数据量仍然很重要；后训练时则很清楚模型是在什么数据上训练的。他还提到，中期训练可能会调整学习率 cooldown 之类的设置，但主要改变的是数据分布。
+
+\begin{knowledgebox}{三个训练阶段的区别}
+讲者用对数据的了解程度区分三个阶段：预训练时基本不知道数据里有什么；中期训练时大致知道数据中可能有不错的数学等内容，但数据量仍然重要；后训练时则很清楚模型在什么数据上训练。中期训练主要改变的是数据分布，也可能调整学习率 cooldown 等设置。
+\end{knowledgebox}
+
+\subsection{后训练：指令微调与人类偏好}
+
+后训练包括几类方法。第一类是指令微调，也称为监督微调（SFT）。它给模型一条指令，例如“Please answer the following question. What's the boiling point of nitrogen?”，并提供一个希望模型说出的、写得规范的答案，然后更新模型，使它更像聊天助手那样表达。与互联网数据不同，这类数据非常聚焦，专门针对希望模型表现出的行为。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.92\textwidth]{figures/fig_32_instruction_finetuning.jpg}
+\caption{指令微调：用指令与期望回答的配对数据训练模型。\vtag}
+\end{figure}
+\srcnote{00:44:30--00:44:45}
+
+第二类是从人类偏好中学习。课件引用了 InstructGPT 论文（ChatGPT 背后的工作）。整个流程是：先由人撰写回答，并用这些回答做监督微调；再对同一个提示生成多个回答，请人排序，判断哪些更好、哪些不好；用这些排序训练一个预测人们喜好的奖励模型；最后用强化学习更新模型，使它更多地生成人们喜欢的内容，更少生成人们不喜欢的内容。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.92\textwidth]{figures/fig_33_rlhf.jpg}
+\caption{基于人类反馈的学习：监督微调、训练奖励模型与强化学习三个步骤。\vtag}
+\end{figure}
+\srcnote{00:45:15--00:45:30}
+
+人类反馈存在一些问题。课件列出四点：人类标注者可能不可靠；每个人的偏好不同；会给模型优化带来不良激励，例如谄媚（sycophancy）和显得过于权威；数据本身可能以不道德的方式收集。讲者结合自己在个性化方面的研究举例：同一个人几周后再次回答“更喜欢哪个回答”时，可能改选另一个，理由也从风格变成了更切题。他还提到，人们喜欢模型说自己的好话，模型因此可能变得谄媚；早期有低收入地区的标注者以很低的报酬查看令人不适的数据，如今部分数据工作者的工作时长仍然不理想。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.92\textwidth]{figures/fig_34_human_feedback_problems.jpg}
+\caption{人类反馈的问题：标注不可靠、偏好不一致、不良激励与数据来源的伦理问题。\vtag}
+\end{figure}
+\srcnote{00:46:15--00:46:30}
+
+\begin{warningbox}{人类反馈的局限}
+课件列出人类反馈的四个问题：标注者可能不可靠，同一个人的偏好会随时间改变；不同人的偏好不同；会带来不良激励，例如模型变得谄媚或显得过于权威；数据可能以不道德的方式收集。可验证奖励用测试用例、精确匹配等客观标准替代人类偏好，但也要求谨慎设计验证器。
+\end{warningbox}
+
+\subsection{可验证奖励强化学习}
+
+可验证奖励强化学习（Reinforcement Learning with Verifiable Rewards, RLVR）不再让奖励模型去预测人类的喜好，而是依赖可以判断对错的客观标准。课件列出的可验证奖励包括单元测试、Lean 证明、精确匹配和系统状态等。这对数学和代码尤其有用：可以根据生成的代码是否通过测试用例，或数学题答案是否正确来给予奖励。课件同时提醒，需要谨慎设计验证器。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.92\textwidth]{figures/fig_35_rlvr_grpo.jpg}
+\caption{可验证奖励强化学习：用单元测试、精确匹配等客观标准提供奖励。\vtag}
+\end{figure}
+\srcnote{00:47:15--00:47:30}
+
+\subsection{面向智能体的训练：SWE-Smith}
+
+讲者以 SWE-Smith 为例介绍面向智能体的训练，并说明类似的工作还有很多。流程从真实的代码仓库开始：仓库包含源代码、README、测试和安装脚本，以及单元测试。已有的智能体（SWE-agent）尝试安装仓库并执行测试；如果成功，开发者根据智能体的工作编写基于 Dockerfile 的环境。随后用多种策略生成任务：程序性修改、由语言模型生成的修改、合并多个 bug，以及 PR 镜像（用语言模型撤销一个 PR 的全部改动）。最终得到新的任务实例，包括环境镜像、合成任务、生成的 issue、带 bug 的补丁和经过验证的测试。训练时，如果模型解决任务后通过了全部测试用例，就认为它成功了；解答也可以由模型自己生成，再用测试用例检查。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.92\textwidth]{figures/fig_36_swe_smith_pipeline.jpg}
+\caption{SWE-Smith 的数据构造流程：真实仓库、环境创建、任务生成策略与新的任务实例。\vtag}
+\end{figure}
+\srcnote{00:48:00--00:48:15}
+
+讲者说，这篇论文通过这种合成数据，把 Qwen 2.5 32B 模型在 SWE-bench Verified 上的成绩从大约 $9\%$ 提升到 $40\%$。课件的结果表中，SWE-agent-LM-32B 使用 5k 训练样本，在 Verified 上得到 40.2。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.92\textwidth]{figures/fig_37_swe_smith_results.jpg}
+\caption{SWE-Smith 训练的模型与其他系统在 SWE-bench Lite 和 Verified 上的结果。\vtag}
+\end{figure}
+\srcnote{00:48:45--00:49:00}
+
+\subsection{问答：长程任务数据与合成数据}
+
+有学生问，长上下文、长程任务通常使用什么样的训练数据。讲者先补充说，长上下文扩展本身也是训练的重要部分：预训练使用一定的词元长度，之后可以通过在更长的文档上继续训练来扩展，因为位置嵌入需要被训练。对于长程任务，很多数据来自智能体环境；一些公司专门生产强化学习环境，通过雇佣人员或生成高质量合成数据，把代码仓库变成很长、很难的任务，这些环境既可以用于评估，也可以用于训练。代码是其中最常见的领域。
+
+关于数据质量是否正在进入平台期，讲者认为如今很多数据是合成的，每天生成的词元数以万亿计；他估计目前开放模型的预训练使用的数据不超过 36 万亿词元，因此在基础设施上已经有能力完全生成预训练数据。但他不建议这样做，因为互联网的多样性本身就是它的优势。他也认为，将来可能会出现互联网数据能提供的收益趋于饱和、需要依靠强化学习等方法继续推进模型的情况，但这是一种可能性判断。
+
+\subsection{本章小结}
+
+训练沿着一条从“广泛”到“专门”的路径展开：预训练用经过过滤、去重的大规模文本，通过交叉熵损失学习预测下一词元；中期训练调整数据混合，使模型靠近目标领域；后训练通过指令微调、人类偏好和可验证奖励塑造模型的行为；面向智能体的训练则借助可执行环境自动生成任务，并用测试用例判断成败。对智能体构建者来说，模型是否擅长某类任务，部分取决于它在这些阶段见过什么数据和奖励，这也解释了为什么代码类智能体任务最容易获得训练环境。下一节讨论训练好的模型在推理时如何运行。
+
+\section{推理系统：Prefill、Decode 与 KV 缓存}
+
+模型训练好之后，怎样高效地用它生成文本？这一节从系统角度讨论推理的两个阶段，以及它们各自受什么硬件瓶颈限制。
+
+\subsection{GPU 与 Roofline 模型}
+
+讲者先比较 CPU 和 GPU。CPU 由算术逻辑单元（ALU）执行指令，更重视控制和分支；GPU 更重视大规模并行计算能力，适合一次投入大量并行运算。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.92\textwidth]{figures/fig_38_cpu_vs_gpu.jpg}
+\caption{CPU 与 GPU 的结构对比：控制与分支，还是大规模并行计算。\vtag}
+\end{figure}
+\srcnote{00:53:30--00:53:45}
+
+Roofline 性能模型用两个量描述硬件：峰值 FLOPs/s 表示芯片每秒最多能完成多少浮点运算，可以理解为每秒能做多少次乘法；带宽（GB/s）表示数据传输速度，因为数据必须先被送到 GPU 才能参与计算，例如从内存的其他位置读取 KV 缓存。当数据送达 GPU 的速度跟不上计算速度时，程序受内存限制，瓶颈是搬运数据的时间；超过这个转折点后，程序受计算限制，瓶颈是芯片的计算能力。区分这两种情况很重要，因为 prefill 和 decode 的瓶颈不同。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.92\textwidth]{figures/fig_39_roofline.jpg}
+\caption{Roofline 性能模型：横轴为运算强度，纵轴为性能，区分内存受限与计算受限区域。\vtag}
+\end{figure}
+\srcnote{00:54:00--00:54:15}
+
+\subsection{Prefill：一次处理整个提示}
+
+Prefill 阶段处理整个输入序列。例如向 ChatGPT 发送“帮我修改这篇文章”并贴上文章，这些词元都已经准备好，因此可以在一次前向传播中全部处理。它与前面介绍的注意力计算相同：所有位置同时计算注意力。由于在不多的数据上执行大量矩阵乘法，只需加载初始权重和词元嵌入，prefill 往往是计算受限的。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.92\textwidth]{figures/fig_40_prefill_decode_overview.jpg}
+\caption{推理的两个阶段：prefill 处理提示，decode 逐个生成输出词元。\vtag}
+\end{figure}
+\srcnote{00:55:00--00:55:15}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.92\textwidth]{figures/fig_41_prefill.jpg}
+\caption{Prefill 阶段：所有输入词元并行通过注意力层。\vtag}
+\end{figure}
+\srcnote{00:55:15--00:55:30}
+
+\subsection{Decode 与 KV 缓存}
+
+模型处理完提示、开始生成回答后，进入 decode 阶段。此时每一步只需要计算最新一个词元：注意力中只需要与这个词元对应的那一行。计算完成后，除了键和值的激活之外，其余中间结果都可以清除；下一个词元到来时，再填入新的一行，并继续保留所有先前词元的键和值。这些始终需要保留的 K 和 V 激活就是 KV 缓存（KV cache），它是 decode 过程中不断增长的内存部分。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.92\textwidth]{figures/fig_42_decode_kv_cache.jpg}
+\caption{Decode 阶段：每步只计算最新词元，并保留先前所有词元的键和值作为 KV 缓存。\vtag}
+\end{figure}
+\srcnote{00:56:30--00:56:45}
+
+回到 Roofline 模型：prefill 是计算受限的，而 decode 每步只处理一个词元，却要读取不断增长的 KV 缓存，无法充分利用芯片的峰值算力，因此是内存受限的。相应地，衡量 prefill 的指标是首个词元的生成时间（time to first token），衡量 decode 的指标是每个输出词元的时间（time per output token）。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.92\textwidth]{figures/fig_43_roofline_prefill_decode.jpg}
+\caption{Roofline 上的 prefill 与 decode：decode 受内存带宽限制，prefill 受计算能力限制。\vtag}
+\end{figure}
+\srcnote{00:57:00--00:57:15}
+
+\begin{knowledgebox}{两个阶段，两个指标}
+Prefill 一次处理整个提示，做大量矩阵乘法，受计算能力限制，衡量指标是首个词元的生成时间。Decode 每步只生成一个词元，却要读取随上下文增长的 KV 缓存，受内存带宽限制，衡量指标是每个输出词元的时间。优化推理速度时，需要先判断瓶颈在哪个阶段。
+\end{knowledgebox}
+
+\subsection{投机解码}
+
+既然 decode 受内存限制、算力有富余，一种提速思路是一次处理多个词元。投机解码（speculative decoding）先用一个很小的草稿模型逐个生成若干词元，再用真正关心的大模型（目标模型）一次性并行检查这些词元。讲者解释，目标模型会给出每个位置的对数概率；以贪心解码为例，它检查每个草稿词元是否正是目标模型在该位置最可能生成的词元。如果在某个位置被拒绝，就从该位置开始，回到草稿模型继续生成。这样，被接受的多个词元只需目标模型的一次前向传播。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.92\textwidth]{figures/fig_44_speculative_decoding.jpg}
+\caption{投机解码：草稿模型逐个生成候选词元，目标模型并行验证。\vtag}
+\end{figure}
+\srcnote{00:58:00--00:58:15}
+
+课件展示了草稿词元数 $K$ 的影响。生成 128 个词元的平均采样时间随 $K$ 增大先明显下降，之后趋于平缓；接受率随 $K$ 增大而下降，而且 HumanEval（代码基准）的接受率高于 XSum（摘要基准）。讲者据此指出，有些领域比其他领域更可预测：代码的草稿词元被接受得更多，可能因为代码更可压缩、更容易建模。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.92\textwidth]{figures/fig_45_speculative_decoding_tradeoffs.jpg}
+\caption{投机解码中草稿词元数对采样时间、接受率和循环时间的影响。\vtag}
+\end{figure}
+\srcnote{00:59:45--01:00:00}
+
+\subsection{本章小结}
+
+推理分为一次处理整个提示的 prefill 和逐个生成词元的 decode。Prefill 做大量矩阵乘法，受计算能力限制；decode 每步计算量小，却要反复读取随上下文增长的 KV 缓存，受内存带宽限制。投机解码利用 decode 阶段闲置的算力，让小模型先起草、大模型并行验证，在草稿容易被接受的领域收益更明显。KV 缓存在这里是一个性能概念，后面会看到，它也决定了智能体应当怎样向上下文中添加内容。下一节讨论另一类推理问题：让模型在回答前多花计算进行推理。
+
+\section{推理时扩展：让模型在回答前多思考}
+
+除了扩大模型参数和训练数据，还有一个可以在使用时调节的扩展方向：让模型在给出答案之前生成更多词元。这一节讨论这种推理时扩展（inference-time scaling，也称 test-time scaling）的几种形式。
+
+\subsection{思维链提示}
+
+思维链（chain-of-thought）提示让模型先推理，再给出答案。做法可以是在提示中加入“Let's think step by step”，也可以用少样本示例，在提示中放入带推理过程的例子，引导模型继续推理。与直接输出答案的标准提示相比，思维链让模型先生成推理过程。讲者指出，这是一种推理时扩展，因为模型为当前任务花费了更多计算。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.92\textwidth]{figures/fig_46_chain_of_thought.jpg}
+\caption{标准提示与思维链提示：后者先生成推理过程，再给出答案。\vtag}
+\end{figure}
+\srcnote{01:00:30--01:00:45}
+
+\subsection{推理模型}
+
+推理 LLM 是经过专门训练、会进行较长推理的模型，而不只是靠提示引导。课件用一道题对比：一件夹克售价 \$80，商店先涨价 $25\%$，再在新价格上打 $25\%$ 的折扣，最终价格是多少？推理模型的输出中出现了自我纠正：“Wait\ldots That cancellation would require both percentages to use the same base amount.”它意识到涨价和打折的基数不同，重新计算得到 \$75，并再次检查。讲者说明，这种发现并纠正自身错误的能力有助于完成任务，但代价更高，这也是它被称为推理时扩展的原因。推理过程中还会出现“Aha”时刻，即模型推理到一半时意识到“这不可能是对的”，从而减少在错误推理上一条路走到黑的情况。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.92\textwidth]{figures/fig_47_reasoning_llm.jpg}
+\caption{推理 LLM 与传统 LLM 在同一道价格计算题上的输出对比。\vtag}
+\end{figure}
+\srcnote{01:01:00--01:01:15}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.92\textwidth]{figures/fig_48_aha_moments.jpg}
+\caption{推理模型的自我纠正与“Aha”时刻。\vtag}
+\end{figure}
+\srcnote{01:01:30--01:01:45}
+
+\subsection{推理强度：用更多词元换取更高得分}
+
+如今的模型发布中常能看到一类曲线：横轴是每个任务的成本，纵轴是得分，而成本本质上对应词元数。通过不同的推理模式生成更多词元，模型在任务上的得分会提高。课件展示的是 Agents' Last Exam 上的结果。讲者强调，与扩大参数规模不同，推理时扩展掌握在用户手中：如果知道某个任务很难，用户可以决定为它花费更多，增加投入到该任务上的词元数。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.92\textwidth]{figures/fig_49_agents_last_exam.jpg}
+\caption{Agents' Last Exam 上得分随每任务成本（词元数）变化的曲线。\vtag}
+\end{figure}
+\srcnote{01:01:45--01:02:00}
+
+设置推理强度的方式因模型而异。以 GPT-OSS 为例，用户在系统提示中写入“Reasoning: low”“Reasoning: medium”或“Reasoning: high”，模型会相应地生成不同数量的词元。
+
+\subsection{推理强度是怎样训练出来的}
+
+课件介绍了两种做法。Thinking Machines 的 Inkling 模型建立在可验证奖励强化学习之上：模型在编码环境中尝试完成任务，由验证器判断是否成功。在原本的任务奖励之外，再根据推理强度设置对所用词元数施加不同程度的惩罚：
+\[
+R(e) = R_{\text{task}} - \lambda(e)\, N_{\text{tokens}}
+\]
+其中各符号的含义如下：
+\begin{itemize}
+  \item $R(e)$：在推理强度 $e$ 下实际使用的奖励；
+  \item $e$：设定的推理强度，例如 low、medium 或 high；
+  \item $R_{\text{task}}$：任务本身的奖励，例如完成任务时得到的可验证奖励；
+  \item $\lambda(e)$：与推理强度有关的惩罚系数，低强度时设得更高，高强度时设得更低；
+  \item $N_{\text{tokens}}$：完成任务所用的词元数。
+\end{itemize}
+低强度时 $\lambda(e)$ 更大，多用词元的代价更高，模型因此学会在被告知 low 时生成更少的词元。
+
+Moonshot 的 Kimi K3 使用另一种奖励：回答正确得 1 分，回答错误得 0 分，回答错误且超出预算得 $-1$ 分。讲者的理解是，如果能答对，稍微超出预算也可以；如果答错，就最好不要超出预算。Kimi K3 训练了九个教师模型，覆盖通用任务、通用智能体和编码智能体三类环境，每类分别在 high、medium、low 三种推理强度下做强化学习，再通过多教师蒸馏（multi-teacher distillation），把这些教师模型的输出训练进一个学生模型，即最终发布的 Kimi K3。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.92\textwidth]{figures/fig_50_reasoning_effort_training.jpg}
+\caption{设置推理强度的两种训练方式：Inkling 的词元惩罚奖励，以及 Kimi K3 的预算奖励与多教师蒸馏。\vtag}
+\end{figure}
+\srcnote{01:03:15--01:03:30}
+
+\begin{importantbox}{推理时扩展由使用者掌握}
+讲者强调，推理时扩展与扩大参数规模不同：它掌握在用户手中。知道某个任务很难时，用户可以通过推理强度设置，决定为这个任务生成更多词元。代价是更高的成本和延迟，因此需要按任务难度分配推理预算。
+\end{importantbox}
+
+\subsection{重复采样与自一致性}
+
+另一种推理时策略是多次采样。如果有可靠的验证器，可以生成许多个答案并逐一检查，只要找到一个正确的即可。课件展示，随着采样次数增加，至少一次做对任务的比例随之提高。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.92\textwidth]{figures/fig_51_repeated_sampling.jpg}
+\caption{重复采样：有验证器时，至少一次得到正确答案的比例随采样次数增加。\vtag}
+\end{figure}
+\srcnote{01:04:15--01:04:30}
+
+如果没有验证器，可以用自一致性（self-consistency）代替验证器。课件的例子中，模型多次解答同一道数学题，分别得到 \$18、\$26 和 \$18；由于 \$18 出现次数最多，就选择它作为答案。讲者指出，这种方法同样会随着采样次数的增加呈现出一定的扩展规律。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.92\textwidth]{figures/fig_52_self_consistency.jpg}
+\caption{没有验证器时的自一致性：多次采样后选择出现次数最多的答案。\vtag}
+\end{figure}
+\srcnote{01:04:45--01:05:00}
+
+\subsection{本章小结}
+
+推理时扩展通过让模型生成更多词元来提高任务表现：思维链提示引导模型先推理，推理模型经过训练会进行长推理并自我纠正，推理强度设置则让用户按任务难度决定投入多少词元。推理强度可以通过对词元数施加与强度相关的惩罚，或通过不同强度的教师模型蒸馏来训练。重复采样在有验证器时寻找至少一个正确答案，在没有验证器时用多数答案作为判断依据。这些方法都用额外的计算换取准确率，因此智能体需要在任务难度、成本和延迟之间做选择。下一节转向智能体如何与 LLM 交换信息。
+
+\section{面向智能体的 LLM：结构化输入输出}
+
+上一讲介绍了智能体架构，包括 LLM 核心、规划、记忆、工具与环境。本讲前面讨论的是 LLM 核心本身；接下来的问题是：怎样组织送入 LLM 核心的信息，以及怎样约束它的输出，使它能与系统的其他部分可靠地配合？
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.92\textwidth]{figures/fig_53_agent_components.jpg}
+\caption{智能体的关键组件：LLM 核心与规划、记忆、工具和环境。\vtag}
+\end{figure}
+\srcnote{01:05:15--01:05:30}
+
+\subsection{为什么需要结构化输入输出}
+
+模型越来越多地被用在复合系统中，需要调用模型、调用工具，并在多个组件之间传递结果。因此，系统各组件之间需要一份共同遵守的通信契约，规定输入和输出的格式。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.92\textwidth]{figures/fig_54_structured_io.jpg}
+\caption{结构化输入输出：复合 AI 系统的组件之间需要共同的通信契约。\vtag}
+\end{figure}
+\srcnote{01:05:30--01:05:45}
+
+\subsection{约束解码}
+
+约束解码（constrained decoding）强制语言模型按特定结构输出，例如要求输出 JSON，并且以“summary”字段开头。课件以 SGLang 为例：它为解码构造有限状态机。通常模型需要逐个生成词元，例如先生成左花括号，再生成引号，再生成 summary，再生成结束引号。如果已知输出必须遵循的格式，就可以沿着有限状态机前进，只在无法确定下一个词元必须是什么时才调用模型；即使遇到分支，也可以把词表限制为允许的那几个词元。这样既能保证输出格式正确，也能加快解码，因为不必每次都调用语言模型去生成一个已经确定的词元。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.92\textwidth]{figures/fig_55_constrained_decoding_fsm.jpg}
+\caption{约束解码：用有限状态机规定输出结构，只在存在选择时调用模型。\vtag}
+\end{figure}
+\srcnote{01:06:00--01:06:15}
+
+课件展示了 SGLang 论文中 Llama-7B 模型在多种结构化任务上的归一化吞吐量，包括 MMLU、ReAct Agents、JSON 解码、多轮对话等。SGLang 在这些任务上的吞吐量整体高于 vLLM、Guidance 和 LMQL。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.92\textwidth]{figures/fig_56_constrained_decoding_throughput.jpg}
+\caption{SGLang 与其他系统在结构化生成任务上的归一化吞吐量对比。\vtag}
+\end{figure}
+\srcnote{01:06:45--01:07:00}
+
+\begin{knowledgebox}{约束输出的三个层次}
+约束解码在解码过程中用有限状态机限制可选词元，格式由生成机制保证；DSPy 签名在提示层面声明字段、类型和候选值，并可与 SGLang 等库配合；分类器和 System One 模型则把输出限制在一组类别或候选动作中。三者的共同点是让模型输出满足系统其他组件能够解析的契约。
+\end{knowledgebox}
+
+\subsection{DSPy 签名}
+
+DSPy 签名（signature）用声明式的方式定义输入和输出字段。讲者说明，他会在之后的课上专门介绍 DSPy。课件中的例子定义了一个从消息中抽取联系信息的任务：输入是字符串 \texttt{message}，输出是 \texttt{name}、可选的 \texttt{email}，以及只能取 \texttt{meeting}、\texttt{intro}、\texttt{follow-up} 之一的 \texttt{intent}。
+
+\begin{lstlisting}[language=Python, caption={DSPy 签名示例：声明输入与输出字段及其类型（据课件）}]
+class Extract(dspy.Signature):
+    """Extract contact info."""
+    message: str = dspy.InputField()
+    name: str = dspy.OutputField()
+    email: Optional[str] = dspy.OutputField()
+    intent: Literal[
+        "meeting", "intro", "follow-up"
+    ] = dspy.OutputField()
+
+extract = dspy.Predict(Extract)
+extract(message="I'm Sarah"
+    "(sarah@acme.co). Meet Thursday?")
+\end{lstlisting}
+
+调用后得到结构化的结果：\texttt{name="Sarah"}，\texttt{email="sarah@acme.co"}，\texttt{intent="meeting"}。课件注明，签名定义任务并强制输出类型。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.92\textwidth]{figures/fig_57_dspy_signatures.jpg}
+\caption{DSPy 签名：声明输入字段与带类型的输出字段，得到结构化的预测结果。\vtag}
+\end{figure}
+\srcnote{01:07:30--01:07:45}
+
+DSPy 在背后会根据签名生成提示。课件展示的系统提示列出输入字段和输出字段，规定交互的结构，例如用 \texttt{[[ \#\# name \#\# ]]} 这样的标记分隔各字段，并注明 \texttt{email} 必须符合给定的 JSON schema，\texttt{intent} 必须与三个候选之一完全一致；用户提示放入消息，并要求模型依次输出各个字段，最后以完成标记结束。讲者还提到，DSPy 可以与 SGLang 这样的库配合，确保模型确实按这种格式生成。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.92\textwidth]{figures/fig_58_dspy_prompt_inside.jpg}
+\caption{DSPy 签名展开后的系统提示与用户提示：用字段标记和类型约束规定输出格式。\vtag}
+\end{figure}
+\srcnote{01:07:45--01:08:00}
+
+\subsection{分类器与 System One 模型}
+
+如果事先确切知道需要哪些输出，可以训练一个分类器：在语言模型的嵌入之上加一个小的输出头，例如只输出两个类别，判断情感是正面还是负面。这样可以把语言模型作为更大系统中的一个分类组件使用。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.92\textwidth]{figures/fig_59_classifiers.jpg}
+\caption{分类器：在嵌入之上训练一个小的输出头，映射到类别标签。\vtag}
+\end{figure}
+\srcnote{01:08:00--01:08:15}
+
+讲者提到，System One 模型是近期讨论很多的话题。课件把它描述为：一个流行的说法，但大致是带有可调整选项的分类器，用于做“决策”。相关公司对其具体做法保密；讲者引用了一篇 Stanford 博客中的开放示例，并明确表示不对它是否与该公司的做法相似作判断。在这个例子中，状态（图中是一个游戏画面，对语言模型而言也可以是文本）和动作（可以是多选答案、情感的正负，或一组待选工具）分别被嵌入，然后计算点积，比较哪些动作与状态更相似。示例中，根据 Mario 所在的位置以及 left、right、jump 三个动作，模型判断 Mario 应该 jump。这也是一种约束方式：只让模型在关心的那组输出中做选择。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.92\textwidth]{figures/fig_60_system_one_models.jpg}
+\caption{System One 模型：分别嵌入状态与候选动作，通过相似度比较选择动作。\vtag}
+\end{figure}
+\srcnote{01:09:15--01:09:30}
+
+\subsection{工具调用}
+
+需要结构化输出的一个典型场景是工具调用。课件引用 Toolformer 论文的例子。讲者说，实践中让模型调用工具的方式很多，其中最常见、也许最有效的是让模型直接编写代码，例如执行 bash 命令。无论采用哪种方式，关键都是模型要以系统能够解析的形式输出工具调用：如果输出无法解析，系统就不知道应该调用计算器还是搜索工具。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.92\textwidth]{figures/fig_61_tool_calling.jpg}
+\caption{工具调用示例：模型以可解析的形式写出对计算器、搜索等工具的调用。\vtag}
+\end{figure}
+\srcnote{01:09:45--01:10:00}
+
+\subsection{本章小结}
+
+在复合系统中，LLM 的输出往往要交给其他程序继续处理，因此输出格式本身就是系统契约的一部分。约束解码在生成过程中用有限状态机限制可选词元，DSPy 签名在提示层面声明字段和类型，分类器和 System One 模型则把输出限制在一组固定或可调整的选项中。工具调用是这些方法的直接应用：调用能否被执行，取决于输出能否被解析。下一节讨论输入一侧的问题：应当把哪些信息放进模型的上下文。
+
+\section{上下文工程：为智能体组织输入}
+
+提示工程关注怎样写好一条提示；上下文工程关注的范围更大：当可以提供给模型的信息很多时，怎样组织和精简这些信息？
+
+\subsection{从提示工程到上下文工程}
+
+讲者回顾说，ChatGPT 刚流行时，人们非常关注提示工程，例如怎样措辞才能让模型按期望的方式回答。现在更重要的是上下文工程，它位于提示工程之上的一层：可以提供给模型的信息很多，关键在于如何组织它们、如何删减它们。课件引用了 Anthropic 关于面向 AI 智能体的有效上下文工程的文章。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.92\textwidth]{figures/fig_62_prompt_vs_context_engineering.jpg}
+\caption{提示工程与面向智能体的上下文工程。\vtag}
+\end{figure}
+\srcnote{01:10:45--01:11:00}
+
+课件列出了智能体上下文中的几类内容，并说明实际内容可能更多：
+\begin{itemize}
+  \item \textbf{系统提示（system prompt）}；
+  \item \textbf{消息历史（message history）}：与智能体进行多轮交互时积累的对话；
+  \item \textbf{记忆（memories）}：模型保存下来的记忆，上一讲已经讨论，之后还有专门的一讲；
+  \item \textbf{工具调用结果（tool call results）}：例如工具返回的文件内容或搜索结果，需要决定如何把它们纳入上下文；
+  \item \textbf{附加文件（attached files）}等。
+\end{itemize}
+
+\subsection{为什么不能把所有内容都放进上下文：上下文腐化}
+
+一个自然的想法是把所有内容都放进上下文。讲者给出两个反对理由：一是上下文腐化（context rot），二是前面讲过的注意力计算量随上下文长度平方增长，因此这样做非常昂贵。而且即使成本可以接受，也不应该这样做。
+
+课件用 OOLONG 基准举例。这是一个类似大海捞针的长上下文聚合任务：给出许多文章，提问“九月关于经济的新闻文章是否比八月多？”，模型需要逐篇判断文章是否关于经济、发表于何时，并统计数量。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.92\textwidth]{figures/fig_63_context_rot_examples.jpg}
+\caption{上下文腐化示例：OOLONG 基准中需要在大量文章上做聚合判断的长上下文任务。\vtag}
+\end{figure}
+\srcnote{01:11:30--01:11:45}
+
+结果显示，随着上下文长度增加，各个模型在这个任务上的得分普遍下降。讲者以图中的 Gemini 曲线为例：上下文较短、只有少量文档时，准确率接近 $100\%$（讲者说接近 $90$、接近 $100\%$）；加入大量文档后，准确率降到大约 $10\%$。因此，不应该把所有东西都塞进上下文。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.92\textwidth]{figures/fig_64_context_rot_curves.jpg}
+\caption{OOLONG-synth 与 OOLONG-real 上，各模型得分随上下文长度增加而下降。\vtag}
+\end{figure}
+\srcnote{01:12:30--01:12:45}
+
+讲者强调，构建上下文没有唯一的方法，这也是作业 1 中需要为智能体设计上下文的内容。本讲接下来给出一些实用的建议和考虑因素。
+
+\begin{warningbox}{上下文越长不一定越好}
+OOLONG 的结果表明，随着上下文长度增加，各模型在长上下文聚合任务上的得分普遍下降；讲者举的例子中，短上下文时准确率接近 $100\%$，加入大量文档后降到大约 $10\%$。再加上注意力计算随上下文长度平方增长，把所有内容放进上下文既昂贵，也会损害表现。
+\end{warningbox}
+
+\subsection{建议一：避免臃肿}
+
+有时只需要少数几个工具。课件引用近期的 Harness Tax 分析，在 Terminal-Bench 2 上比较同一个模型在不同 harness 下的表现：Codex、Claude Code，以及开源智能体 harness Pi。Pi 只有 read、write、edit 和 bash 四个工具。讲者指出，对测试的每个模型，Pi 的成本都更低，只有 Claude Fable 例外；在解决 Terminal-Bench 任务时，使用 Pi 往往效果最好。这说明有时一组聚焦的上下文就足够了，不必用大量额外工具使上下文变得臃肿。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.92\textwidth]{figures/fig_65_avoid_bloat_tools.jpg}
+\caption{避免臃肿：Terminal-Bench 2 上同一模型在 Pi、Codex 与 Claude Code 下的单次成本和成功率。\vtag}
+\end{figure}
+\srcnote{01:13:15--01:13:30}
+
+\subsection{建议二：用检索取回最相关的内容}
+
+另一个办法是用检索取回最相关的记忆或文件。讲者说明下一讲专门讨论检索，因此这里只讲思路：用提示在文档中搜索，只把检索到的文档放进模型的上下文。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.92\textwidth]{figures/fig_66_retrieval_chain.jpg}
+\caption{用检索取回最相关的记忆或文件，只把它们放入上下文。\vtag}
+\end{figure}
+\srcnote{01:13:45--01:14:00}
+
+\subsection{建议三：按顺序追加上下文，避免 KV 缓存失效}
+
+还需要考虑在多轮对话中怎样向上下文添加内容。讲者回到 KV 缓存：假设在一段对话中，想把一份文档加到上下文的开头，如果不考虑 KV 缓存，这看起来很自然。但把内容插入开头会让后面的所有内容向后移动，例如原来的“The class was about”变成了“Actually The class was”，于是所有这些词元的位置嵌入都发生了变化。KV 缓存依赖于这些位置嵌入，因此整个 KV 缓存都会失效，需要重新计算。所以应当随时间按顺序向上下文末尾追加内容。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.80\textwidth]{figures/fig_67_kv_cache_sequential.jpg}
+\caption{按顺序追加上下文：已有词元的位置不变，KV 缓存可以继续复用。\vtag}
+\end{figure}
+\srcnote{01:14:00--01:14:15}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.92\textwidth]{figures/fig_68_kv_cache_invalidated.jpg}
+\caption{在上下文开头插入内容：后续词元的位置嵌入全部改变，KV 缓存失效。\vtag}
+\end{figure}
+\srcnote{01:14:30--01:14:45}
+
+\begin{importantbox}{KV 缓存决定内容加在哪里}
+在上下文开头插入内容，会让后面所有词元的位置后移，位置嵌入随之改变，依赖这些位置嵌入的 KV 缓存整体失效，需要重新计算。随时间按顺序把新内容追加到上下文末尾，已有部分的缓存可以继续复用。
+\end{importantbox}
+
+\subsection{建议四：用实验评估上下文选择}
+
+上下文的选择应当通过实验来决定。课件以 Toolformer 论文中比较有无工具的实验为例，说明可以建立基准和评估来测试改动。讲者举例说，如果想知道上下文应该用 Markdown 还是 YAML 格式，就应该尝试不同方案并运行基准，观察结果；这是把上下文设计变成工程实践的好办法。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.92\textwidth]{figures/fig_69_evaluate_context_empirically.jpg}
+\caption{用基准和评估实证比较上下文选择，例如有无工具的对比。\vtag}
+\end{figure}
+\srcnote{01:15:00--01:15:15}
+
+\subsection{压缩：上下文过长之后的取舍}
+
+当上下文增长到非常长时，现代智能体 harness 会进行压缩（compaction）。这时的设计决策变成：在新的上下文中保留什么？课件指出其中的两难：保留太多，很快又需要再次压缩；丢弃太多，可能丢失完成任务所需的关键上下文。
+
+讲者引用上一讲提到的一个案例：有人让 AI 阅读自己的整个收件箱，并指示“你可以删除邮件，但删除前要先向我确认”。由于整个收件箱太长，系统很快进行了压缩，并认为不再需要这条指令，于是删掉了它，随后删除了这些邮件。这个案例说明，压缩可能悄悄丢掉关键指令，因此需要谨慎设计保留哪些内容。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.92\textwidth]{figures/fig_70_compaction.jpg}
+\caption{上下文压缩：保留过多会很快再次压缩，丢弃过多会丢失关键上下文。\vtag}
+\end{figure}
+\srcnote{01:15:30--01:15:45}
+
+\begin{warningbox}{压缩可能删掉关键指令}
+压缩发生时，需要决定新上下文中保留什么：保留太多会很快再次压缩，丢弃太多会丢失完成任务所需的关键上下文。讲者引用的收件箱案例中，压缩删掉了“删除邮件前先确认”的指令，导致邮件被直接删除。关键指令是否在压缩后仍然保留，需要专门检查。
+\end{warningbox}
+
+\subsection{另一种思路：递归语言模型}
+
+递归语言模型（Recursive Language Models, RLMs）是一种较新的思路，目标是避免压缩。它把给语言模型的提示本身当作环境的一部分：提示被放进一个变量，语言模型可以访问一个代码环境来操作这个提示，例如查看提示的前 100 个字符，或按某个分隔符切分提示。模型还可以调用自身：通过一个 LLM 查询函数，把一段内容作为新的提示传给子调用。由于最初的提示本来就是一个变量，而传给子调用的内容同样是一个提示，这就形成了递归结构。
+
+这种结构也能处理长上下文：子调用分别处理上下文的不同部分，只返回需要的内容，最后从中解析出关心的答案。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.92\textwidth]{figures/fig_71_recursive_lms.jpg}
+\caption{递归语言模型：把提示作为环境中的变量，模型可以操作提示并递归调用自身。\vtag}
+\end{figure}
+\srcnote{01:16:15--01:16:30}
+
+课件展示了在 OOLONG 的 trec\_coarse 任务、263k 词元上下文下的得分。GPT-5 为 $34.2\%$，GPT-5-mini 为 $23.2\%$，以 GPT-5-mini 为基础的 RLM 为 $51.1\%$，不使用子调用的 RLM（GPT-5）为 $40.9\%$，ReAct 加 GPT-5 与 BM25 为 $30.7\%$。讲者的总结是，这种方法帮助 GPT-5 Mini 在前面提到的同一个 OOLONG 基准上取得最佳表现，并且超过了 GPT-5。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.92\textwidth]{figures/fig_72_rlm_results.jpg}
+\caption{OOLONG trec\_coarse、263k 词元上下文下，RLM 与 GPT-5、GPT-5-mini 及 ReAct+BM25 的得分对比。\vtag}
+\end{figure}
+\srcnote{01:17:15--01:17:30}
+
+\begin{table}[H]
+\centering
+\small
+\begin{tabular}{@{}lc@{}}
+\toprule
+方法 & 得分 \\
+\midrule
+GPT-5 & $34.2\%$ \\
+GPT-5-mini & $23.2\%$ \\
+RLM (GPT-5-mini) & $51.1\%$ \\
+RLM (GPT-5) w/o sub-calls & $40.9\%$ \\
+ReACT + GPT-5 + BM25 & $30.7\%$ \\
+\bottomrule
+\end{tabular}
+\caption{OOLONG trec\_coarse、263k 词元上下文下各方法的得分（据课件图）。}
+\label{tab:rlm}
+\end{table}
+
+\subsection{本章小结}
+
+上下文工程要解决的是：在信息很多、而上下文越长模型越容易出错且成本越高的情况下，决定把什么放进模型的输入。上下文腐化说明“全部放入”并不可行；避免臃肿、用检索只取回相关内容，是在源头控制上下文的办法；按顺序追加内容可以保留 KV 缓存，避免重复计算；用基准比较不同格式和组成，则让上下文设计成为可以验证的工程决策。当上下文仍然过长时，压缩需要在保留与丢弃之间权衡，并防止关键指令被删掉；递归语言模型则把提示当作可操作的环境，通过子调用分段处理长上下文。
+
+\section{总结与延伸}
+
+\subsection{讲者的回顾}
+
+讲者在结尾按五个部分回顾了本讲：什么是语言模型，语言模型架构（Transformer 与线性注意力），语言模型训练（预训练、中期训练、后训练与智能体训练），语言模型推理（prefill/decode 与推理时扩展），以及面向智能体的 LLM（结构化输入输出与上下文工程）。课程下一次课的主题是 RAG。
+
+\subsection{本讲义的整理}
+
+把各部分连起来看，本讲给出了一条从模型内部到智能体接口的因果链。语言模型的本质是为序列赋予概率，采样策略决定了从这个分布中怎样选出词元。注意力让模型能够回看前文，但它的平方复杂度和随长度增长的 KV 缓存，使长上下文既昂贵又容易出错；线性注意力和混合架构是在模型内部对这一代价的回应。训练决定了模型掌握哪些知识和行为，其中面向智能体的训练依赖可执行环境和可验证的测试。推理系统的两个阶段有不同的瓶颈，而 KV 缓存又反过来约束了上下文的组织方式：在开头插入内容会使缓存失效。最后，结构化输出保证模型的结果能被系统解析，上下文工程则决定模型看到什么。
+
+讲者的核心立场是：虽然 CS329Z 主要在 LLM 之上构建系统，但了解模型的设计决策，能够帮助选择模型、理解模型的局限，并围绕这些局限设计 harness。本讲义据此把这些决策整理为智能体构建者可以直接使用的判断依据，例如长上下文任务是否适合线性注意力模型，以及向上下文添加内容时应放在末尾。
+
+\subsection{课程阅读与参考资料}
+
+课程主页为本讲列出的阅读材料：
+\begin{itemize}
+  \item Vaswani et al., \emph{Attention Is All You Need} (2017)：\href{https://arxiv.org/abs/1706.03762}{\nolinkurl{arxiv.org/abs/1706.03762}}
+  \item Katharopoulos et al., \emph{Transformers are RNNs: Fast Autoregressive Transformers with Linear Attention} (2020)：\href{https://arxiv.org/abs/2006.16236}{\nolinkurl{arxiv.org/abs/2006.16236}}
+  \item Anthropic, \emph{Effective Context Engineering for AI Agents}：\href{https://www.anthropic.com/engineering/effective-context-engineering-for-ai-agents}{\nolinkurl{anthropic.com/engineering/effective-context-engineering-for-ai-agents}}
+\end{itemize}
+课件在采样部分还列出了延伸阅读：Hugging Face 的解码策略博客、Hugging Face LLM 课程中关于分词器的章节，以及深度生成模型讲义的导论部分。
+
+\subsection{下一步问题}
+
+本讲留下了几个后续问题。检索如何从大量记忆和文件中找出最相关的内容，是下一讲 RAG 的主题；记忆如何保存和取回，课程之后还有专门的一讲；DSPy 等用于组织模型调用的工具也会在后续课程中展开。在实践层面，作业 1 要求为智能体设计上下文，本讲给出的建议——避免臃肿、检索、顺序追加、实验评估和谨慎压缩——可以作为设计时的检查清单。
+
+\end{document}

@@ -306,7 +306,6 @@ These are Chinese study notes for Matt Pocock’s AI Hero course *AI Coding for 
 
 This is a separate talk from Lauren Tan’s other notes already in the catalogue. The speaker is Lauren Tan (@poteto). The source is an X post by Morty (@0xMortyx) that shares her Agents Masterclass livestream on running AI agents / Grok Bots without burning credits. The cover records the publish date as 2026-12-17 and the recording length as 5 hours 24 minutes, with the effective lecture ending at 04:24:20. The catalogue stores `duration_minutes: 324` and `term: 2026`. The PDF filename is English; `_zh` marks the Chinese notes. The catalogue and course record keep the Chinese display title `高效运行 AI Agents 而不烧光额度 — Lauren Tan`. The `.tex`, `cover.jpg`, and `figures/` live under `content/courses/lauren-tan-agents-masterclass/source/01_lauren_tan_agents_masterclass/`, and the lecture item in `course.json` records `"tex": "source/01_lauren_tan_agents_masterclass/lauren_tan_agents_masterclass_zh.tex"`. Recompile from that directory with `xelatex lauren_tan_agents_masterclass_zh.tex`.
 
-
 ## Stanford CS329Z: Engineering AI Agents
 
 | Field | Value |
@@ -316,10 +315,11 @@ This is a separate talk from Lauren Tan’s other notes already in the catalogue
 | Pages | 1018 |
 | PDFs | `docs/pdfs/01-cs329z-what-are-agentic-systems.pdf` through `docs/pdfs/19-cs329z-proactive-agents.pdf` |
 | Source course record | `content/courses/stanford-cs329z/course.json` |
+| Lecture sources | `content/courses/stanford-cs329z/source/01_cs329z_what_are_agentic_systems/01-cs329z-what-are-agentic-systems.tex` through `source/19_cs329z_proactive_agents/19-cs329z-proactive-agents.tex` |
 | Course homepage | https://cs329z.stanford.edu/ |
 | Playlist | https://youtube.com/playlist?list=PLPRcF5HR02_U |
 
-This is the Autumn 2026 Stanford course taught by Diyi Yang, Michael Ryan, and John Yang. The YouTube playlist has 18 videos; Session 16 (SWE-bench) is linked from the course homepage. Lecture lengths in minutes are the cover durations rounded to the nearest minute. The catalogue stores `term: Autumn 2026`. The PDF filenames are the English lecture slugs. The catalogue and course record keep the Chinese display titles from each notes cover.
+This is the Autumn 2026 Stanford course taught by Diyi Yang, Michael Ryan, and John Yang. The YouTube playlist has 18 videos; Session 16 (SWE-bench) is linked from the course homepage. Lecture lengths in minutes are the cover durations rounded to the nearest minute. The catalogue stores `term: Autumn 2026`. The PDF filenames are the English lecture slugs. The catalogue and course record keep the Chinese display titles from each notes cover. Each lecture item in `course.json` records a `"tex"` path. Recompile a lecture from its source directory, for example `xelatex 01-cs329z-what-are-agentic-systems.tex`.
 
 ## Lecture source files
 

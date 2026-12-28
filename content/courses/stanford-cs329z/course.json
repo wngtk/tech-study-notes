@@ -23,7 +23,8 @@
       "instructor": "Diyi Yang",
       "source_url": "https://www.youtube.com/watch?v=DGI4vucR71w",
       "source_label": "YouTube",
-      "meta": "Diyi Yang · 70min · 52页"
+      "meta": "Diyi Yang · 70min · 52页",
+      "tex": "source/01_cs329z_what_are_agentic_systems/01-cs329z-what-are-agentic-systems.tex"
     },
     {
       "file": "02-cs329z-llms-for-builders.pdf",
@@ -34,7 +35,8 @@
       "instructor": "Michael Ryan",
       "source_url": "https://www.youtube.com/watch?v=Vr1NzH8bT44",
       "source_label": "YouTube",
-      "meta": "Michael Ryan · 78min · 60页"
+      "meta": "Michael Ryan · 78min · 60页",
+      "tex": "source/02_cs329z_llms_for_builders/02-cs329z-llms-for-builders.tex"
     },
     {
       "file": "03-cs329z-rag.pdf",
@@ -45,7 +47,8 @@
       "instructor": "Diyi Yang",
       "source_url": "https://www.youtube.com/watch?v=psLc-46GqY0",
       "source_label": "YouTube",
-      "meta": "Diyi Yang · 77min · 51页"
+      "meta": "Diyi Yang · 77min · 51页",
+      "tex": "source/03_cs329z_rag/03-cs329z-rag.tex"
     },
     {
       "file": "04-cs329z-tool-use-and-function-calling.pdf",
@@ -56,7 +59,8 @@
       "instructor": "Diyi Yang",
       "source_url": "https://www.youtube.com/watch?v=s0S38lz6O7M",
       "source_label": "YouTube",
-      "meta": "Diyi Yang · 79min · 57页"
+      "meta": "Diyi Yang · 79min · 57页",
+      "tex": "source/04_cs329z_tool_use_and_function_calling/04-cs329z-tool-use-and-function-calling.tex"
     },
     {
       "file": "05-cs329z-frameworks-and-orchestration.pdf",
@@ -67,7 +71,8 @@
       "instructor": "Michael Ryan",
       "source_url": "https://www.youtube.com/watch?v=q0Q-Hy8TTps",
       "source_label": "YouTube",
-      "meta": "Michael Ryan · 77min · 59页"
+      "meta": "Michael Ryan · 77min · 59页",
+      "tex": "source/05_cs329z_frameworks_and_orchestration/05-cs329z-frameworks-and-orchestration.tex"
     },
     {
       "file": "06-cs329z-agent-design-patterns-and-scaffolds.pdf",
@@ -78,7 +83,8 @@
       "instructor": "Michael Ryan",
       "source_url": "https://www.youtube.com/watch?v=JC_pLC5EX_w",
       "source_label": "YouTube",
-      "meta": "Michael Ryan · 77min · 61页"
+      "meta": "Michael Ryan · 77min · 61页",
+      "tex": "source/06_cs329z_agent_design_patterns_and_scaffolds/06-cs329z-agent-design-patterns-and-scaffolds.tex"
     },
     {
       "file": "07-cs329z-agent-memory-architectures.pdf",
@@ -89,7 +95,8 @@
       "instructor": "Michael Ryan",
       "source_url": "https://www.youtube.com/watch?v=qh5tP6PBZ6U",
       "source_label": "YouTube",
-      "meta": "Michael Ryan · 79min · 61页"
+      "meta": "Michael Ryan · 79min · 61页",
+      "tex": "source/07_cs329z_agent_memory_architectures/07-cs329z-agent-memory-architectures.tex"
     },
     {
       "file": "08-cs329z-multi-agent-systems.pdf",
@@ -100,7 +107,8 @@
       "instructor": "Michael Ryan",
       "source_url": "https://www.youtube.com/watch?v=TlX_ft_PQIM",
       "source_label": "YouTube",
-      "meta": "Michael Ryan · 79min · 57页"
+      "meta": "Michael Ryan · 79min · 57页",
+      "tex": "source/08_cs329z_multi_agent_systems/08-cs329z-multi-agent-systems.tex"
     },
     {
       "file": "09-cs329z-optimization.pdf",
@@ -111,7 +119,8 @@
       "instructor": "Michael Ryan",
       "source_url": "https://www.youtube.com/watch?v=e_m99aR7_3Q",
       "source_label": "YouTube",
-      "meta": "Michael Ryan · 81min · 68页"
+      "meta": "Michael Ryan · 81min · 68页",
+      "tex": "source/09_cs329z_optimization/09-cs329z-optimization.tex"
     },
     {
       "file": "10-cs329z-terminal-bench.pdf",
@@ -122,7 +131,8 @@
       "instructor": "Ryan Marten & Alex Shaw",
       "source_url": "https://www.youtube.com/watch?v=7GW-9ug2nvw",
       "source_label": "YouTube",
-      "meta": "Ryan Marten & Alex Shaw · 73min · 50页"
+      "meta": "Ryan Marten & Alex Shaw · 73min · 50页",
+      "tex": "source/10_cs329z_terminal_bench/10-cs329z-terminal-bench.tex"
     },
     {
       "file": "11-cs329z-what-data-do-agents-need.pdf",
@@ -133,7 +143,8 @@
       "instructor": "John Yang",
       "source_url": "https://www.youtube.com/watch?v=HbgZFwWj4vY",
       "source_label": "YouTube",
-      "meta": "John Yang · 85min · 56页"
+      "meta": "John Yang · 85min · 56页",
+      "tex": "source/11_cs329z_what_data_do_agents_need/11-cs329z-what-data-do-agents-need.tex"
     },
     {
       "file": "12-cs329z-data-selection-and-quality.pdf",
@@ -144,7 +155,8 @@
       "instructor": "John Yang",
       "source_url": "https://www.youtube.com/watch?v=y2cwbmOy12U",
       "source_label": "YouTube",
-      "meta": "John Yang · 75min · 50页"
+      "meta": "John Yang · 75min · 50页",
+      "tex": "source/12_cs329z_data_selection_and_quality/12-cs329z-data-selection-and-quality.tex"
     },
     {
       "file": "13-cs329z-evaluation-and-benchmark-design.pdf",
@@ -155,7 +167,8 @@
       "instructor": "John Yang",
       "source_url": "https://www.youtube.com/watch?v=_iVIugwpiUI",
       "source_label": "YouTube",
-      "meta": "John Yang · 81min · 55页"
+      "meta": "John Yang · 81min · 55页",
+      "tex": "source/13_cs329z_evaluation_and_benchmark_design/13-cs329z-evaluation-and-benchmark-design.tex"
     },
     {
       "file": "14-cs329z-andrew-ng-fireside-chat.pdf",
@@ -166,7 +179,8 @@
       "instructor": "Andrew Ng & Diyi Yang",
       "source_url": "https://www.youtube.com/watch?v=aDHf1r6ZZRA",
       "source_label": "YouTube",
-      "meta": "Andrew Ng & Diyi Yang · 71min · 19页"
+      "meta": "Andrew Ng & Diyi Yang · 71min · 19页",
+      "tex": "source/14_cs329z_andrew_ng_fireside_chat/14-cs329z-andrew-ng-fireside-chat.tex"
     },
     {
       "file": "15-cs329z-llm-as-judge-and-eval-infra.pdf",
@@ -177,7 +191,8 @@
       "instructor": "John Yang",
       "source_url": "https://www.youtube.com/watch?v=J61-q-mk9y0",
       "source_label": "YouTube",
-      "meta": "John Yang · 80min · 64页"
+      "meta": "John Yang · 80min · 64页",
+      "tex": "source/15_cs329z_llm_as_judge_and_eval_infra/15-cs329z-llm-as-judge-and-eval-infra.tex"
     },
     {
       "file": "16-cs329z-swe-bench.pdf",
@@ -188,7 +203,8 @@
       "instructor": "Carlos Jimenez, Alexander Wettig & John Yang",
       "source_url": "https://www.youtube.com/watch?v=heiGKFgvJvk",
       "source_label": "YouTube",
-      "meta": "Carlos Jimenez, Alexander Wettig & John Yang · 82min · 25页"
+      "meta": "Carlos Jimenez, Alexander Wettig & John Yang · 82min · 25页",
+      "tex": "source/16_cs329z_swe_bench/16-cs329z-swe-bench.tex"
     },
     {
       "file": "17-cs329z-agent-safety-and-guardrails.pdf",
@@ -199,7 +215,8 @@
       "instructor": "Diyi Yang",
       "source_url": "https://www.youtube.com/watch?v=svGRZtwuUs4",
       "source_label": "YouTube",
-      "meta": "Diyi Yang · 77min · 57页"
+      "meta": "Diyi Yang · 77min · 57页",
+      "tex": "source/17_cs329z_agent_safety_and_guardrails/17-cs329z-agent-safety-and-guardrails.tex"
     },
     {
       "file": "18-cs329z-coding-and-software-agents.pdf",
@@ -210,7 +227,8 @@
       "instructor": "John Yang",
       "source_url": "https://www.youtube.com/watch?v=kx6314HoVPI",
       "source_label": "YouTube",
-      "meta": "John Yang · 83min · 62页"
+      "meta": "John Yang · 83min · 62页",
+      "tex": "source/18_cs329z_coding_and_software_agents/18-cs329z-coding-and-software-agents.tex"
     },
     {
       "file": "19-cs329z-proactive-agents.pdf",
@@ -221,7 +239,8 @@
       "instructor": "Diyi Yang",
       "source_url": "https://www.youtube.com/watch?v=qGPH0rxoBwE",
       "source_label": "YouTube",
-      "meta": "Diyi Yang · 62min · 54页"
+      "meta": "Diyi Yang · 62min · 54页",
+      "tex": "source/19_cs329z_proactive_agents/19-cs329z-proactive-agents.tex"
     }
   ]
 }

@@ -1,0 +1,1317 @@
+\documentclass[a4paper]{article}
+
+% CJK support: prefer ctex, fallback to XeTeX native line breaking
+\IfFileExists{ctex.sty}{
+  \usepackage[fontset=fandol]{ctex}
+}{
+  % Fallback for minimal TeX installs (e.g. MacTeX Basic, TeX Live scheme-basic)
+  % without ctex/xeCJK. Uses XeTeX's built-in CJK line breaking.
+  \usepackage{fontspec}
+  \XeTeXlinebreaklocale "zh"
+  \XeTeXlinebreakskip = 0pt plus 1pt
+  \IfFontExistsTF{Songti SC}{\setmainfont{Songti SC}}{%
+    \IfFontExistsTF{Noto Serif CJK SC}{\setmainfont{Noto Serif CJK SC}}{}%
+  }
+  \IfFontExistsTF{Heiti SC}{\setsansfont{Heiti SC}}{%
+    \IfFontExistsTF{Noto Sans CJK SC}{\setsansfont{Noto Sans CJK SC}}{}%
+  }
+}
+
+% Basic packages
+\usepackage{amsmath, amssymb}
+\usepackage{graphicx}
+\usepackage[margin=2.5cm]{geometry}
+\emergencystretch=3em
+\usepackage[most]{tcolorbox}
+\usepackage{etoolbox}
+\usepackage{listings}
+\usepackage{hyperref}
+\usepackage{xurl}
+\usepackage{booktabs}
+\usepackage{multirow}
+\usepackage{array}
+\usepackage{subcaption}
+\usepackage{float}
+\usepackage{tikz}
+\IfFileExists{pgfplots.sty}{
+    \usepackage{pgfplots}
+    \pgfplotsset{compat=1.18}
+}{}
+
+% ===== Highlight boxes =====
+\newtcolorbox{knowledgebox}[1]{
+    enhanced, colback=blue!5!white, colframe=blue!75!black, colbacktitle=blue!75!black,
+    coltitle=white, fonttitle=\bfseries, title={#1}, attach boxed title to top left={yshift=-2mm, xshift=2mm},
+    boxrule=1pt, sharp corners
+}
+
+\newtcolorbox{importantbox}[1]{
+    enhanced, colback=yellow!10!white, colframe=yellow!80!black, colbacktitle=yellow!80!black,
+    coltitle=black, fonttitle=\bfseries, title={#1}, sharp corners
+}
+
+\newtcolorbox{warningbox}[1]{
+    enhanced, colback=red!5!white, colframe=red!75!black, colbacktitle=red!75!black,
+    coltitle=white, fonttitle=\bfseries, title={#1}, sharp corners
+}
+
+\newtcolorbox{practicebox}[1]{
+    enhanced, colback=black!3!white, colframe=black!75, colbacktitle=black!75,
+    coltitle=white, fonttitle=\bfseries, title={#1}, sharp corners
+}
+
+% ===== Code listings =====
+\lstset{
+    basicstyle=\ttfamily\small,
+    keywordstyle=\color{blue},
+    stringstyle=\color{red!60!black},
+    commentstyle=\color{green!60!black},
+    breaklines=true,
+    frame=single,
+    numbers=left,
+    numberstyle=\tiny\color{gray},
+    captionpos=b,
+    extendedchars=false
+}
+
+% ===== Figure provenance and unit macros =====
+% \vtag goes inside \caption{...}; \srcnote{MM:SS--MM:SS} follows the figure environment.
+\newcommand{\vtag}{\protect\footnotemark}
+\newcommand{\srcnote}[1]{\footnotetext{视频画面时间区间：#1。若为裁剪图，时间区间仍对应原视频画面。}}
+% Units work in text and math mode; never hand-write $^\circ$ or \AA inside \mathrm.
+\newcommand{\degC}{\ensuremath{^{\circ}\mathrm{C}}}
+\newcommand{\um}{\ensuremath{\mu\mathrm{m}}}
+\newcommand{\nm}{\ensuremath{\mathrm{nm}}}
+\newcommand{\angstrom}{\ensuremath{\text{\AA}}}
+
+% ===== Front-page metadata =====
+% Fill these in when generating notes.
+\newcommand{\notetitle}{Stanford CS329Z 第 15 讲：\\[4pt] LLM 作为裁判与评估基础设施}
+\newcommand{\notesubtitle}{Engineering AI Agents · John Yang}
+\newcommand{\noteauthors}{lecture-to-notes}
+\newcommand{\notedate}{2026年12月27日}
+\newcommand{\videochannel}{Stanford Online}
+\newcommand{\videopublishdate}{2026 年秋季学期}
+\newcommand{\videoduration}{01:20:02}
+\newcommand{\videourl}{https://www.youtube.com/watch?v=J61-q-mk9y0}
+\newcommand{\videocoverpath}{cover.jpg}
+
+\begin{document}
+
+\begin{titlepage}
+\centering
+{\Large 课程笔记\par}
+\vspace{1.2cm}
+{\huge\bfseries \notetitle\par}
+\ifdefempty{\notesubtitle}{}{
+\vspace{0.3cm}
+{\large \notesubtitle\par}
+}
+\vspace{0.5cm}
+{\large \noteauthors\par}
+\vspace{0.3cm}
+{\large \notedate\par}
+\vspace{1.0cm}
+\includegraphics[width=0.82\textwidth,height=0.40\textheight,keepaspectratio]{\videocoverpath}\par
+\vfill
+\begin{tcolorbox}[width=0.9\textwidth, colback=black!2!white, colframe=black!60, sharp corners]
+\textbf{视频作者/频道}：\videochannel\par
+\textbf{发布日期}：\videopublishdate\par
+\textbf{视频时长}：\videoduration\par
+
+\textbf{视频链接}：\href{\videourl}{\nolinkurl{\videourl}}\par
+\textbf{官方讲义}：\href{https://web.stanford.edu/class/cs329z/slides/lecture15.pdf}{\nolinkurl{web.stanford.edu/class/cs329z/slides/lecture15.pdf}}\par
+\textbf{课程主页}：\href{https://cs329z.stanford.edu/}{\nolinkurl{cs329z.stanford.edu}}
+\end{tcolorbox}
+\end{titlepage}
+
+\tableofcontents
+\newpage
+
+% =====================================================================
+
+\section{导论：把验证单独拿出来检查}
+\label{sec:intro}
+
+上一讲讨论了智能体基准的高层概念与最佳实践：一个基准的任务设定由问题陈述、环境和验证三个部分组成，这套模板可以承载编程、网页使用、计算机使用等实际任务。本讲由 John Yang 主讲，把镜头推近到其中的验证（verification）环节，讨论验证的一般做法、具体机制，以及怎样保证它可靠、客观。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.92\textwidth]{figures/fig_01_roadmap.jpg}
+\caption{本讲路线图：动机、评分器类型、语言模型作为裁判、偏差与判断验证、非确定性处理。\vtag}
+\end{figure}
+\srcnote{00:00:45--00:01:09}
+
+路线图把本讲分成五段。动机部分解释为什么要关心验证；评分器类型部分比较代码、人工和语言模型三类评分器；语言模型作为裁判部分按时间顺序回顾这一思路的三个发展阶段；偏差与判断验证部分讨论模型裁判的系统性偏差以及怎样让它贴近人类判断；最后的非确定性部分回到一个与裁判无关的问题：同一个任务运行多次、结果有成有败时，应当怎样报告。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.92\textwidth]{figures/fig_02_benchmark_components.jpg}
+\caption{回顾基准任务设定的三个组成部分：问题陈述、环境与验证。本讲聚焦右侧的验证。\vtag}
+\end{figure}
+\srcnote{00:04:12--00:04:33}
+
+开场时，讲者先说明了为什么要把验证单独拿出来。上一讲已经介绍了不同基准用来报告模型表现的指标，而这些指标背后对应着不同的评分方式：有的是单元测试，有的是人工偏好投票。人工评分受人数和时间限制，于是出现了用语言模型代替人的想法。讲者指出，这个想法在 NLP 文献中起步很早，大约在 2018、2019 年，也就是 Transformer 成为主流语言模型的时期，研究者已经开始考虑这类问题。
+
+\begin{table}[H]
+\centering
+\caption{本讲五个部分及其回答的问题（据课堂幻灯片与开场讲解）}
+\label{tab:roadmap}
+\small
+\begin{tabular}{p{3.4cm}p{10.4cm}}
+\toprule
+部分 & 回答的问题 \\
+\midrule
+动机 & 为什么验证会出错：代码检查覆盖不到的任务、评分器失准、多次运行的波动 \\
+评分器类型 & 有哪些评分器，分别在什么时候使用 \\
+LM 作为裁判 & 何时需要语言模型作为裁判，它经历了哪些发展阶段 \\
+偏差与判断验证 & 怎样确认裁判的结论可信 \\
+处理非确定性 & 多次运行的结果有波动时，怎样报告 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+讲者把验证放在课程作业的背景下引入。作业涉及 HumanEval、SWE-bench 和 Terminal-Bench 三个基准，它们代表了 2021 年以来编程基准的主要脉络，而这些基准的验证几乎都依赖单元测试。单元测试在生产环境中本来就很常见，测试驱动开发、集成测试和端到端测试都是日常做法，因此早期基准很自然地采用了程序化的检查。
+
+讲者还把本讲与作业联系起来。作业 2 要求学生接触 HumanEval、SWE-bench 和 Terminal-Bench，并运行 Harbor 任务，从而了解编程基准实际是什么样的。这三个基准的验证都以单元测试为主，这正是本讲从代码检查出发的原因。读者可以把作业中的评分方式当作一个具体案例：它属于三类评分器中的哪一类，是否存在测试覆盖不到的方面，以及多次运行的结果准备怎样报告。
+
+从读者的角度看，本讲要回答的中心问题是：怎样为智能体基准设置可靠、公平的验证？这个问题可以拆成三层。第一层是选择评分器：代码、人工和语言模型各自能判断什么，代价是什么。第二层是确认判断可信：语言模型裁判与人类判断是否一致，是否存在顺序、长度等系统性偏差，能否用校准或少量人类标签修正。第三层是汇总结果：一次运行的判断确定之后，多次运行的成败怎样变成一个与使用场景相符的分数。后面各节按这个顺序展开。
+
+开场概述还预告了语言模型作为裁判的发展顺序。它最初是一个相当简单的想法，后来表现为多种形式：先是尝试取代 BLEU、ROUGE 这类传统指标，再转向更贴近人类偏好的判断，并由此与 RLHF 和奖励模型联系起来；最近的用法则让裁判本身成为智能体，去检查模型生成的网站等产物。随后要讨论的是模型并不完美：模型试图模仿人，但会出现偏差，因此需要检验模型评分是否一致、是否与人类偏好一致。最后的非确定性部分则回到分数的报告方式。这个顺序也说明，本讲既关心怎样得到一次判断，也关心怎样相信这个判断，以及怎样把多次判断汇总起来。
+
+阅读本讲时，可以带着三个具体问题：如果要为自己设计的任务写评分器，应该先尝试代码检查，还是直接使用语言模型裁判？如果使用语言模型裁判，怎样知道它的判断与人的判断一致？如果同一个任务运行五次、结果有成有败，报告哪一个数字才不会误导读者？这三个问题分别对应评分器类型、偏差与判断验证、非确定性处理三个部分，动机部分则先说明为什么这些问题值得认真对待。
+
+本讲的标题同时包含“评估基础设施”。课堂上，这一部分主要体现为怎样组织评分器、怎样检验裁判，以及怎样报告多次运行的结果；这些都是让评估能够重复运行、相互比较的基础环节。讲者多次强调，评估中的许多概念本身并不复杂，难点在于把各项检查都纳入考虑，避免因为评分器失准或报告方式不当而误读分数。
+
+\subsection{本章小结}
+
+本讲承接上一讲的基准三要素，专门研究验证：谁来判断智能体做得对不对，这种判断在什么条件下可信，以及多次运行的结果怎样汇总成一个有意义的分数。下一节先看动机：为什么确定性的代码检查不足以覆盖所有任务。
+
+\section{动机：验证为什么会出错}
+\label{sec:motivation}
+
+验证之所以重要，是因为基准分数只有在评分器判断正确时才有意义。本节从三个角度说明验证会出问题：代码检查覆盖不到的任务、评分器本身的失准，以及智能体多次运行之间的波动。
+
+\subsection{代码检查能做什么}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.92\textwidth]{figures/fig_03_code_verification.jpg}
+\caption{三类任务都可以用代码检查：BrowseComp 比较答案与标准答案，SWE-bench 运行 pytest，\texorpdfstring{$\tau$}{τ}-bench 检查订单是否写入数据库。\vtag}
+\end{figure}
+\srcnote{00:04:36--00:06:45}
+
+幻灯片用三个例子说明代码检查的表达力。BrowseComp 要求找到一个事实，验证就是比较答案是否等于标准答案；SWE-bench 要求修复一个缺陷，验证就是运行 pytest 并要求全部通过；$\tau$-bench 要求替用户下单或取消订单，验证就是检查数据库中对应的订单记录是否处于预期状态。讲者指出，$\tau$-bench 本身并不是编程任务，它有一个模拟用户参与交互，但最终状态仍然可以用单元测试检查。凡是寻找唯一正确答案的任务，包括考试式基准，都很容易把检查写成程序。
+
+代码检查的优点是确定性：测试写好之后，重新评分只需再跑一遍，不必再付钱请人或调用模型。
+
+\begin{importantbox}{验证要回答的问题}
+验证的目标是让真正正确的结果被判为正确、错误的结果被判为错误，并且与问题陈述保持一致。判断这一点需要同时考虑三件事：任务是否有唯一确定的解，评分器本身是否会失准，以及多次运行的波动怎样汇总。
+\end{importantbox}
+
+\subsection{许多任务没有唯一的确定解}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.92\textwidth]{figures/fig_04_deterministic_vs_judgment.jpg}
+\caption{从确定性的代码检查到抽象的判断：写论文、改进代码可读性、制作优秀的电视节目等任务需要判断。单元测试可能覆盖不到多解、质量、过程和部分得分。\vtag}
+\end{figure}
+\srcnote{00:06:48--00:08:18}
+
+幻灯片把任务排成一条从“确定性、代码”到“抽象、判断”的谱系。左端是找事实和修缺陷，右端是写论文、让代码更易读、制作一部好的电视节目。单元测试可能覆盖不到四种情况：
+\begin{itemize}
+  \item 存在两个以上的有效答案，超出参考答案的范围；
+  \item 需要评价质量，而不只是正确性；
+  \item 需要评价过程，而不只是结果；
+  \item 需要给出部分得分，而不只是通过或不通过。
+\end{itemize}
+
+讲者以指令遵循为例。Chatbot Arena 正是为了评估开放式问题而建立的，在这种场景里，问题的提出和答案的评分都与出题人或评分人群密切相关。他还指出，任务的正确答案可能随时间变化：同一个搜索查询今天和四年前返回的结果不同。虽然可以设法固定环境，但这往往很难，因此评分方式需要对这类随时间变化的噪声更稳健。
+
+\subsection{评分器失准会抬高或压低分数}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.92\textwidth]{figures/fig_05_miscalibrated_grader.jpg}
+\caption{评分器判断与真实情况的混淆矩阵。假阳性：SWE-bench 中有些补丁通过了 F2P 测试，却无法通过未被纳入的 P2P 测试。假阴性：在 \texorpdfstring{$\tau^2$}{τ²}-bench 上，Claude Opus 4.5 找到了评分器没有考虑到的更好解法。\vtag}
+\end{figure}
+\srcnote{00:08:45--00:10:48}
+
+讲者把验证与此前讨论的奖励篡改联系起来：验证必须与问题陈述对齐，而且必须足够好，让真正正确的结果被判为正确，错误的结果被判为错误。概念上这很简单，实践中却容易出偏差。
+
+\begin{table}[H]
+\centering
+\caption{评分器失准的两种方向（据课堂幻灯片）}
+\label{tab:miscalibration}
+\begin{tabular}{p{2.6cm}p{5.2cm}p{6.2cm}}
+\toprule
+情形 & 含义 & 课堂例子 \\
+\midrule
+假阳性 & 解法实际错误，评分器判为正确 & SWE-bench 中部分补丁通过 F2P 测试，但无法通过未被纳入评分的 P2P 测试（Wang 2025） \\
+假阴性 & 解法实际正确，评分器判为错误 & $\tau^2$-bench 上 Claude Opus 4.5 找到了评分器没有考虑到的更好解法（Anthropic 博客） \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+关于假阳性，讲者介绍了论文《The SWE-bench Illusion》。有些仓库运行完整测试套件耗时很长，有些仓库自带的测试本身不稳定，或者过度贴合仓库中的某些细节。如果评分器只运行一部分测试，一个实际错误的解法就可能被判为通过。关于假阴性，他提到 Anthropic 发布 Opus 4.5 时的博客：在 $\tau$-bench 的第二版 $\tau^2$-bench 中，模型给出了一个好的解法，但验证没有把它算作成功。讲者认为，评估中的许多概念本身并不复杂，关键是把这些检查项都放在心里逐一核对。
+
+\subsection{多次运行的结果怎样报告}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.92\textwidth]{figures/fig_06_reporting_rollouts.jpg}
+\caption{五次运行得到失败、成功、失败、失败、成功时的三种报告方式：平均成功率 40\%、至少成功一次（是）、每次都成功（否）。\vtag}
+\end{figure}
+\srcnote{00:11:12--00:12:15}
+
+智能体是非确定性的。讲者说明，即使把温度设为零，在多轮、长程的智能体任务中仍然会有波动，同一次任务的多次尝试可能有的成功、有的失败。假设五次运行的结果是失败、成功、失败、失败、成功，至少有三种报告方式：平均成功率 40\%，表示每次尝试的期望成功率；至少成功一次，回答智能体是否有能力解决这个任务；每次都成功，回答能否指望智能体稳定完成任务。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.80\textwidth]{figures/fig_07_what_each_hides.jpg}
+\caption{三种报告方式各自掩盖的信息：平均值无法区分每次都得部分分与有时全对有时全错；至少一次掩盖了运气和重试成本；每次都成功掩盖了接近成功的尝试和基础设施故障。\vtag}
+\end{figure}
+\srcnote{00:12:18--00:12:51}
+
+每种方式都掩盖了一些信息：
+\begin{itemize}
+  \item 平均值掩盖了结果的分布。如果奖励是连续的 0 到 1，40\% 可能意味着每次都得 40\%，也可能意味着两次得 1、三次得 0。
+  \item 至少成功一次掩盖了运气和重试成本。如果允许任意增加重试次数 $k$，这个指标会怎样变化？
+  \item 每次都成功掩盖了接近成功的尝试和可能的基础设施故障，而且随着 $k$ 增大，它会趋向 0\%。
+\end{itemize}
+
+讲者用两个场景说明选择取决于任务。对于像纳维–斯托克斯千禧年难题这样极难的问题，人们关心的是能否解出一次，而不是能否每次都解出；HumanEval 报告 pass@$k$，也是因为它关心模型能否至少一次解决编程题。反过来，在客服场景中，用户希望同一个请求每次都能被可靠处理，只成功一次是不够的，$\tau$-bench 为此提出了 pass$^k$。讲者的结论是，报告哪个指标没有唯一正确答案，要看任务的难度和性质。这些指标的定义留到本讲最后一部分展开。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.92\textwidth]{figures/fig_08_key_questions.jpg}
+\caption{本讲各部分的关键问题：有哪些评分器、何时使用；何时需要语言模型作为裁判、怎样设置；怎样确认判断可信；怎样处理多次运行的波动。\vtag}
+\end{figure}
+\srcnote{00:14:57--00:15:03}
+
+\subsection{本章小结}
+
+验证决定了基准分数是否可信。代码检查确定、便宜，但许多任务没有唯一解，需要判断质量、过程或部分得分；评分器失准会产生假阳性和假阴性，分别抬高和压低分数；智能体多次运行的结果有波动，平均值、至少一次和每次都成功各自回答不同的问题，也各自掩盖不同的信息。下一节比较三类评分器，看它们各自适合什么任务。
+
+\section{三类评分器：代码、人工与语言模型}
+\label{sec:graders}
+
+评分器（grader）是执行验证的主体。本节比较三类评分器：基于代码的确定性检查、人工评分，以及用语言模型代替人工的裁判。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.92\textwidth]{figures/fig_09_grader_comparison.jpg}
+\caption{三类评分器在成本、速度、可靠性、灵活性、规模和细致度上的对比。每种评分器都可以查看最终环境状态或轨迹。\vtag}
+\end{figure}
+\srcnote{00:15:15--00:17:48}
+
+\begin{table}[H]
+\centering
+\caption{三类评分器的对比（据课堂幻灯片）}
+\label{tab:graders}
+\begin{tabular}{lllllll}
+\toprule
+评分器 & 成本 & 速度 & 可靠 & 灵活性 & 规模 & 细致度 \\
+\midrule
+代码 & 便宜 & 快 & 是 & 低 & 高 & 低 \\
+人工 & 昂贵 & 慢 & 部分 & 高 & 低 & 高 \\
+LM 裁判 & 中等 & 快 & 部分 & 高 & 高 & 高 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+表格显示了三类评分器的取舍。代码便宜、快、可靠、容易扩展，但灵活性和细致度低；人工灵活、细致，但昂贵、慢、难以扩展；语言模型裁判在成本和速度上接近代码，在灵活性和细致度上接近人工，但可靠性只是“部分”。幻灯片还指出，每种评分器都可以查看两类对象：最终环境状态，或者智能体的轨迹。
+
+\subsection{基于代码的评分器}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.92\textwidth]{figures/fig_10_code_graders.jpg}
+\caption{基于代码的评分器：作用于环境或轨迹记录的确定性检查，包括字符串匹配、单元测试、环境状态检查、静态分析和工具调用检查。\vtag}
+\end{figure}
+\srcnote{00:16:03--00:16:18}
+
+基于代码的评分器是写成可运行脚本的确定性检查，作用于环境或轨迹记录。常见检查包括字符串或正则匹配、单元测试（F2P 与 P2P）、环境状态检查、静态分析，以及工具调用检查（某个工具是否被调用过）。幻灯片右侧给出了一个评分函数的示意：
+
+\begin{lstlisting}[language=Python,caption={基于代码的评分函数示意（据课堂幻灯片）}]
+def grade(env, transcript):
+    # outcome: did the fix work?
+    ok = run('pytest tests/') == 0
+    # outcome: is the order there?
+    ok &= env.db.has_order('u42')
+    # transcript: identity checked?
+    ok &= 'verify_id' in transcript.tools
+    return ok
+\end{lstlisting}
+
+这段代码同时检查了结果和过程：运行测试判断修复是否有效，查询数据库判断订单是否存在，并在轨迹记录中检查是否调用了身份验证工具。它说明代码评分并不只能看最终答案，也可以检查轨迹中发生过什么。
+
+讲者举了一个基因组注释的假想例子：如果任务输出是一段 ACGT 字符串，要求完全等于某个序列，就可以写一个相等判断；如果允许一定变化，例如某种模式必须出现三次，也可以写成单元测试。他强调代码评分便宜、快，而且测试只需生成一次。过去 SWE-bench 从真实仓库中搜集测试，Terminal-Bench 的测试由人编写，现在语言模型已经能够针对预期产物生成测试。
+
+\begin{warningbox}{灵活性低与饱和}
+讲者把灵活性解释为静态性：任务和单元测试一旦写好就固定下来，模型足够强、能通过这些测试之后，任务就不再有用。他提到 SWE-bench Verified、SWE-bench Multilingual、Terminal-Bench 1.0 和 WebArena 都已饱和，原因之一就是它们都使用代码单元测试评分。他把这类测试比作化石燃料：容易获得，但用完之后，在训练中不再提供强化学习信号，在基准中也不再提供区分系统的信号。
+\end{warningbox}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.92\textwidth]{figures/fig_11_what_tests_check.jpg}
+\caption{不同任务的单元测试检查一次运行的不同部分：SWE-bench 检查仓库自带的 F2P 与 P2P 测试，Terminal-Bench 在容器中运行任务专用测试，\texorpdfstring{$\tau$}{τ}-bench 比较最终数据库状态，OSWorld 用任务专用脚本检查文件、配置和应用状态。\vtag}
+\end{figure}
+\srcnote{00:19:21--00:19:33}
+
+幻灯片把检查对象分成代码库和环境两类。SWE-bench 和 Terminal-Bench 检查代码库：前者运行仓库自带的 F2P 与 P2P 测试，后者在容器中运行任务专用测试。$\tau$-bench 和 OSWorld 检查环境：前者比较最终数据库状态与预期状态，后者用任务专用脚本检查文件、配置和应用状态。
+
+讲者在这里补充了 ProgramBench 的例子。一种单元测试会检查代码库中是否实现了某个特定函数或类，例如要求斐波那契函数的签名符合规定，这对解法的形式施加了很强的约束。ProgramBench 则给模型一个可执行程序，例如 FFmpeg、jq 或 grep，把模型生成的代码库编译成可执行文件，再以“带参数调用可执行文件并检查输出”的方式测试。两者都是单元测试，但 ProgramBench 不约束实现方式，而是在更高一层抽象上验证编译后的行为。讲者建议，如果验证过于细粒度、限制了解法空间，可以考虑把验证上移一个抽象层次。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.92\textwidth]{figures/fig_12_code_grader_limits.jpg}
+\caption{代码评分的三个局限：规定性、静态、还原性。\vtag}
+\end{figure}
+\srcnote{00:21:36--00:23:03}
+
+\begin{table}[H]
+\centering
+\caption{代码评分的三个局限（据课堂幻灯片）}
+\label{tab:code-limits}
+\begin{tabular}{p{2.2cm}p{11.5cm}}
+\toprule
+局限 & 含义 \\
+\midrule
+规定性 & 如果测试检查某个函数或类，解法就必须有这个函数或类 \\
+静态 & 测试不会随时间演化，写好之后就固定不变 \\
+还原性 & 测试没有覆盖的内容，会被隐含地记为“通过” \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+讲者进一步解释规定性：即使在 ProgramBench 中，按可执行文件的调用方式测试，也隐含要求模型的程序能读入 MOV 文件、接受某个特定名称的参数。验证所在的抽象层次本身会变成解法必须满足的条件，因此任务并非完全开放。关于还原性，他用斐波那契举例：可以测试前 1000 个斐波那契数，却没有测试第 1001 个，因此单元测试未必覆盖整个解法空间。
+
+\subsection{人工评分}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.92\textwidth]{figures/fig_13_human_graders.jpg}
+\caption{人工评分：由人直接判断作品，常见设置包括专家评审、大众投票、成对偏好比较和真实使用后的评分。\vtag}
+\end{figure}
+\srcnote{00:23:54--00:24:03}
+
+既然代码评分存在静态、缺乏细致度和覆盖不全的问题，另一种办法是让人来评分。人工评分的常见设置包括领域专家评审、众多非专家的大众投票、在 A 与 B 之间做偏好选择，以及让真实用户与智能体协作后再评分。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.92\textwidth]{figures/fig_14_human_demographics.jpg}
+\caption{不同评估咨询不同人群：Chatbot Arena 由匿名大众投票并汇总为 Elo 评分，GDPval 由 44 种职业的专家盲评并计算对专家的胜率，Co-Gym 由真实用户在共享工作区与智能体协作后评分。\vtag}
+\end{figure}
+\srcnote{00:24:06--00:25:33}
+
+\begin{table}[H]
+\centering
+\caption{三种人工评估的人群、方式与分数（据课堂幻灯片）}
+\label{tab:human}
+\small
+\begin{tabular}{p{2.6cm}p{3.8cm}p{4.4cm}p{3.2cm}}
+\toprule
+评估 & 谁来评 & 怎样评 & 分数 \\
+\midrule
+Chatbot Arena & 匿名大众 & 在两个匿名模型的回答之间投票 & 投票汇总为 Elo 评分 \\
+GDPval & 44 种职业的从业专家 & 盲评模型与人类专家的交付物 & 对专家的胜率 \\
+Co-Gym（真实用户） & 带着自己任务的真实用户 & 在共享工作区与智能体协作后评分 & 结果与协作过程 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+讲者解释了 GDPval 为什么使用人工评分。这是 OpenAI 的一项评估，包含经济上有价值的任务，很多涉及金融和电子表格、演示文稿等办公软件。为幻灯片或电子表格写单元测试很困难，因为关键在于人是否认可结果，而不在于某一列是否等于某个值。Co-Gym 来自 Diyi Yang 的研究组，由智能体与人协作完成任务，再由人评价协作效果。这些任务的共同点是解法空间很大，而且取决于任务执行者的做法，单元测试难以适用。
+
+\begin{knowledgebox}{问题陈述的规定性与单元测试的覆盖面}
+讲者描述了一种拉锯：为了让单元测试可用，可以把问题陈述写得非常具体，例如规定 GDPval 任务中电子表格必须命名为某个文件、各列必须符合某种格式；但这样一来，问题本身就变得非常规定性。把人放进评分环节可以跳出这种拉锯，因为人工评分在这里被当作“我们想要什么”的裁判。
+\end{knowledgebox}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.92\textwidth]{figures/fig_15_human_grader_limits.jpg}
+\caption{人工评分的局限：昂贵（每个新模型都需要新一轮评分）、不一致（两位评分者可能得出不同结论）、难以重跑（评分人群和情境会变化）。\vtag}
+\end{figure}
+\srcnote{00:26:42--00:27:42}
+
+人工评分贴近真实需求，但收集耗时。幻灯片列出三个局限：昂贵，每个新模型都需要新一轮评分，每次评估要花几天到几周；不一致，两位评分者可能得出不同结论，因此需要报告评分者间一致性；难以重跑，评分人群和情境会变化，结果无法精确复现，会话也无法回放。
+
+\begin{knowledgebox}{F2P 与 P2P 测试}
+幻灯片在单元测试一项中标注了 F2P 与 P2P。在 SWE-bench 的语境下，F2P（fail-to-pass）指修复前失败、修复后应当通过的测试；P2P（pass-to-pass）指修复前后都应当通过的测试，用来确认修改没有破坏原有功能。假阳性的例子正是补丁通过了 F2P 测试，却无法通过未被纳入评分的 P2P 测试。
+\end{knowledgebox}
+
+讲者认为，比成本更大的问题是不一致。同一个解法、同一个单元测试，只要测试本身不抖动，重复运行会得到同样的通过或失败；而同一个人在不同时间看同一份评分细则，也可能做出不同解释。他并不认为人工评分不能用，而是认为使用人工评分时，应当通过置信区间和统计检验来确认评分可靠、可复现，而这本身又昂贵且困难。这引出了下一个问题：语言模型越来越强，能否让它们更多地代替人来评分？
+
+\subsection{语言模型作为裁判}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.92\textwidth]{figures/fig_16_lm_judge_checks.jpg}
+\caption{用语言模型代替人工评分者，并向它提供评分细则。常见判定形式：基于参考答案、按细则打分、成对比较、断言检查。\vtag}
+\end{figure}
+\srcnote{00:27:45--00:29:00}
+
+语言模型作为裁判（LM-as-a-Judge）的做法，是把语言模型当作人工评分者的替身，并向它提供评分细则（rubric）。常见判定形式有四种：基于参考答案，判断输出是否与标准答案一致；按细则打分，例如给出 1 到 10 分；成对比较，判断哪个更好；断言检查，判断关于输出的某个陈述是否成立。
+
+讲者把这些形式归为两类。一类是给模型一份解法、一份评分细则或检查清单，让模型把这段文字应用到产物上，基于参考答案、按细则打分和断言检查都属于这一类。另一类是给模型两份解法，让它在两者之间选择或排序，Chatbot Arena 的成对投票就是这种形式，而且成对比较中也可以附上评分细则。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.92\textwidth]{figures/fig_17_judgment_spectrum.jpg}
+\caption{不同基准要求模型做出的判断程度不同：BrowseComp/HLE 判断最终答案是否等价，MT-bench 给多轮对话打 1–10 分或选出更好的一方，AlpacaEval 比较模型回答与参考回答并报告长度控制胜率。\vtag}
+\end{figure}
+\srcnote{00:30:12--00:30:21}
+
+\begin{table}[H]
+\centering
+\caption{从具体匹配到开放偏好（据课堂幻灯片）}
+\label{tab:spectrum}
+\small
+\begin{tabular}{p{3.0cm}p{4.2cm}p{6.4cm}}
+\toprule
+基准 & 裁判看到什么 & 裁判决定什么 \\
+\midrule
+BrowseComp / HLE & 回答与标准答案 & 最终答案是否等价 \\
+MT-bench & 多轮对话 & 打 1–10 分，或选出两者中更好的一个 \\
+AlpacaEval & 模型回答与参考回答 & 哪个更好（长度控制胜率） \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+讲者用税务表格的例子说明这个谱系：有些字段，例如必须填写的编号，只有一个正确答案，语言模型裁判应当能做这种精确检查；另一些方面，例如扣除项是否处理得当，则没有唯一答案，需要开放式的判断。使用语言模型裁判的基准分布在从精确检查到开放偏好的整个范围上。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.92\textwidth]{figures/fig_18_lm_judge_problems.jpg}
+\caption{语言模型裁判扩展性像代码、判断像人，但也继承了两者的问题：非确定、有偏、需要校准。\vtag}
+\end{figure}
+\srcnote{00:30:24--00:30:30}
+
+语言模型裁判的扩展性像代码，判断能力像人，但也继承了两者的问题。它是非确定的，同一输入可能得到不同结论，可以多次运行裁判或多次采样来缓解；它是有偏的，会偏好某些位置、更长的回答或自己的风格；它需要校准，其价值取决于它与人类判断的一致程度。后两个问题是本讲后面“偏差与判断验证”一节的主题。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.92\textwidth]{figures/fig_19_combining_graders.jpg}
+\caption{评估有时组合多种评分器：能用确定性代码测试的地方用代码，必要时用语言模型，审慎地使用人工。汇总方式包括全部通过、加权求和与人工抽查校准。\vtag}
+\end{figure}
+\srcnote{00:30:33--00:30:45}
+
+\begin{importantbox}{选择评分器的顺序}
+幻灯片总结给出的顺序是：能用确定性代码测试的地方用代码，必要时用语言模型，审慎地使用人工。代码提供确定性，语言模型提供规模和一定的判断力，人工则用来处理最开放的判断，并抽查语言模型的判断。
+\end{importantbox}
+
+实际评估常常组合多种评分器：能用确定性代码测试的地方用代码，必要时用语言模型，审慎地使用人工。多种评分结果有几种汇总方式：全部通过，例如测试通过并且语言模型细则认为代码整洁；加权，各项分数相加达到阈值；校准，由人工抽查语言模型的判断以维持一致性。讲者建议，在考虑作业的评分方式时，可以按这张对比表权衡各类评分器的利弊。
+
+\subsection{本章小结}
+
+三类评分器各有位置。代码评分便宜、快速、确定，但规定性强、静态、覆盖不全；人工评分灵活细致，却昂贵、不一致、难以重跑；语言模型裁判试图兼得代码的规模和人的判断力，但自身非确定、有偏，并且需要与人类判断校准。下一节按时间顺序回顾语言模型作为裁判的发展，看它怎样从替代文本指标，走向模拟人类偏好，再走向评判智能体的行动。
+\section{语言模型作为裁判：从替代 NLP 指标到评判人类偏好与行动}
+
+本节先划分语言模型作为裁判的三个发展阶段，再展开第一阶段：用语言模型替代传统 NLP 指标。
+\label{sec:phase1}
+
+
+\subsection{三个发展阶段的划分}
+\label{sec:phases}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.92\textwidth]{figures/fig_20_three_phases.jpg}
+\caption{语言模型作为裁判的三个阶段：替代传统 NLP 指标、判断人类偏好、评判智能体在数字或真实世界中的行动。\vtag}
+\end{figure}
+\srcnote{00:31:36--00:32:06}
+
+讲者把 2018、2019 年以后，也就是 BERT、ELMo 和早期现代大语言模型出现之后的发展，分成三个阶段：
+\begin{itemize}
+  \item 第一阶段，NLP 指标：语言模型能否取代传统 NLP 任务（如对话生成、文本摘要）的评估指标？
+  \item 第二阶段，人类偏好：语言模型能否以符合人类倾向的方式判断哪个完成结果更好？
+  \item 第三阶段，人类行动：语言模型能否像人一样与数字世界或真实世界交互，并据此做出有意义的判断？
+\end{itemize}
+
+\begin{table}[H]
+\centering
+\caption{语言模型作为裁判的三个阶段（据课堂幻灯片）}
+\label{tab:phases}
+\small
+\begin{tabular}{p{2.6cm}p{4.6cm}p{6.6cm}}
+\toprule
+阶段 & 核心问题 & 本讲涉及的代表工作 \\
+\midrule
+第一阶段：NLP 指标 & 能否取代传统 NLP 任务的评估指标 & G-Eval、GPTScore、Chiang 和 Lee 关于 LLM 能否替代人工评估的研究 \\
+第二阶段：人类偏好 & 能否以符合人类倾向的方式判断哪个完成结果更好 & 从人类反馈学习摘要、InstructGPT、MT-Bench 与 Chatbot Arena、Prometheus \\
+第三阶段：人类行动 & 能否像人一样与数字或真实世界交互并据此判断 & WebVoyager、数字智能体的自主评估、Agent-as-a-Judge \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+讲者在开场概述中描述了这条发展线：从单纯地问能否取代 BLEU、ROUGE 这类比较两段文本语义相似性的传统指标，到更深入地围绕人类偏好展开，后者为 RLHF 和模拟人类偏好的奖励模型做了铺垫；再到更近的用法，裁判本身成为智能体。他以生成网站为例：如果只用一堆确定性单元测试来评分，很难穷尽要求，而且网站的某些方面并没有特定的正确答案，这时可以让一个智能体实际操作生成的网站或产物来评分。
+
+三个阶段之间有两条连续的线索。第一条是裁判对象的变化：第一阶段评判一段生成的文本，第二阶段评判一个或两个回答是否符合人类偏好，第三阶段评判智能体的行动、轨迹和它留下的工作区。第二条是验证裁判的方式：每一阶段都用与人类判断的一致性来证明模型裁判可用，而这种一致性检查也逐步暴露出裁判的偏差。第二阶段和第三阶段还有一个共同点：同一个裁判既可以用于评估，也可以作为训练信号，这一点在奖励模型和自主评估中都会再次出现。
+
+\paragraph{三个阶段的衔接}
+三个阶段的问题逐步扩大裁判的职责：先判断一段文本的质量，再判断人们偏好哪个输出，最后判断智能体的行动及其影响。每一阶段都要回答同一个可靠性问题：模型的判断与人类判断有多一致。下面先展开第一阶段，随后两节分别讨论第二阶段和第三阶段。
+
+\subsection{第一阶段：用语言模型替代 NLP 指标}
+
+第一阶段的核心问题是：对于摘要、对话生成这类开放式文本生成任务，语言模型能否比 n-gram 重叠等传统指标更好地评估输出？三篇论文从不同角度回答了这个问题。
+
+\subsection{G-Eval：让 GPT-4 按标准打分}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.92\textwidth]{figures/fig_21_geval_motivation.jpg}
+\caption{G-Eval 的动机：LLM 能否比 n-gram 重叠更好地评估开放式文本？任务包括文本摘要和对话生成。\vtag}
+\end{figure}
+\srcnote{00:32:09--00:32:36}
+
+传统的摘要评估把文档交给模型生成摘要，再把生成的摘要与人工参考摘要比较 n-gram 重叠，隐含的假设是好摘要应当与专家写的参考摘要共享相似的词元。讲者指出，这种做法与 BM25 的一个已知问题类似：查询中的 queen 不会匹配含有 empress 或 princess 的文本，尽管它们在意义上相近。n-gram 重叠同样无法捕捉这种意义层面的相似。G-Eval（Liu 等人，EMNLP 2023）因此尝试不用 n-gram 重叠，而让语言模型来评分，实验任务包括文本摘要和对话生成。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.92\textwidth]{figures/fig_22_geval_method.jpg}
+\caption{G-Eval 的方法：给 GPT-4 评估标准（如连贯性），让它先写出评判步骤，再给出 1–5 分；最终分数是 1 到 5 各分数按概率加权的平均。图中示例的加权分数为 2.59。\vtag}
+\end{figure}
+\srcnote{00:33:57--00:34:39}
+
+G-Eval 的流程是：把评估标准（例如“连贯性”）交给 GPT-4，让它先写出自己将怎样评判，也就是自动生成的评估步骤，然后要求它给出 1 到 5 分。讲者强调，论文很快发现，即使设定了温度，模型对同一对“参考与候选”也不会每次给出相同的分数。为了处理这种波动，G-Eval 不直接采用某一次输出的分数，而是利用模型给出各个分数的概率，计算加权平均：
+\[
+s = \sum_{i=1}^{5} i \, p(i)
+\]
+\begin{itemize}
+  \item $s$：G-Eval 的最终分数；
+  \item $i$：1 到 5 之间的候选分数；
+  \item $p(i)$：模型输出分数 $i$ 的概率。
+\end{itemize}
+幻灯片中的示例分布给出加权分数 2.59。讲者认为，这种用多次采样的分布来处理评分波动的思路，与后面讨论的 pass@$k$ 有相似之处。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.92\textwidth]{figures/fig_23_geval_findings.jpg}
+\caption{G-Eval 的结果：在摘要任务上与人类评分的 Spearman 相关为 0.514，大幅超过此前的指标。早期警示：它可能偏好 LLM 写的文本。\vtag}
+\end{figure}
+\srcnote{00:35:06--00:35:30}
+
+\begin{warningbox}{早期警示：偏好 LLM 写的文本}
+G-Eval 的结果页提醒，这类裁判可能偏好 LLM 写的文本。后面 Chiang 和 Lee 的研究也发现，语言模型对不自然的文本比专家更宽容；讲者还提到，一两年前的模型往往偏好自己的生成结果。因此，与人类评分相关度高，并不意味着裁判在所有文本上都同样公正。
+\end{warningbox}
+
+结果表比较了各指标与人类评分在同一维度上的相关性。G-Eval-4 在摘要任务上与人类的 Spearman 相关平均为 0.514，明显高于 ROUGE、BERTScore、MoverScore、BARTScore、UniEval 和 GPTScore 等此前的指标。幻灯片同时给出一个早期警示：这类裁判可能偏好 LLM 写的文本。讲者指出，这篇论文的许多想法后来发展成独立的研究方向，而“用与人类偏好的一致性来证明模型可以取代传统指标”这一验证方式，会在整个部分反复出现。
+
+\subsection{GPTScore：用生成概率评估任意方面}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.92\textwidth]{figures/fig_24_gptscore_motivation.jpg}
+\caption{GPTScore 的动机：生成式 LM 能否仅凭对某个方面的自然语言描述，为文本的这个方面打分？\vtag}
+\end{figure}
+\srcnote{00:36:33--00:36:57}
+
+GPTScore（Fu 等人，NAACL 2024）把问题推广了一步：生成式语言模型能否只根据对某个方面的自然语言描述，就为文本的这个方面打分？讲者把这种推广与 T5 在建模层面的统一相比较：T5 把各种任务统一成“给定输入、生成输出”，GPTScore 则把评估扩展到多种任务和多种评估维度。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.92\textwidth]{figures/fig_25_gptscore_method.jpg}
+\caption{GPTScore 的方法：用描述该方面的指令（如“写一段摘要……”）提示 LM，再按 LM 认为候选文本作为续写的概率来打分。表格列出语义覆盖、事实性、一致性等评估方面及其适用任务。\vtag}
+\end{figure}
+\srcnote{00:37:00--00:37:24}
+
+方法是：用描述目标方面的指令提示语言模型，例如“写一段摘要……”，然后根据模型认为候选文本作为续写出现的概率来打分。幻灯片的表格列出了 22 个评估方面，例如语义覆盖、事实性、一致性、信息量、连贯性、相关性、流畅性，以及对话任务中的兴趣度、参与度、具体性、正确性、可理解性、多样性等，每个方面都注明适用的任务。讲者观察到，这一时期的论文往往通过详尽列举“什么是好文本”来评估文本，而且通常只针对一种生成任务；语言模型出现后，人们开始在任务形式、输出形式和评分方式上都做统一。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.92\textwidth]{figures/fig_26_gptscore_findings.jpg}
+\caption{GPTScore 的结果：在 19 个 LM（80M–175B）、4 类任务、22 个方面、37 个数据集上测试，在指令中描述任务和方面能让分数更可靠。\vtag}
+\end{figure}
+\srcnote{00:38:54--00:39:21}
+
+GPTScore 测试了 19 个规模从 80M 到 175B 的语言模型，覆盖 4 类任务、22 个方面和 37 个数据集，结论是：在指令中描述任务和评估方面，会让分数更可靠。讲者概括说，用语言模型评分与人类偏好的相关性更高，这篇论文的意义在于把同样的结论扩展到更多任务和更多模型。
+
+\subsection{LLM 能否替代人工评估}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.92\textwidth]{figures/fig_27_replace_human_motivation.jpg}
+\caption{LLM 能否替代人工评估：人工评估难以复现且不稳定，LLM 能否填写人工评分者拿到的同一份问卷？\vtag}
+\end{figure}
+\srcnote{00:39:24--00:40:03}
+
+Chiang 和 Lee（ACL 2023）直接提出了语言模型作为裁判背后的根本问题。人工评估难以复现且不稳定，那么语言模型能否填写人工评分者拿到的同一份问卷？讲者还提出，与人比较时，也要看模型判断的波动与人类判断的波动相比如何。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.92\textwidth]{figures/fig_28_replace_human_method.jpg}
+\caption{方法：在故事生成和对抗攻击两类任务上，给 LLM 与专家评分者（英语教师）完全相同的说明、样本和问题。\vtag}
+\end{figure}
+\srcnote{00:40:06--00:40:27}
+
+实验设置很直接：在故事生成和对抗攻击两类任务上，给语言模型与专家评分者（英语教师）完全相同的说明、样本和问题。讲者指出，这里的任务比前面的任务更加开放：给出简短描述和待评估的故事，再按四项评分标准打分，因此可以检验模型能否更好地处理开放式任务。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.92\textwidth]{figures/fig_29_replace_human_findings.jpg}
+\caption{结果：LLM 对文本的排序与专家一致，并且在说明措辞和采样变化下保持稳定；但对不自然的文本，LLM 比专家更宽容。\vtag}
+\end{figure}
+\srcnote{00:40:54--00:41:06}
+
+结论是：语言模型对文本的排序与专家一致，并且在说明措辞和采样变化下保持稳定；但对不自然的文本，它们比专家更宽容。讲者由此提到一个本讲不会展开的研究方向：如果多个模型都生成了摘要，而评分模型恰好是其中之一，它是否会给自己的输出更高的分数？他表示，一两年前的模型往往偏好自己的生成结果。
+
+\begin{knowledgebox}{课堂提问：什么是“不自然的文本”}
+有学生问“不自然的文本”指什么。讲者用重复举例：如果摘要长度不受限制，评分细则也没有考虑长度，模型可能学会把同一句话重复三遍；语言模型裁判有时会把重复三遍的内容评为比只说一遍更好。他把这看作一种简单的奖励篡改，并预告后面会看到语言模型裁判偏好更长回答的偏差。他也承认，在人类偏好的语境下，“不自然”对不同的人可能意味着不同的东西，但在这项研究中，指的是大家都认为奇怪的情况，例如一段摘要把同一句话重复十遍。
+\end{knowledgebox}
+
+\subsection{本章小结}
+
+第一阶段的三篇论文给出了一致的答案：在摘要、对话等开放式文本任务上，语言模型评分与人类评分的相关性高于 n-gram 重叠等传统指标，而且这种相关性在更多任务和模型上仍然成立。它们也留下了两个警示：评分本身有波动，需要用概率加权来稳定；模型可能偏好 LLM 写的文本、自己的输出或不自然但更长的文本。既然验证裁判的标准是与人类偏好一致，下一个问题就是语言模型能否直接模拟人类偏好。
+
+\section{第二阶段：人类偏好}
+\label{sec:phase2}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.92\textwidth]{figures/fig_30_phase2_questions.jpg}
+\caption{第二阶段的三个问题：能否从人类偏好中学习裁判？提示式 LM 能否代替人工评分者？怎样让这些裁判更好、更可信？同一个偏好裁判既可以给模型打分（评估），也可以给模型奖励（训练）。\vtag}
+\end{figure}
+\srcnote{00:42:33--00:43:15}
+
+第一阶段问的是语言模型能否取代文本指标，第二阶段问的是语言模型能否判断人们会偏好哪个输出。幻灯片把它拆成三个问题：能否从人类偏好中学习一个裁判；提示式语言模型能否代替人工评分者；怎样让这些裁判更好、更可信。幻灯片还点出一个贯穿的观察：同一个偏好裁判既可以用来给模型打分（评估），也可以用来给模型奖励（训练）。
+
+\subsection{从人类反馈学习摘要}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.92\textwidth]{figures/fig_31_human_feedback_method.jpg}
+\caption{从人类反馈学习摘要的方法：收集人类对摘要的比较，训练奖励模型预测人类偏好的一方，再用它作为奖励，通过强化学习微调摘要模型。\vtag}
+\end{figure}
+\srcnote{00:47:33--00:48:15}
+
+讲者先回顾了 Christiano 等人 2017 年关于从人类偏好中进行深度强化学习的工作，说明用神经网络模仿人类判断有较长的历史。随后介绍 Stiennon 等人的《Learning to summarize from human feedback》（NeurIPS 2020）。动机是：ROUGE 和参考摘要只是质量的粗略代理。与 G-Eval 检查模型给出的分数是否与人类相近不同，这里的目标是训练一个模型去预测人类偏好什么。
+
+方法分三步：收集人类在两个摘要之间的比较；训练一个奖励模型，预测人类偏好哪一个；再把奖励模型作为奖励，用强化学习微调摘要模型。\begin{knowledgebox}{同一个偏好裁判的两种用途}
+第二阶段的幻灯片指出，同一个偏好裁判既可以给模型打分（评估），也可以给模型奖励（训练）。从人类反馈学习摘要正是后一种用途：奖励模型先学会预测人类偏好，再在强化学习中代替人工标注者提供奖励。
+\end{knowledgebox}
+
+讲者把数据收集描述为大规模的成对比较：给出模型生成 A 和模型生成 B，由人确定偏好，得到大量“输出 1、输出 2、哪个更好”的训练记录。奖励模型训练好之后，就可以代替人进入训练循环：摘要模型针对同一输入生成多个摘要，奖励模型挑出最好的一个，并据此提供奖励。讲者指出，理论上奖励模型的位置完全可以由人来承担，但让大量标注者随时等待并评分，在成本和技术上都不可行，所以用奖励模型代替人。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.92\textwidth]{figures/fig_32_human_feedback_findings.jpg}
+\caption{结果：生成的摘要优于人工参考摘要和更大的监督模型；奖励模型比 ROUGE 更好地预测人类偏好，并能迁移到新闻领域。\vtag}
+\end{figure}
+\srcnote{00:50:27--00:50:54}
+
+结果显示，这样训练出的摘要优于人工参考摘要，也优于更大的监督模型；奖励模型比 ROUGE 更好地预测人类偏好，并且能迁移到新闻领域。讲者强调，前面的论文验证的是评估指标本身，这里验证的是把这种评估大规模纳入训练流程的做法有效。
+
+\subsection{InstructGPT：把三步流程推广到一般任务}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.92\textwidth]{figures/fig_33_instructgpt_method.jpg}
+\caption{InstructGPT 的方法：《Learning to summarize》中引入的三个步骤在一般情况下同样有效。\vtag}
+\end{figure}
+\srcnote{00:52:00--00:52:30}
+
+InstructGPT（Ouyang 等人，NeurIPS 2022）把上述策略从摘要推广到更广的任务。幻灯片展示了三个步骤：收集示范数据，用监督学习微调 GPT-3；收集比较数据，训练奖励模型；用奖励模型通过强化学习优化策略。讲者指出，两篇论文的示意图虽然不同，传达的流程在本质上相同，都是收集标注、训练奖励模型、用奖励优化策略。区别在于，人类偏好可以有多种形式，例如评分细则或偏好比较，奖励模型的训练方式也要相应调整以容纳这些形式。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.92\textwidth]{figures/fig_34_instructgpt_findings.jpg}
+\caption{结果：标注者偏好 1.3B InstructGPT 的输出胜过 175B GPT-3，后者的规模是前者的 100 倍；InstructGPT 也更真实、更少有害内容，性能回退很小。\vtag}
+\end{figure}
+\srcnote{00:52:48--00:52:48}
+
+结果显示，标注者偏好 13 亿参数 InstructGPT 的输出，胜过 1750 亿参数的 GPT-3，后者的规模是前者的 100 倍；InstructGPT 也更真实、更少有害内容，并且只有很小的性能回退。
+
+\subsection{MT-Bench 与 Chatbot Arena：提示式裁判能否代替人工}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.92\textwidth]{figures/fig_35_mtbench_method.jpg}
+\caption{MT-Bench 与 Chatbot Arena 的方法：收集人类偏好（80 道多轮 MT-Bench 问题和 Chatbot Arena 投票），再测试三种裁判形式。\vtag}
+\end{figure}
+\srcnote{00:53:03--00:53:33}
+
+Zheng 等人的《Judging LLM-as-a-Judge with MT-Bench and Chatbot Arena》（NeurIPS 2023）问：在评估聊天机器人时，语言模型能否代替人类偏好？方法是先收集人类偏好，包括 80 道多轮 MT-Bench 问题和 Chatbot Arena 的投票，再测试三种裁判形式。讲者说，这篇论文的主要贡献之一是明确区分了不同的裁判设置，例如成对投票、对单个回答打分，以及向语言模型提供参考答案是否能让评分更好；另一个贡献是用置信区间等方法分析语言模型裁判代表人类判断的程度及其可靠性。由于时间关系，他在课堂上较快地略过了这部分。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.92\textwidth]{figures/fig_36_mtbench_findings.jpg}
+\caption{结果：GPT-4 与人类的一致率超过 80\%，与人类之间的一致率相同；但它表现出位置、冗长和自我增强偏差。表格给出不同裁判在交换两个回答顺序后的一致性与位置偏好。\vtag}
+\end{figure}
+\srcnote{00:53:36--00:53:57}
+
+结果显示，GPT-4 与人类的一致率超过 80\%，与人类之间相互一致的比率相同；但它表现出位置偏差、冗长偏差和自我增强偏差。幻灯片中的位置偏差表比较了不同裁判在交换两个回答顺序后的表现：
+
+\begin{table}[H]
+\centering
+\caption{不同语言模型裁判的位置偏差（据课堂幻灯片中的论文表格）}
+\label{tab:position}
+\small
+\begin{tabular}{llrrrr}
+\toprule
+裁判 & 提示 & 一致性 & 偏向第一个 & 偏向第二个 & 错误 \\
+\midrule
+Claude-v1 & 默认 & 23.8\% & 75.0\% & 0.0\% & 1.2\% \\
+Claude-v1 & 重命名 & 56.2\% & 11.2\% & 28.7\% & 3.8\% \\
+GPT-3.5 & 默认 & 46.2\% & 50.0\% & 1.2\% & 2.5\% \\
+GPT-3.5 & 重命名 & 51.2\% & 38.8\% & 6.2\% & 3.8\% \\
+GPT-4 & 默认 & 65.0\% & 30.0\% & 5.0\% & 0.0\% \\
+GPT-4 & 重命名 & 66.2\% & 28.7\% & 5.0\% & 0.0\% \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+表中的一致性指交换两个回答的顺序后，裁判仍然保持相同偏好的比例。Claude-v1 在默认提示下只有 23.8\% 的情况保持一致，75.0\% 的情况偏向第一个回答；GPT-4 的一致性最高，约为 65\% 到 66\%，但仍有约三成情况偏向第一个回答。讲者据此指出，回答是 A 还是 B 本身就会导致判断不一致，随后出现了一系列论文，分别识别顺序偏差、长度偏差等与质量无关的干扰信号。他也提到，抑制这类偏差的办法可以很简单：构造一批问答数据，对同一问题打乱应当偏好的顺序，用数据逐步纠正这种行为。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.92\textwidth]{figures/fig_37_mtbench_categories.jpg}
+\caption{按问题类别比较模型的胜率，用于考察语言模型裁判在写作、角色扮演、推理、数学、编程等类别上与人类判断的一致性。\vtag}
+\end{figure}
+\srcnote{00:55:51--00:56:12}
+
+讲者还提到，Chatbot Arena 建立了一个面向公众的平台，用户会提出各种各样的问题，因此可以按类别考察裁判与人类的一致性和自身的稳定性，例如编程、数学、信息抽取类问题。他认为，今天看来裁判能在不同类别上泛化似乎理所当然，但当时人们对这种迁移并不那么有信心。
+
+\subsection{Prometheus：训练开源的细则评分模型}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.92\textwidth]{figures/fig_38_prometheus_motivation.jpg}
+\caption{Prometheus 的动机：能否训练一个开源模型，按评分细则进行评判，而不是依赖 GPT-4？\vtag}
+\end{figure}
+\srcnote{00:56:57--00:57:36}
+
+Prometheus（Kim 等人，ICLR 2024）问：能否训练一个开源模型，按评分细则进行评判，而不依赖 GPT-4？讲者说明，此前 OpenAI 的相关工作围绕 GPT-3 系列模型，并非开源；这篇论文给出了一个清晰的配方和具体资源，把前面看到的奖励模型训练流程落实下来，让模型具备按用户定义的评分细则做细粒度评估的能力。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.92\textwidth]{figures/fig_39_prometheus_method.jpg}
+\caption{方法：在 Feedback Collection（1K 条评分细则、20K 条指令、100K 条 GPT-4 反馈）上微调 Llama-2-Chat-13B；输入包含评分细则和参考答案。\vtag}
+\end{figure}
+\srcnote{00:57:54--00:58:03}
+
+方法是在 Feedback Collection 上微调 Llama-2-Chat-13B。该数据集包含 1K 条评分细则、20K 条指令和 100K 条 GPT-4 反馈，模型的输入包含评分细则和参考答案。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.92\textwidth]{figures/fig_40_prometheus_findings.jpg}
+\caption{结果：在 45 条自定义评分细则上，Prometheus 与人类的 Pearson 相关为 0.897，与 GPT-4（0.882）相当，远高于 GPT-3.5（0.392）。\vtag}
+\end{figure}
+\srcnote{00:58:06--00:58:36}
+
+在 45 条自定义评分细则上，Prometheus 与人类的 Pearson 相关为 0.897，与 GPT-4 的 0.882 相当，远高于 GPT-3.5 的 0.392。讲者解释，幻灯片中的热图每个方格表示裁判在某个数据集上与人类评分的相关程度；作为一篇建模论文，它要说明的是模型与当时的先进水平相当，并且训练方法能推广到不同的指令遵循基准，而不是只适合某一个数据集。
+
+\subsection{评分细则的两种问法：逐点与成对}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.92\textwidth]{figures/fig_41_pointwise_vs_pairwise.jpg}
+\caption{向裁判提问的两种方式：“这个有多好？”或“哪个更好？”。示例提示是“向一个 10 岁孩子解释为什么天空是蓝色的”，给出两个回答；逐点方式分别打分，成对方式直接比较。\vtag}
+\end{figure}
+\srcnote{00:59:03--00:59:27}
+
+幻灯片用一个例子展示评分细则的两种问法。提示是“向一个 10 岁孩子解释为什么天空是蓝色的”。回答 A 说阳光照射空气分子，较短的波长发生更强的瑞利散射，散射强度大约与波长的四次方成反比；回答 B 说阳光混合了所有颜色，空气把蓝光向四周散射得最多，所以蓝色从天空各处进入眼睛。逐点方式让裁判分别给两个回答打分，再比较分数；成对方式让裁判直接判断哪个更好。
+
+讲者表示，至少他还没有看到哪篇论文清楚地证明其中一种更好。人们提出这些不同的评分方式，主要是为了说明下游训练目标能够接受以多种形式呈现的偏好，无论是分数还是偏好选择。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.92\textwidth]{figures/fig_42_phase2_summary.jpg}
+\caption{第二阶段小结：从人类偏好中学习裁判（摘要学习、InstructGPT），提示式 LM 代替人工评分者（MT-bench 与 Chatbot Arena），让裁判更好、更可信（Prometheus）。\vtag}
+\end{figure}
+\srcnote{01:00:00--01:00:06}
+
+\subsection{本章小结}
+
+第二阶段表明，人类偏好既可以被学习成奖励模型，也可以由提示式语言模型直接模拟。从人类反馈学习摘要和 InstructGPT 说明，用偏好数据训练的奖励模型可以代替人进入训练循环，让较小的模型生成更受偏好的输出；MT-bench 与 Chatbot Arena 说明，GPT-4 作为裁判与人类的一致率可以达到人类之间的水平，但也暴露了位置、冗长和自我增强偏差；Prometheus 说明，开源模型经过细则数据微调后，也能达到与 GPT-4 相当的评分相关性。这些工作大多围绕单轮或对话式的文本输出。下一节进入第三阶段：当模型产出的是行动和轨迹时，裁判该怎样工作。
+
+\section{第三阶段：评判智能体的行动}
+\label{sec:phase3}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.92\textwidth]{figures/fig_43_phase3_questions.jpg}
+\caption{第三阶段：LM 能否评判智能体的行动及其影响，而不只是它说的话？三个问题：能否判断轨迹是否成功；裁判能否像智能体一样自己检查环境；与人类专家相比有多可靠。\vtag}
+\end{figure}
+\srcnote{01:00:21--01:00:51}
+
+第二阶段的研究以单轮对话为中心。第三阶段提出的问题是：语言模型能否评判智能体的行动及其影响，而不只是评判它说出的话？幻灯片列出三个问题：语言模型能否判断智能体的轨迹是否成功；裁判能否像智能体一样，自己检查环境；与人类专家相比，这些裁判有多可靠。与第二阶段一样，同一个裁判既可以给智能体打分（评估），也可以给它奖励（训练）。
+
+\begin{knowledgebox}{为什么让裁判也成为智能体}
+讲者的理由是：智能体产出的网站、游戏或代码库往往无法整体放进上下文，而且常常没有可对照的源代码。让裁判像智能体一样点击、浏览、搜索和检查轨迹，就能直接根据产物的行为作出判断。
+\end{knowledgebox}
+
+讲者用一个例子说明动机。假设让语言模型复刻一个 Minecraft 游戏，并要评价复刻得好不好。如果把整个游戏的代码或可运行产物全部放进上下文再要求打分，这很困难。既然语言模型在解决问题时可以作为智能体行动，为什么不让它在评分时也作为智能体行动？对于游戏开发，裁判智能体可以点击按钮、切换界面，检查按钮是否有效、画面是否美观、不同的按键组合是否正常。许多数字产物都适合这种评分方式。
+
+讲者还指出一个区别：此前的评分多针对环境的最终状态，现在也开始针对轨迹，也就是解决问题的过程本身。
+
+\subsection{WebVoyager：用视觉语言模型评判网页轨迹}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.92\textwidth]{figures/fig_44_webvoyager_motivation.jpg}
+\caption{WebVoyager 的动机：真实网站没有答案库或可核对的数据库，能否让 VLM 查看智能体做了什么，并判断它是否成功？\vtag}
+\end{figure}
+\srcnote{01:03:12--01:03:33}
+
+WebVoyager（He 等人，ACL 2024）是较早在网页任务上研究这一问题的工作。讲者用复刻 airbnb.com 的假想任务解释难点：如果拥有 Airbnb 的源代码，就可以根据参考代码生成单元测试，再测试模型的解法；但我们并没有源代码，只能看到网站这个面向公众的产物。他描述的一种思路是让语言模型在网站上执行一系列操作，这条操作轨迹本身就可以在试图复刻网站的模型解法上重放，从而替代对原始源代码的依赖。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.92\textwidth]{figures/fig_45_webvoyager_method.jpg}
+\caption{方法：保存智能体导航过程的截图，再让 GPT-4V 评判轨迹和最终答案；同时由人工评估同样的任务，以检验裁判。\vtag}
+\end{figure}
+\srcnote{01:05:06--01:05:27}
+
+方法上，WebVoyager 与此前的 WebArena 类似：网页这种界面对语言模型并不天然友好，因此先给页面上可交互的元素加上边框和编号，再连同截图一起交给智能体，使它能够在网页上导航。评估时保存智能体导航过程的截图，记录它点击了哪里、从哪个页面走到哪个页面，然后让 GPT-4V 查看轨迹和最终答案并作出判断；同时由人工评估同样的任务，用来检验裁判。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.92\textwidth]{figures/fig_46_webvoyager_findings.jpg}
+\caption{结果：WebVoyager 在真实网站上的成功率为 59.1\%（纯文本方法为 40.1\%），GPT-4V 裁判给出的分数整体上接近人工标注（57.1\%），但个别网站可能相差 10 个百分点以上。\vtag}
+\end{figure}
+\srcnote{01:06:03--01:06:09}
+
+结果显示，WebVoyager 在真实网站上的成功率为 59.1\%，纯文本方法为 40.1\%；GPT-4V 裁判给出的分数整体上接近人工标注的 57.1\%，但个别网站上可能相差 10 个百分点以上。讲者建议关注论文中的消融实验：给裁判提供全部工具、截图和完整轨迹，或者只提供不含视觉信息的部分内容，或者更换裁判模型，都会影响评分结果。他认为，这说明在用智能体做评分时，需要考虑从任务的运行记录中把哪些产物交给模型来打分。
+
+\begin{knowledgebox}{官方幻灯片补充：WebVoyager 裁判与人工的一致率}
+官方幻灯片第 59 页进一步给出：GPT-4V 裁判与人工的一致率为 85.3\%（$\kappa = 0.70$），这使得真实网站上的评估可以扩展到更大的规模。课堂录像中，讲者在展示上一页结果后说“这里的一致性很高”，随后转入下一项工作；第三阶段小结页也写到，读取截图的 VLM 与人类的一致率约为 85\%。
+\end{knowledgebox}
+
+\subsection{数字智能体的自主评估}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.92\textwidth]{figures/fig_47_autonomous_eval_motivation.jpg}
+\caption{数字智能体的自主评估：网页和设备智能体只能由人工编写的基准检查来评分，能否让模型评判轨迹，并用评判结果改进智能体？\vtag}
+\end{figure}
+\srcnote{01:06:57--01:07:21}
+
+Pan 等人的《Autonomous Evaluation and Refinement of Digital Agents》（COLM 2024）把问题从网页扩展到计算机使用。讲者指出，像 OSWorld 这样的基准，其验证全部由人工编写。这项工作假设不再有人工编写的验证，而是直接查看轨迹，判断轨迹在哪里失败，并把这个判断作为奖励信号传回去，改进上游模型。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.92\textwidth]{figures/fig_48_autonomous_eval_method.jpg}
+\caption{方法：视觉语言评估器读取指令和智能体轨迹的截图，输出成功或失败。\vtag}
+\end{figure}
+\srcnote{01:09:09--01:09:33}
+
+方法是让视觉语言评估器读取指令和智能体轨迹的截图，输出成功或失败。讲者介绍了两种提供判断的方式。第一种是“先描述、再推理”：由于语言模型不具备视觉理解能力，先用一个较弱的视觉语言模型为截图生成文字描述，再由语言模型根据这些文字描述推理智能体是否成功。第二种是直接使用一个很强的视觉模型评估轨迹。幻灯片中的例子是：用户意图是在合并请求下发布“LGTM”，尽管任务提前结束，评估器仍然正确地判断任务执行成功。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.92\textwidth]{figures/fig_49_autonomous_eval_prompt.jpg}
+\caption{评估器的提示示例：左侧是 WebArena 中查询 VLM 评估器的提示，右侧是 iOS 持久评估中查询 LM 推理器的系统提示与用户提示，要求先给出推理，再给出成功或失败的状态。\vtag}
+\end{figure}
+\srcnote{01:10:00--01:10:03}
+
+提示示例显示了评估器的输入结构：系统提示说明任务是根据用户意图、动作历史、最终状态和智能体的回答判断任务是否完成，并区分信息查询、网页导航和内容修改三类任务；用户提示给出意图、动作历史和前后状态；输出要求先写出推理过程，再给出成功或失败。
+
+讲者提到一个值得留意的发现：模型在没有专门训练的情况下，并不特别擅长根据轨迹判断任务是否成功，这类轨迹判断的效果起初不如预期。由于时间紧张，他说会跳过部分图示。
+
+\begin{knowledgebox}{官方幻灯片补充：自主评估的结果}
+官方幻灯片第 63 页给出这项工作的结果：评估器与基准自带的标准评判之间的一致率为 74.4\% 到 92.9\%；把评估结果作为奖励使用时，WebArena 智能体相对提升 29\%，iOS 智能体提升约 75\%。第三阶段小结页也引用了这组数字：与标准检查的一致率为 74\% 到 93\%，用于训练时在 WebArena 上提升 29\%。
+\end{knowledgebox}
+
+\subsection{Agent-as-a-Judge：让裁判成为智能体}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.92\textwidth]{figures/fig_50_agent_as_judge_motivation.jpg}
+\caption{Agent-as-a-Judge 的动机：智能体产出的是工作区，而不只是答案；裁判能否也是一个智能体？\vtag}
+\end{figure}
+\srcnote{01:10:03--01:10:15}
+
+Zhuge 等人的《Agent-as-a-Judge: Evaluate Agents with Agents》（ICML 2025）进一步问：智能体产出的是整个工作区，而不只是一个答案，那么裁判能否也是一个智能体？讲者说，这项工作不只针对网页或图形界面，也针对编程等适合交给智能体处理的领域。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.92\textwidth]{figures/fig_51_agent_as_judge_method.jpg}
+\caption{方法：DevAI 包含 55 个 AI 开发任务和 365 条层级化要求；裁判智能体探索工作区（定位、阅读、搜索、检查轨迹）来完成验证。\vtag}
+\end{figure}
+\srcnote{01:10:18--01:10:27}
+
+为了展示这种用法，作者构建了 DevAI 数据集，包含 55 个 AI 开发任务和 365 条层级化要求。裁判智能体通过探索工作区来验证：定位文件、阅读内容、搜索，并检查轨迹。讲者指出，每个查询都附带一串评分要求。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.92\textwidth]{figures/fig_52_agent_as_judge_findings.jpg}
+\caption{结果：Agent-as-a-Judge 与人类专家的一致率约为 90\%，而 LLM 作为裁判约为 70\%；与三位专家组成的评审组相比，时间和成本减少约 97\%。\vtag}
+\end{figure}
+\srcnote{01:10:30--01:10:45}
+
+结果显示，Agent-as-a-Judge 与人类专家的一致率约为 90\%，而普通的 LLM 作为裁判约为 70\%；与三位专家组成的评审组相比，时间和成本减少约 97\%。讲者概括说，这些论文通常都会展示新的裁判优于此前的方法、与人类偏好一致，同时也存在一些一致性和偏差问题。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.92\textwidth]{figures/fig_53_phase3_summary.jpg}
+\caption{第三阶段小结：读取截图的 VLM 与人类的一致率约为 85\%，与标准检查的一致率为 74\%–93\%；让裁判探索工作区，使与专家的一致率从约 70\% 提升到约 90\%。\vtag}
+\end{figure}
+\srcnote{01:10:48--01:10:57}
+
+第三阶段小结把结果对应回开头的问题。关于能否判断轨迹是否成功：WebVoyager 中读取截图的 VLM 与人类的一致率约为 85\%，自主评估中与标准检查的一致率为 74\% 到 93\%。关于裁判能否像智能体一样检查环境：Agent-as-a-Judge 让裁判探索工作区，使与专家的一致率从约 70\% 提升到约 90\%。官方幻灯片第 68 页还回答了可靠性问题：这些裁判足以用于训练（Pan 等人的工作在 WebArena 上提升 29\%），但在某些子集上会偏差 10 个百分点以上（WebVoyager 中各网站之间的差距）。
+
+\subsection{本章小结}
+
+第三阶段把裁判的对象从文本扩展到行动、环境和轨迹。WebVoyager 表明，视觉语言模型可以根据截图判断网页智能体是否成功，整体上接近人工标注，但在个别网站上会有明显偏差；自主评估表明，模型对轨迹的判断可以作为奖励改进智能体，但模型并非天然擅长判断轨迹成败；Agent-as-a-Judge 表明，让裁判像智能体一样探索工作区，可以明显提高与专家的一致率。这些结果都依赖“与人类一致”作为标准，而模型裁判本身存在系统性偏差。下一节讨论这些偏差，以及怎样构建贴近人类判断的裁判。
+
+\section{偏差与判断验证}
+\label{sec:bias}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.92\textwidth]{figures/fig_54_bias_questions.jpg}
+\caption{偏差与判断验证：LM 裁判可能受回答顺序影响，也可能受回答长度影响；怎样为自己的任务构建一个与人类判断一致的裁判？\vtag}
+\end{figure}
+\srcnote{01:11:03--01:11:24}
+
+讲者把这一部分与奖励模型联系起来：构建奖励模型时，必须确认它是因为正确的理由给出奖励。本节看两个案例：裁判可能受回答顺序影响，也可能受回答长度影响；然后讨论怎样为自己的任务构建一个与人类判断一致的裁判。
+
+\subsection{位置偏差：LLMs Are Not Fair Evaluators}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.92\textwidth]{figures/fig_55_position_bias_motivation.jpg}
+\caption{LLMs Are Not Fair Evaluators 的动机：当裁判比较两个回答时，哪个先出现是否会影响判断？\vtag}
+\end{figure}
+\srcnote{01:11:27--01:11:30}
+
+Wang 等人的《Large Language Models are not Fair Evaluators》（ACL 2024）直接研究位置偏差：当裁判比较两个回答时，哪个回答先出现是否会影响判断？讲者说明，做法很简单，就是交换两个回答的顺序，检查模型是否保持一致；论文发现模型并不一致，并提出了让它们更一致的方法。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.80\textwidth]{figures/fig_56_position_bias_method.jpg}
+\caption{校准框架包含三种策略：多重证据校准，要求评估模型在给出评分前生成多条评估证据；平衡位置校准，汇总不同顺序下的结果；人在回路校准，衡量每个样本的平衡位置多样性熵，并在需要时寻求人工帮助。\vtag}
+\end{figure}
+\srcnote{01:11:48--01:12:00}
+
+幻灯片展示了论文提出的校准框架，包含三种策略：
+\begin{itemize}
+  \item 多重证据校准（Multiple Evidence Calibration）：要求评估模型在给出评分之前生成多条评估证据；
+  \item 平衡位置校准（Balanced Position Calibration）：汇总不同回答顺序下的评估结果，得到最终分数；
+  \item 人在回路校准（Human-in-the-Loop Calibration）：引入平衡位置多样性熵，衡量每个样本在不同顺序下判断的差异，并在需要时寻求人工帮助。
+\end{itemize}
+需要注意，这一页以及下一页幻灯片的副标题沿用了 Agent-as-a-Judge 一页的文字（关于 DevAI 的描述），与页面正文不符；正文和论文图示讨论的是位置偏差的校准。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.92\textwidth]{figures/fig_57_position_bias_findings.jpg}
+\caption{不同评估者与方法的准确率、Kappa 和成本。GPT-4 直接评估的准确率为 52.7\%，组合三种校准后为 73.8\%；ChatGPT 直接评估为 44.4\%，组合三种校准后为 71.3\%。\vtag}
+\end{figure}
+\srcnote{01:12:03--01:12:03}
+
+\begin{table}[H]
+\centering
+\caption{位置偏差校准的效果（据课堂幻灯片中的论文表格，节选）}
+\label{tab:calibration}
+\begin{tabular}{llrrr}
+\toprule
+评估者 & 方法 & 准确率 & Kappa & 成本 \\
+\midrule
+人类平均 & -- & 71.7\% & 0.54 & \$30.0 \\
+GPT-4 & 直接评估 & 52.7\% & 0.24 & \$2.00 \\
+GPT-4 & MEC（$k=3$）+ BPC（$k=3$）+ HITLC（$\beta=20\%$） & 73.8\% & 0.56 & \$23.1 \\
+ChatGPT & 直接评估 & 44.4\% & 0.06 & \$0.10 \\
+ChatGPT & MEC（$k=3$）+ BPC（$k=3$）+ HITLC（$\beta=20\%$） & 71.3\% & 0.52 & \$18.3 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{warningbox}{位置偏差不能靠增加样本抵消}
+位置偏差是方向固定的误差：裁判倾向于选择某个位置的回答，交换顺序后偏好可能随之改变。由于误差总是偏向同一方向，增加评估样本不会让它相互抵消，需要交换顺序并汇总结果等校准手段。
+\end{warningbox}
+
+表格显示，GPT-4 直接评估的准确率为 52.7\%，Kappa 为 0.24；组合三种校准后，准确率升至 73.8\%，Kappa 升至 0.56，略高于人类平均的 71.7\% 和 0.54，但成本从 2.00 美元上升到 23.1 美元。ChatGPT 直接评估的准确率为 44.4\%，组合校准后为 71.3\%。校准提高了与人类判断的一致性，但也引入了额外成本，其中人在回路校准需要人工参与。
+
+\subsection{长度偏差：Length-Controlled AlpacaEval}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.92\textwidth]{figures/fig_58_length_bias_motivation.jpg}
+\caption{Length-Controlled AlpacaEval 的动机：LLM 裁判偏爱更长的回答，模型也学会了利用这一点；能否在事后去除一个已知的偏差？\vtag}
+\end{figure}
+\srcnote{01:12:06--01:12:24}
+
+讲者回顾，AlpacaEval 用 GPT-4 等模型代替人工担任裁判，从而实现指令遵循的自动评估。后续工作（Dubois 等人，COLM 2024）发现，如果不限制输出长度，裁判会偏向更长的完成结果，认为更长的回答更好。对于摘要这类任务，这显然不是想要的性质，而且模型也会学会利用这一点。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.92\textwidth]{figures/fig_59_length_control_method.jpg}
+\caption{方法：拟合一个回归模型，根据模型、指令和长度差预测裁判的偏好，然后询问如果长度相同，裁判会偏好哪一方。\vtag}
+\end{figure}
+\srcnote{01:13:00--01:13:12}
+
+方法是拟合一个回归模型，用模型、指令和长度差来预测裁判的偏好，然后询问：如果两个回答长度相同，裁判会偏好哪一方？幻灯片给出的逻辑回归模型为：
+\[
+\begin{aligned}
+q_{\theta,\phi,\psi}(y = 1 \mid z_m, z_b, m, b, x) := \operatorname{logistic}\!\Big(&\theta_m - \theta_b \\
+&+ \phi_{m,b}\cdot \tanh\!\left(\frac{\operatorname{len}(z_m) - \operatorname{len}(z_b)}{\operatorname{std}(\operatorname{len}(z_m) - \operatorname{len}(z_b))}\right) \\
+&+ (\psi_m - \psi_b)\,\gamma_x\Big)
+\end{aligned}
+\]
+\begin{itemize}
+  \item $q$：裁判偏好模型 $m$ 的输出而非基线 $b$ 的输出的概率；
+  \item $z_m, z_b$：模型 $m$ 与基线 $b$ 对指令 $x$ 的输出；
+  \item $\theta_m - \theta_b$：模型项，表示两个模型本身的质量差异；
+  \item $\phi_{m,b}$：长度项的系数，作用于标准化后的长度差经 $\tanh$ 压缩后的值；
+  \item $\operatorname{len}(\cdot)$：输出长度，$\operatorname{std}$ 表示长度差的标准差；
+  \item $(\psi_m - \psi_b)\,\gamma_x$：指令项，表示指令 $x$ 对两个模型相对表现的影响。
+\end{itemize}
+把长度差设为零，长度项消失，剩下的就是在长度相同的条件下裁判的偏好，这就是长度控制胜率。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.92\textwidth]{figures/fig_60_length_control_findings.jpg}
+\caption{结果：长度控制后更难通过冗长来操纵评分，与 Chatbot Arena 的 Spearman 相关从 0.94 上升到 0.98。\vtag}
+\end{figure}
+\srcnote{01:13:15--01:13:36}
+
+讲者说明，在原始 AlpacaEval 设置下，冗长的完成结果总是比简洁的得分更高，这是裁判偏向更长回答的证据；控制长度之后，分数变得更加均衡。长度控制后，评分更难通过冗长来操纵，与 Chatbot Arena 的 Spearman 相关从 0.94 上升到 0.98。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.92\textwidth]{figures/fig_61_length_control_table.jpg}
+\caption{不同胜率计算方法的比较：长度控制胜率与 Chatbot Arena 的相关性最高、可操纵性最低，同时对对抗性攻击仍相对稳健。\vtag}
+\end{figure}
+\srcnote{01:13:39--01:13:39}
+
+\begin{table}[H]
+\centering
+\caption{胜率计算方法的比较（据课堂幻灯片中的论文表格）}
+\label{tab:lc}
+\small
+\begin{tabular}{lrrr}
+\toprule
+方法 & Chatbot Arena 相关（越高越好） & 可操纵性（越低越好） & 对抗性胜率增益（越低越好） \\
+\midrule
+胜率 & 0.94 & 26\% & 0.0 \\
+长度控制 & 0.98 & 10\% & 8.5 \\
+长度归一化 & 0.96 & 15\% & 3.6 \\
+长度平衡 & 0.95 & 15\% & 40.8 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+表格比较了四种方法。长度控制胜率与 Chatbot Arena 的相关性最高（0.98），可操纵性最低（10\%），对抗性胜率增益为 8.5；原始胜率的可操纵性为 26\%，但对抗性胜率增益为 0.0。长度平衡的对抗性胜率增益高达 40.8，说明去除一种偏差的方法本身也可能带来新的弱点。
+
+\subsection{AutoMetrics：用少量人类标签构建裁判}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.92\textwidth]{figures/fig_62_autometrics_motivation.jpg}
+\caption{AutoMetrics 的动机：真实用户反馈是黄金标准，但对新任务来说很稀缺；能否用少量人类标签得到一个与他们判断一致的裁判？\vtag}
+\end{figure}
+\srcnote{01:13:42--01:14:30}
+
+AutoMetrics（Ryan 等人，ICLR 2026）是课程团队成员 Michael Ryan 的工作。讲者介绍，对于一些开放式文本任务，评分并不需要专家；但对于新任务，收集大量人类偏好比较的成本很高。AutoMetrics 因此研究：能否用少量人类标签，快速构建一个模拟这些判断的裁判。讲者把它理解为针对特定任务和特定人类评分人群，快速生成定制化指标。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.92\textwidth]{figures/fig_63_autometrics_method.jpg}
+\caption{方法：从 48 个已有指标（MetricBank）和自动生成的 LLM 裁判标准中得到候选指标，再对人类标签拟合回归，挑选并加权这些指标。\vtag}
+\end{figure}
+\srcnote{01:14:45--01:15:06}
+
+方法是：候选指标来自 48 个已有指标组成的 MetricBank，以及自动生成的 LLM 裁判标准；然后对人类标签拟合回归，从候选中挑选指标并确定权重。这样得到的裁判是若干指标的加权组合，其权重由少量人类标签决定。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.92\textwidth]{figures/fig_64_autometrics_findings.jpg}
+\caption{结果：AutoMetrics 与人类评分的 Kendall 相关比 LLM 作为裁判高 33.4\%，只需不到 100 个标签；它既可以作为代理奖励，也可以作为可验证奖励。\vtag}
+\end{figure}
+\srcnote{01:15:39--01:15:39}
+
+结果显示，AutoMetrics 与人类评分的 Kendall 相关比 LLM 作为裁判高 33.4\%，而且只需要不到 100 个人类标签；它既可以作为代理奖励，也可以作为可验证的奖励。幻灯片表格把任务分为分布内任务（SimpEval、HelpSteer2）和分布外任务（EvalGen、RealHumanEval、CoGym），并在 GPT-4o-mini 和 Qwen-3-32B 两种骨干上比较 LLM 裁判、DnA Eval 和 AutoMetrics。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.92\textwidth]{figures/fig_65_bias_summary.jpg}
+\caption{偏差小结：位置、长度、自我偏好等误差总是偏向同一方向，因此增加样本不会抵消它们；Wang 等人（2023）研究位置偏差，长度控制 AlpacaEval 处理长度偏差；AutoMetrics 用少量人类标签构建并检验裁判。\vtag}
+\end{figure}
+\srcnote{01:15:42--01:15:42}
+
+偏差小结指出一个关键性质：位置、长度、自我偏好这类误差总是偏向同一方向，所以增加样本数量不会把它们抵消掉。位置偏差可以参考 Wang 等人 2023 年的工作，长度偏差可以用长度控制的 AlpacaEval 处理；而对于自己的任务，AutoMetrics 提供了一条用少量人类标签构建并检验裁判的路径。
+
+\subsection{本章小结}
+
+语言模型裁判的偏差往往是系统性的：交换顺序会改变判断，更长的回答更容易得到高分，模型可能偏好自己的输出。由于这些误差方向固定，靠增加样本并不能消除。应对方法包括交换顺序并汇总结果的位置校准、在回归中控制长度差的长度控制胜率，以及用少量人类标签挑选和加权指标的 AutoMetrics。它们的共同思路是：先找出偏差的来源，再用人类判断作为参照来校正。最后一个问题与裁判无关：同一个任务多次运行的结果怎样汇总。
+
+\section{处理非确定性：pass@k 与 pass\texorpdfstring{$^k$}{ᵏ}}
+\label{sec:nondeterminism}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.92\textwidth]{figures/fig_66_nondeterminism_recall.jpg}
+\caption{回顾：五次运行得到失败、成功、失败、失败、成功时，平均值、至少一次和每次都成功三种报告方式及其掩盖的信息。\vtag}
+\end{figure}
+\srcnote{01:15:48--01:16:00}
+
+最后一部分回到开头提出的问题：同一个任务运行多次，结果有成有败，应当怎样报告？讲者提醒，这一部分与语言模型作为裁判相对独立。
+
+\subsection{pass@k：至少一次成功}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.92\textwidth]{figures/fig_67_pass_at_k.jpg}
+\caption{pass@k 由 HumanEval（Chen 等人，2023）引入，表示 k 次独立解题尝试中至少有一次成功的概率。示例中 5 次试验有 2 次通过，pass@3 为 90\%。\vtag}
+\end{figure}
+\srcnote{01:16:03--01:16:39}
+
+pass@$k$ 在 HumanEval（Chen 等人，2023）中被明确提出，定义为 $k$ 次独立解题尝试中至少有一次成功的概率。幻灯片引用了论文的做法：每个任务生成 $n \ge k$ 个样本（论文中 $n = 200$，$k \le 100$），统计通过单元测试的正确样本数 $c \le n$，再计算无偏估计：
+\[
+\operatorname{pass@}k := \mathbb{E}_{\text{Problems}}\left[1 - \frac{\binom{n-c}{k}}{\binom{n}{k}}\right]
+\]
+\begin{itemize}
+  \item $n$：每个任务实际运行的试验次数；
+  \item $c$：其中通过的次数；
+  \item $k$：允许的尝试次数，由评估者选择；
+  \item $\binom{n}{k}$：从 $n$ 次试验中任取 $k$ 次的组合数；
+  \item $\binom{n-c}{k}$：从 $n-c$ 次失败试验中任取 $k$ 次的组合数，即取出的 $k$ 次全部失败的组合数。
+\end{itemize}
+幻灯片的例子是 5 次试验中有 2 次通过，计算 pass@3。从 5 次中取 3 次共有 $\binom{5}{3} = 10$ 种组合，其中 9 种至少包含一次通过，所以
+\[
+\operatorname{pass@}3 = 1 - \frac{\binom{3}{3}}{\binom{5}{3}} = 1 - \frac{1}{10} = 90\%.
+\]
+讲者解释，使用组合数的原因是让指标的计算与试验的顺序无关。他也建议，如果作业中的任务本身很难，而你只关心模型能否至少通过一次，pass@$k$ 适合作为主要指标。
+
+\subsection{pass\textasciicircum k：每次都成功}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.92\textwidth]{figures/fig_68_pass_hat_k.jpg}
+\caption{pass\textasciicircum k 由 \texorpdfstring{$\tau$}{τ}-bench（Yao 等人，2024）引入，表示从 n 次试验中任取 k 次的所有组合里，全部通过的组合所占的比例。示例中 5 次试验有 3 次通过，pass\textasciicircum 2 为 30\%。\vtag}
+\end{figure}
+\srcnote{01:17:48--01:18:15}
+
+pass$^k$（读作 pass hat $k$）由 $\tau$-bench（Yao 等人，2024）引入。幻灯片引用论文的说明：对于需要可靠性和一致性的真实世界智能体任务，例如客服，论文提出新指标 pass$^k$，定义为所有 $k$ 次独立同分布的任务试验都成功的概率，并在任务上取平均。若一个任务运行 $n$ 次，其中 $c$ 次成功，则无偏估计为：
+\[
+\operatorname{pass}^{k} = \mathbb{E}_{\text{task}}\left[\binom{c}{k} \Big/ \binom{n}{k}\right]
+\]
+\begin{itemize}
+  \item $n$：任务运行的试验次数；
+  \item $c$：其中成功的次数；
+  \item $k$：要求全部成功的尝试次数；
+  \item $\binom{c}{k}$：从 $c$ 次成功试验中任取 $k$ 次的组合数，即取出的 $k$ 次全部成功的组合数。
+\end{itemize}
+幻灯片的例子是 5 次试验中有 3 次通过，计算 pass$^2$。从 5 次中取 2 次共有 $\binom{5}{2} = 10$ 种组合，其中 3 种全部通过，所以
+\[
+\operatorname{pass}^{2} = \frac{\binom{3}{2}}{\binom{5}{2}} = \frac{3}{10} = 30\%.
+\]
+讲者把 pass$^k$ 描述为 pass@$k$ 的另一面：pass@$k$ 关心至少成功一次，pass$^k$ 关心每次都成功。在开头提到的曲线中，如果模型解决某任务的概率为 10\%，随着尝试次数增加，pass@$k$ 会逐渐升高，而 pass$^k$ 会逐渐降低。
+
+\subsection{为什么不只报告平均值}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.92\textwidth]{figures/fig_69_same_average_different.jpg}
+\caption{两个智能体的平均成功率相同，行为却完全不同。A 在每个任务上都像抛硬币，pass@2 为 83\%、pass\textasciicircum 2 为 17\%；B 有两个任务总是成功、两个任务从不成功，pass@2 和 pass\textasciicircum 2 都是 50\%。\vtag}
+\end{figure}
+\srcnote{01:18:18--01:18:36}
+
+\begin{table}[H]
+\centering
+\caption{平均成功率相同的两个智能体（据课堂幻灯片）}
+\label{tab:avg}
+\begin{tabular}{lrrr}
+\toprule
+智能体 & 平均 & pass@2 & pass$^2$ \\
+\midrule
+A & 50\% & 83\% & 17\% \\
+B & 50\% & 50\% & 50\% \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+幻灯片用四个任务、每个任务四次试验说明问题。智能体 A 在每个任务上的四次试验都是两次成功、两次失败，像抛硬币一样；智能体 B 在任务 1 和任务 2 上四次全部成功，在任务 3 和任务 4 上四次全部失败。两者的平均成功率都是 50\%，但 A 的 pass@2 为 83\%、pass$^2$ 为 17\%，B 的两项都是 50\%。幻灯片的解读是：对 A 来说，重试帮助很大，但不能指望任何一次单独的运行；对 B 来说，重试没有帮助，但它能解决的任务每次都能解决。讲者联系作业说明，即使只设计一个任务，多次运行的结果也可能呈现不同的模式；如果构建包含多个任务的基准，只报告平均值会让行为完全不同的智能体看起来一样。
+
+\subsection{应该使用哪一个}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.92\textwidth]{figures/fig_70_which_metric.jpg}
+\caption{选择取决于智能体的使用方式：可以重试并由检查挑出胜者时用 pass@k；每次尝试都会到达用户或改变世界时用 pass\textasciicircum k。无论哪种情况，都应报告 k 和试验次数 n。\vtag}
+\end{figure}
+\srcnote{01:19:15--01:19:27}
+
+\begin{table}[H]
+\centering
+\caption{pass@k 与 pass\textasciicircum k 的适用场景（据课堂幻灯片）}
+\label{tab:which}
+\small
+\begin{tabular}{p{2cm}p{5.6cm}p{6.2cm}}
+\toprule
+指标 & 适用条件 & 例子 \\
+\midrule
+pass@$k$ & 可以重试，并且有检查能挑出胜者 & 带测试的编程：采样 $k$ 个补丁，保留一个通过的；研究或搜索：找到任何一个正确答案即可 \\
+pass$^k$ & 每次尝试都会到达用户或改变世界 & 客服：每位顾客只有一次机会；一般而言，智能体执行真实操作（购买、发送邮件）时 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{importantbox}{报告多次运行结果的检查项}
+先确定使用场景：如果可以重试并由检查挑出成功结果，报告 pass@$k$；如果每次尝试都会到达用户或改变世界，报告 pass$^k$。然后同时报告 $k$ 和试验次数 $n$。只报告平均值时，要意识到它无法区分“每次都像抛硬币”和“有些任务总成功、有些任务从不成功”。
+\end{importantbox}
+
+幻灯片最后强调：无论使用哪一个，都要报告 $k$ 和试验次数 $n$；没有 $k$，这个数字就没有意义。讲者在结尾总结：pass@$k$ 适合非常难的数学题这类场景，可以投入大量计算，只关心能否解出一次；pass$^k$ 更关心可靠性。选择哪一个取决于任务，没有绝对正确的选项。
+
+把这一部分与前面的内容联系起来看，非确定性有两个来源。一个是智能体本身：即使温度为零，多轮长程任务的多次运行也可能得到不同结果，这决定了需要多次运行并选择汇总方式。另一个是语言模型裁判：G-Eval 发现同一输入不会每次得到相同分数，因此用概率加权平均来稳定分数；语言模型裁判的非确定性也可以通过多次运行裁判或多次采样来缓解。两者都说明，单次运行或单次评分的结果不宜直接当作最终结论。
+
+\subsection{本章小结}
+
+多次运行的结果需要根据使用场景来汇总。平均值给出每次尝试的期望成功率，但掩盖了结果分布；pass@$k$ 衡量 $k$ 次尝试中至少成功一次的概率，适合可以重试并筛选结果的场景；pass$^k$ 衡量 $k$ 次尝试全部成功的比例，适合每次尝试都会影响用户或真实世界的场景。平均成功率相同的智能体，在这两个指标上可能差别很大，因此报告时必须同时说明 $k$ 和 $n$。
+
+\section{总结与延伸}
+\label{sec:summary}
+
+\subsection{讲者的收束}
+
+讲者在最后把非确定性部分收束为使用场景的选择：pass@$k$ 对应可以大量尝试、只求成功一次的困难任务，pass$^k$ 对应关心可靠性的场景。他预告下周讨论智能体安全，之后会有 SWE-bench 团队成员的客座讲座，以及感恩节后的编程智能体讲座。第三阶段和偏差部分因时间关系讲得较快，部分图示被略过。
+
+\subsection{贯穿全讲的一条线索}
+
+本讲从上一讲的基准三要素出发，把验证拆成三个相互关联的问题：由谁来判断、判断是否可信、多次判断怎样汇总。
+
+第一个问题的答案是三类评分器。代码评分便宜、确定、可扩展，但规定性强、静态、覆盖不全，容易随模型进步而饱和；人工评分灵活细致，却昂贵、不一致、难以重跑；语言模型裁判介于两者之间，可以做精确检查，也可以做开放式偏好判断，但自身非确定、有偏，需要校准。实际评估往往组合使用三者。
+
+第二个问题沿着三个阶段展开。第一阶段证明语言模型评分与人类评分的相关性高于传统文本指标；第二阶段把人类偏好学习成奖励模型，用于评估也用于训练，同时发现了位置、冗长和自我偏好偏差；第三阶段让裁判阅读轨迹，甚至像智能体一样探索工作区，从而提高对智能体行为的判断能力。偏差部分给出的共同原则是：方向固定的误差不会因样本增多而抵消，需要通过交换顺序、控制长度或用少量人类标签校准来处理，并且始终以与人类判断的一致性作为检验标准。
+
+第三个问题说明，评分之后还要决定怎样报告。平均值、pass@$k$ 和 pass$^k$ 分别回答“每次尝试平均多成功”“能否至少成功一次”和“能否每次都成功”，选择取决于智能体重试的结果能否被检查和筛选。
+
+\begin{table}[H]
+\centering
+\caption{三个阶段中裁判的对象、形式与可靠性证据（本讲义整理）}
+\label{tab:phase-compare}
+\small
+\begin{tabular}{p{2.2cm}p{3.2cm}p{3.6cm}p{4.6cm}}
+\toprule
+阶段 & 裁判的对象 & 典型判定形式 & 可靠性证据 \\
+\midrule
+第一阶段 & 生成的文本 & 按标准打 1--5 分，或用生成概率打分 & 与人类评分的相关性高于传统指标 \\
+第二阶段 & 一个或两个回答 & 逐点打分、成对比较、按评分细则打分 & GPT-4 与人类一致率超过 80\%；Prometheus 与人类 Pearson 相关 0.897 \\
+第三阶段 & 轨迹、截图与工作区 & 判断成功或失败，或逐条核对层级化要求 & 与人类或标准检查的一致率约 74\%--93\%；Agent-as-a-Judge 与专家约 90\% \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{本讲义的整理}
+
+从读者的角度看，本讲提供了一套检查验证方案的顺序。先问任务是否有唯一确定的解：如果有，优先使用代码检查，并检查测试是否覆盖了解法空间、是否过度约束实现方式。如果任务需要判断质量、过程或部分得分，再考虑人工或语言模型裁判，并确认裁判与人类判断的一致程度。如果使用语言模型裁判，要检查顺序、长度和自我偏好等偏差，必要时用校准方法或少量人类标签来修正。最后，根据智能体的使用方式选择 pass@$k$、pass$^k$ 或平均值，并报告 $k$ 和 $n$。
+
+这套顺序也揭示了本讲各部分之间的依赖关系。选择评分器决定了误差的来源：代码评分的风险主要是覆盖不全和规定性，人工评分的风险主要是不一致和难以重跑，语言模型裁判的风险主要是非确定性、偏差和校准不足。处理偏差之后，仍然要面对智能体本身的非确定性，因此报告方式的选择是验证流程的最后一步。讲者在动机部分就提出了多次运行怎样报告的问题，并说明它与语言模型作为裁判相对独立；把它放在最后，是因为只有先确定怎样判断一次运行是否成功，讨论怎样汇总多次运行才有意义。
+
+本讲也留下了几个可以继续追问的问题。语言模型裁判偏好自己输出的现象，讲者在课堂上只是点到为止，没有展开相关论文；轨迹判断起初不如预期的原因，课堂上也没有详细分析。对于自己的任务，AutoMetrics 提供了用少量人类标签构建裁判的思路，但需要多少标签、怎样选择标签，仍取决于任务和评分人群。这些问题都可以结合课程列出的阅读材料继续阅读。
+
+还有一个贯穿全讲的检验标准值得单独指出：无论是第一阶段的文本评分、第二阶段的偏好判断，还是第三阶段的轨迹判断，论文都用与人类判断的一致性来证明裁判可用。因此，使用语言模型裁判时，报告它与人类判断的一致率，和报告它给出的分数本身同样必要。偏差部分的校准方法，本质上也是在提高这种一致性。
+
+从工程实践的角度看，本讲的结论可以概括为一句话：验证方案的可靠性取决于评分器是否适合任务、裁判是否经过与人类判断的校准，以及报告方式是否符合智能体的使用场景。任何一环缺失，基准分数都可能高估或低估系统的真实表现。
+
+\subsection{延伸阅读}
+
+课程主页为本讲列出了四份阅读材料：
+\begin{itemize}
+  \item Anthropic，Demystifying evals for AI agents：\href{https://www.anthropic.com/engineering/demystifying-evals-for-ai-agents}{\nolinkurl{anthropic.com/engineering/demystifying-evals-for-ai-agents}}。讨论怎样为 AI 智能体设计评估，可与本讲关于评分器类型、代码评分的局限和多次运行汇总的讨论对照阅读。
+  \item Zheng 等人，Judging LLM-as-a-Judge with MT-Bench and Chatbot Arena（NeurIPS 2023）：\href{https://arxiv.org/abs/2306.05685}{\nolinkurl{arxiv.org/abs/2306.05685}}。对应本讲第二阶段关于提示式裁判能否代替人工评分者的讨论，以及位置、冗长和自我增强偏差。
+  \item Ryan 等人，AutoMetrics: Approximate Human Judgments with Automatically Generated Evaluators：\href{https://arxiv.org/abs/2512.17267}{\nolinkurl{arxiv.org/abs/2512.17267}}。对应本讲偏差与判断验证部分关于用少量人类标签构建裁判的讨论。
+  \item Zhu 等人，AutoLibra：\href{https://openreview.net/forum?id=4BjGVZ7Bxn}{\nolinkurl{openreview.net/forum?id=4BjGVZ7Bxn}}。课程列出的相关阅读，可与本讲关于从反馈中归纳评估标准的讨论一起阅读。
+\end{itemize}
+
+\end{document}

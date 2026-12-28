@@ -1,0 +1,1159 @@
+\documentclass[a4paper]{article}
+
+\IfFileExists{ctex.sty}{
+  \usepackage[fontset=fandol]{ctex}
+}{
+  \usepackage{fontspec}
+  \XeTeXlinebreaklocale "zh"
+  \XeTeXlinebreakskip = 0pt plus 1pt
+  \IfFontExistsTF{Noto Serif CJK SC}{\setmainfont{Noto Serif CJK SC}}{}
+}
+
+\usepackage{amsmath, amssymb}
+\usepackage{graphicx}
+\usepackage[margin=2.5cm]{geometry}
+\emergencystretch=3em
+\usepackage[most]{tcolorbox}
+\usepackage{etoolbox}
+\usepackage{listings}
+\usepackage{hyperref}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{subcaption}
+\usepackage{float}
+\usepackage{tikz}
+
+\newtcolorbox{knowledgebox}[1]{
+    enhanced, colback=blue!5!white, colframe=blue!75!black, colbacktitle=blue!75!black,
+    coltitle=white, fonttitle=\bfseries, title={#1}, attach boxed title to top left={yshift=-2mm, xshift=2mm},
+    boxrule=1pt, sharp corners
+}
+\newtcolorbox{importantbox}[1]{
+    enhanced, colback=yellow!10!white, colframe=yellow!80!black, colbacktitle=yellow!80!black,
+    coltitle=black, fonttitle=\bfseries, title={#1}, sharp corners
+}
+\newtcolorbox{warningbox}[1]{
+    enhanced, colback=red!5!white, colframe=red!75!black, colbacktitle=red!75!black,
+    coltitle=white, fonttitle=\bfseries, title={#1}, sharp corners
+}
+
+\lstset{
+    basicstyle=\ttfamily\small,
+    breaklines=true,
+    frame=single,
+    numbers=left,
+    numberstyle=\tiny\color{gray},
+    captionpos=b,
+    extendedchars=false
+}
+
+\newcommand{\vtag}{\protect\footnotemark}
+\newcommand{\srcnote}[1]{\footnotetext{视频画面时间区间：#1。若为裁剪图，时间区间仍对应原视频画面。}}
+
+\newcommand{\notetitle}{Stanford CS329Z 第 6 讲：\\[4pt] 智能体设计模式与脚手架：\\[4pt] ReAct、CodeAct 及其他}
+\newcommand{\notesubtitle}{Engineering AI Agents · Agent Design Patterns \& Scaffolds · Michael Ryan}
+\newcommand{\noteauthors}{lecture-to-notes}
+\newcommand{\notedate}{2026年12月26日}
+\newcommand{\videochannel}{Stanford Online}
+\newcommand{\videopublishdate}{2026 年秋季学期}
+\newcommand{\videoduration}{01:16:51}
+\newcommand{\videourl}{https://www.youtube.com/watch?v=JC_pLC5EX_w}
+\newcommand{\videocoverpath}{cover.jpg}
+
+
+
+
+
+\begin{document}
+
+\begin{titlepage}
+\centering
+{\Large 课程笔记\par}
+\vspace{1.2cm}
+{\huge\bfseries \notetitle\par}
+\ifdefempty{\notesubtitle}{}{
+\vspace{0.3cm}
+{\large \notesubtitle\par}
+}
+\vspace{0.5cm}
+{\large \noteauthors\par}
+\vspace{0.3cm}
+{\large \notedate\par}
+\vspace{1.0cm}
+\includegraphics[width=0.82\textwidth,height=0.40\textheight,keepaspectratio]{\videocoverpath}\par
+\vfill
+\begin{tcolorbox}[width=0.9\textwidth, colback=black!2!white, colframe=black!60, sharp corners]
+\textbf{视频作者/频道}：\videochannel\par
+\textbf{发布日期}：\videopublishdate\par
+\textbf{视频时长}：\videoduration\par
+\textbf{视频链接}：\href{\videourl}{\nolinkurl{\videourl}}\par
+\textbf{官方讲义}：\href{https://web.stanford.edu/class/cs329z/slides/lecture06.pdf}{\nolinkurl{web.stanford.edu/class/cs329z/slides/lecture06.pdf}}\par
+\textbf{课程主页}：\href{https://cs329z.stanford.edu/}{\nolinkurl{cs329z.stanford.edu}}
+\end{tcolorbox}
+\end{titlepage}
+
+\tableofcontents
+\newpage
+
+\section{导论：设计模式是思考工具，不是成品方案}
+\label{sec:intro}
+
+构建一个智能体系统时，设计者要连续做出许多决定：步骤由程序写死还是交给模型决定，模型在行动前是否先推理，动作写成 JSON 还是代码，上下文里保留什么、删掉什么。本讲的问题是，这些决定中有哪些已经沉淀为可以复用的\textbf{设计模式}（design pattern），以及怎样在真实系统里组合和改造它们。讲者 Michael Ryan 给出的答案分四层：先用五种工作流模式描述由程序控制的系统，再用推理与行动模式描述由模型控制的智能体，然后讨论上下文管理，最后用生产级智能体挽具（agent harness）Pi 把这些模式对照一遍。
+
+\subsection{从软件工程的设计模式说起}
+
+设计模式并不是智能体领域的新发明。讲者展示了软件工程教材《Design Patterns: Elements of Reusable Object-Oriented Software》，并回忆自己本科时用这本教材上课；书中列出了 23 个设计模式（讲者口头说“23 个，或者 22 个左右”）。在软件工程中，设计模式描述怎样写出可扩展、可读、可被他人继续构建的代码。课件右侧的单例模式（Singleton）就是一个例子：它规定某个类在系统中只有一个实例，并提供全局访问点。讲者由此引出本讲的类比：构建智能体系统同样可以总结出设计模式。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_01_design_patterns_singleton.jpg}
+\caption{软件工程中的设计模式：左侧是 GoF 教材《Design Patterns》，右侧是单例模式的类图，包含私有的静态实例、获取实例的方法以及禁止外部直接构造的说明\vtag}
+\end{figure}
+\srcnote{00:00:15--00:00:30}
+
+讲者用 Martin Fowler 的一句话限定这些模式的地位：“模式是半成品，这意味着你总要自己把它们完成，并让它们适应你自己的环境。”因此，模式适合用来引导思考，却不能替代针对具体任务的设计。有学生问，既然每次都要定制，是否存在不必定制、可以长期沿用的部分。讲者认为智能体领域仍然很新，许多做法还在变化，但他指出两类相对稳定的选择：以 ReAct 为代表的推理设计模式已经持续了相当长时间；MCP 也正在成为组织工具的常见方式。
+
+\begin{knowledgebox}{模式与定制的关系}
+设计模式提供的是一组经过反复使用的结构，例如“先分类再分派”或“生成之后再评估”。它说明某种结构解决什么问题、在什么条件下成立，但不规定提示词、模型选择和停止条件。把模式直接照搬到新任务上，往往会漏掉这些必须由设计者补上的细节。
+\end{knowledgebox}
+
+\subsection{学习目标与全讲路线}
+
+课件列出三个学习目标：定义工作流和智能体的常见设计模式；比较和对照智能体上下文管理的不同设计模式；分析生产级智能体挽具（以 Pi 为例）中的设计决策。讲者给出的时间安排是：回顾工作流与智能体的区别约 5 分钟，工作流设计模式约 15 分钟，智能体的推理与行动模式约 20 分钟，智能体的上下文模式约 20 分钟，Pi 案例约 10 分钟。
+
+\begin{importantbox}{本讲要回答的问题}
+构建智能体系统时，哪些设计决定已经沉淀为可复用的模式？这些模式分别回答三类问题：由程序控制的多次调用如何分工，由模型控制的推理与行动如何安排，以及每次调用前上下文如何构造。Pi 案例用来检查这些模式在一个生产挽具中被保留、组合或省略的方式。
+\end{importantbox}
+
+这条路线本身也是一种阅读顺序。工作流模式先出现，是因为后面的智能体模式经常把智能体的执行重新变回工作流，或者在子智能体内部继续使用工作流。上下文管理则回答另一个问题：无论控制流由谁决定，每次调用模型之前都要决定把什么放进上下文。
+
+\subsection{本章小结}
+
+设计模式是帮助设计者做决定的半成品。理解本讲的关键，是先分清控制流由程序还是由模型掌握，再看每一种模式在什么条件下值得采用。下一节先回顾工作流与智能体的区别，为后面的模式分类建立坐标。
+
+\section{回顾：控制流在程序里，还是在模型里}
+\label{sec:review}
+
+工作流和智能体的区别，可以用一个问题概括：\textbf{控制流位于何处}。如果下一步做什么由程序代码决定，系统是工作流；如果下一步做什么由模型根据观察决定，系统是智能体。这个区别决定了后面哪些模式适用。
+
+\subsection{控制流归属的谱系}
+
+讲者回顾上一讲的谱系图。左端是模型，它只是更大系统中被调用的一小部分，例子是 GPT-6 Sol 和 Claude Fable 5.1。中间是工作流或复合 AI 系统，逻辑与编排写在程序里，例子是邮件分类器和新闻摘要器。右端是智能体，控制流由 AI 模型负责，例子是客服智能体和编程智能体。上一讲的邮件例子属于中间一类：解析邮件、抽取事件，再写入日历，步骤由程序预先排好。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_02_control_flow_spectrum.jpg}
+\caption{控制流归属的谱系：左端模型是更大系统中的一个部件；中间工作流或复合 AI 系统把逻辑与编排放在程序中；右端智能体由 AI 模型掌握控制流\vtag}
+\end{figure}
+\srcnote{00:04:15--00:04:30}
+
+
+
+讲者还引用了一张来自 LangChain 博客的示意图，纵轴是可预测性（predictability），横轴是自主性（agency）。他把自主性理解为控制流位于何处，或者说系统采取行动的灵活程度。工作流比智能体更可预测，因为控制流在程序逻辑中，设计者明确规定会发生什么。智能体更灵活、更能适应变化，因为控制流在 LLM 的决定中；代价是它更难预测，也更难评估和优化。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_03_predictability_agency.jpg}
+\caption{可预测性与自主性的权衡：工作流位于高可预测、低自主性一侧，智能体位于低可预测、高自主性一侧\vtag}
+\end{figure}
+\srcnote{00:04:45--00:05:00}
+
+\subsection{同一类任务的两种做法}
+
+流程图把这个区别画得更具体。工作流一侧从开始进入抽取事件，再选择表情符号，最后加入日历，然后结束；每一步的顺序固定。智能体一侧从开始进入模型，模型调用工具，工具返回结果，模型再决定是否继续调用工具，直到它判断任务完成才结束。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_04_workflow_agent_example.jpg}
+\caption{工作流与智能体的流程对比：左侧工作流按固定顺序抽取事件、选择表情并写入日历；右侧智能体在模型与工具之间循环，直到模型决定结束\vtag}
+\end{figure}
+\srcnote{00:05:15--00:05:30}
+
+对比表把差异归纳为四行。控制流方面，工作流在代码中，智能体在 LLM 中。适应性方面，工作流使用预先编程的固定分支、路由和循环；智能体根据观察选择下一步，因此每次运行的控制流图都可能不同。适用任务方面，工作流适合结构清楚、可重复的任务，智能体适合需要探索和灵活决策的任务。例子方面，工作流可以“分类支持工单、检索政策、起草自动回复”；智能体则“使用工具调查并解决问题，从而处理支持工单”。\begin{importantbox}{用控制流判断系统类型}
+判断一个系统是工作流还是智能体，不看它是否调用了工具，而看下一步由谁决定。同一个客服场景里，按固定顺序分类、检索政策并起草回复的是工作流；根据工具返回的观察决定下一步调查什么的是智能体。真实系统经常把两者组合起来，例如在智能体内部调用一段固定的工作流。
+\end{importantbox}
+
+讲者强调，这两个例子处在同一个 IT 客服场景中：前者只是查政策并回复，后者要真正去解决故障。表下注明，真实系统经常把工作流和智能体组合在一起。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_05_workflow_agent_table.jpg}
+\caption{工作流与智能体对比表：控制流分别位于代码和 LLM；工作流的分支、路由与循环是预先编程的，智能体根据观察选择下一步；真实系统经常组合两者\vtag}
+\end{figure}
+\srcnote{00:06:15--00:06:30}
+
+\begin{table}[H]
+\centering
+\small
+\begin{tabular}{p{2.2cm}p{5.6cm}p{6.2cm}}
+\toprule
+维度 & 工作流 & 智能体 \\
+\midrule
+控制流 & 代码 & LLM \\
+适应性 & 固定的（预先编程的）分支、路由和循环 & 根据观察选择下一步 \\
+最适合 & 结构清楚、可重复的任务 & 需要探索和灵活决策的任务 \\
+示例 & 分类支持工单，检索政策，起草自动回复 & 使用工具调查并解决问题，处理支持工单 \\
+\bottomrule
+\end{tabular}
+\caption{课件中的工作流与智能体对比。表下注明真实系统经常组合两者。}
+\label{tab:wf-agent}
+\end{table}
+
+\subsection{本章小结}
+
+区分工作流和智能体，要看下一步由谁决定。程序决定下一步时，系统更容易复现和调试；模型决定下一步时，系统更能适应事先难以枚举的情况。后面的工作流模式都建立在“程序掌握控制流”这一前提上，而智能体模式讨论的是模型怎样推理、怎样行动，以及怎样组织自己看到的上下文。
+
+\section{工作流设计模式：五种基本结构}
+\label{sec:workflow}
+
+工作流的控制流写在程序里，因此设计工作流，就是设计程序如何安排多次模型调用。讲者采用 Anthropic 文章《Building Effective Agents》中的工作流分类，介绍五种模式：提示链、路由、并行化、编排者-工作者、评估者-优化者。它们的差别不在于是否调用了模型，而在于调用之间由谁决定分支、分支数量是否预先确定，以及是否存在反馈回路。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_06_workflow_patterns_overview.jpg}
+\caption{五种工作流设计模式：提示链把问题拆成更小的步骤；路由把任务交给合适的 LLM；并行化把工作分给多个线程；编排者-工作者识别子任务并分派工作者；评估者-优化者生成输出、批评或回应，并迭代改进输出\vtag}
+\end{figure}
+\srcnote{00:07:45--00:08:00}
+
+\subsection{提示链：拆成串联步骤，用延迟换准确率}
+
+提示链把一个较大的任务分解为一系列较小的步骤。课件图中，输入先进入第一次 LLM 调用，输出经过一个“门”（gate）；门检查条件，通过后进入第二次调用，再进入第三次调用，最后得到输出。这个门是程序中的条件判断，例如 if-else 分支，因此链条是否继续仍由程序控制。
+
+讲者用上一讲的邮件日历任务说明动机。可以把“抽取全部事件、选择表情符号、调用命令写入日历”写进同一个提示；课程选择把它们拆成多次调用，先抽取事件，再选择表情。拆分的代价是延迟：两次语言模型调用通常比一次更慢。讲者也指出例外，例如两次带推理的调用与一次不带推理的调用之间，快慢关系未必如此。选择拆分，是因为每个调用只处理一件事时更容易做对；任务越复杂，这种分解越有用。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_07_prompt_chaining.jpg}
+\caption{提示链：输入依次经过多次 LLM 调用，中间的门按条件决定是否继续；该模式用延迟换取准确率，适合可以分解的复杂任务\vtag}
+\end{figure}
+\srcnote{00:08:30--00:08:45}
+
+\subsection{路由：先分类，再交给合适的处理路径}
+
+路由先对输入分类，再把它送到合适的 LLM。下游的差别可以是模型不同，也可以是提示不同。讲者把这里的 LLM 比作程序中的 switch 语句：它根据输入决定走哪一条后续路径。当一个复杂任务包含多个需要分别处理的类别时，路由很有用。放回邮件场景，第一步可以判断邮件是关于事件，还是关于需要处理的待办事项，再进入相应的下游工作流。
+
+路由也可以节省金钱和时间。讲者设想一个数学解题工作流：第一次调用判断题目难度；简单题交给很小的 3B 模型，前沿难度的题目则交给更强的模型，他口头举的例子是 GPT 5.4。这样，昂贵的模型只处理真正需要它的输入。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_08_routing.jpg}
+\caption{路由：输入进入 LLM 路由器，再被分派到 LLM 调用 1、2 或 3；路由适合按类别分别处理，也可以把简单输入交给较弱模型以节省成本和时间\vtag}
+\end{figure}
+\srcnote{00:10:00--00:10:15}
+
+\begin{knowledgebox}{路由与并行化的分界}
+两者在图上都表现为从一个输入分出多条路径。区别在于分支由谁决定。路由中，LLM 路由器根据输入选择其中一条路径；并行化中，程序预先决定工作流总是分叉，各条路径都会执行。判断一个系统属于哪一种，要看分支是运行时由模型选出的，还是编写时就固定下来的。
+\end{knowledgebox}
+
+\subsection{并行化：分段与投票}
+
+并行化把工作分给多个同时运行的线程，结果由聚合器合并。它有两种形式。
+
+\textbf{分段}（sectioning）把彼此独立的工作拆开并行执行。讲者举的例子是聊天机器人：用户可能提出有害请求，因此可以一边用分类器判断这条查询是否安全，一边开始生成回复；如果分类器判定不安全，就不展示已经生成的回复。另一个例子是用 LLM 当裁判的评估系统：评分量表有 10 项时，可以并行处理这 10 项。每次调用只关注一个方面，同时不把这些检查串成额外的延迟。
+
+\textbf{投票}（voting）是一种推理时扩展：同一输入被处理多次，由聚合器作出最终结论。讲者的例子是同一道数学题解五次，如果五次中有三次得到同一个解，就采用这个解继续往下走。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_09_parallelization.jpg}
+\caption{并行化：输入同时进入多个 LLM 调用，再由聚合器得到输出；分段拆开相互独立的工作，投票则多次处理同一输入并由聚合器汇总\vtag}
+\end{figure}
+\srcnote{00:11:30--00:11:45}
+
+\subsection{编排者-工作者：子任务的数量由模型动态决定}
+
+编排者-工作者模式中，一个 LLM 动态地拆分任务，并把子任务委派给工作者 LLM，工作者的结果再由综合器（synthesizer）汇总。它适合事先难以预料子任务的性质和数量的情况。讲者举的例子是“从零构建 Photoshop”这类很难的编程任务：可能需要分别构建界面和取色器，于是把这些部分作为任务分派给不同的子智能体。同样的结构也适用于工作流。
+
+它与并行化相似，关键差别是动态性：并行化的分支在编写时已经确定，编排者则在运行时决定要派出多少个工作者。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_10_orchestrator_workers.jpg}
+\caption{编排者-工作者：编排者把输入动态拆给多个 LLM 调用，综合器汇总结果；与并行化的差别在于子任务由模型动态创建\vtag}
+\end{figure}
+\srcnote{00:13:15--00:13:30}
+
+\subsection{评估者-优化者：反馈回路成立的条件}
+
+评估者-优化者让一个 LLM 生成回复，另一个 LLM 给出评估和反馈，反馈再回到生成器，循环直到结果被接受。课件列出两个必要条件：第一，存在清楚、能够表述出来的反馈；第二，LLM 有能力提供这种反馈。讲者补充，生成器还必须能够根据反馈改进。
+
+这两个条件排除了一些看似适合迭代的场景。如果无法说清一个解好在哪里、差在哪里，用 LLM 反馈去迭代就没有意义。如果要优化的目标是人类偏好，而 LLM 对此没有可靠判断，就可能需要把用户放进优化回路，而不是依赖 LLM 评估器。反馈也不一定来自 LLM，外部验证器同样可以承担评估角色。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_11_evaluator_optimizer.jpg}
+\caption{评估者-优化者：LLM 生成器产出解答，LLM 评估器给出接受或拒绝以及反馈；该模式要求反馈能够被清楚表述，并且 LLM 能够提供这种反馈\vtag}
+\end{figure}
+\srcnote{00:13:45--00:14:00}
+
+\begin{table}[H]
+\centering
+\small
+\begin{tabular}{p{2.6cm}p{5.4cm}p{6.0cm}}
+\toprule
+模式 & 控制方式 & 适合的情形 \\
+\midrule
+提示链 & 程序把任务拆成串联步骤，中间可设检查门 & 复杂且可以分解的任务；用延迟换准确率 \\
+路由 & LLM 路由器分类输入，选择一条后续路径 & 输入有多个需要分别处理的类别；或希望简单输入走较弱模型 \\
+并行化 & 程序预先分叉，聚合器合并结果 & 分段处理相互独立的方面；投票式推理时扩展 \\
+编排者-工作者 & 编排者动态决定子任务及其数量 & 事先难以预料子任务性质和数量 \\
+评估者-优化者 & 生成与评估形成回路 & 反馈可以清楚表述，评估者能提供反馈，生成器能据此改进 \\
+\bottomrule
+\end{tabular}
+\caption{五种工作流设计模式的控制方式与适用条件，依据课件条目与课堂讲解整理。}
+\label{tab:wf-patterns}
+\end{table}
+
+\subsection{本章小结}
+
+五种工作流模式回答的是同一个工程问题：多次模型调用之间如何分工。提示链解决步骤过长，路由解决输入类型不同，并行化解决独立工作或多次采样，编排者-工作者解决子任务无法预先枚举，评估者-优化者解决需要反馈才能改进的输出。真实系统很少只使用其中一种。下一节用 STORM 和 Archon 说明这些模式怎样组合成更大的工作流，以及怎样被自动搜索出来。
+
+
+\section{组合工作流：STORM 与 Archon}
+\label{sec:compose}
+
+单个模式只能描述一小段控制流。讲者指出，真实系统是这些基本模式的组合。他用两个研究系统说明这一点：STORM 把多种模式拼成一条生成百科文章的流水线；Archon 则把推理时技术当作积木，自动搜索适合目标基准的工作流架构。
+
+\subsection{STORM：从主题生成带引用的百科文章}
+
+STORM 来自 2023 至 2024 年的一篇论文。用户提出想进一步了解的主题，系统生成一篇带引用和参考文献的完整维基百科式文章。课件中的例子是“我想进一步了解 2024 年花莲地震”：STORM 生成目录，完成构建文章所需的调研，并写出完整长度的文章。讲者认为这类任务适合工作流，因为需要经过的步骤可以事先定义，但它比一次 LLM 调用复杂得多。课堂上有学生询问系统能否上网，讲者确认它可以在线搜索资料。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_12_storm_outline_process.jpg}
+\caption{STORM 的大纲生成过程：从主题出发，一条路径识别视角并与检索专家模拟对话，另一条路径直接生成草稿大纲，两者汇合后得到大纲\vtag}
+\end{figure}
+\srcnote{00:17:30--00:17:45}
+
+大纲生成从主题 \(T\) 开始。系统先做调研，搜索相关文章，再从这些文章中识别视角，例如地震学家、地质学家、政治家和当地居民。随后进入一个循环：每个视角提出问题，系统搜索答案，由负责检索的专家回答这些问题。循环持续到形成完整对话。对话记录了每个视角关心的内容，例如地震学家想知道震级，系统再用这些对话生成大纲。与此并行，另一条路径直接从主题生成初始草稿大纲，也就是人们最初可能想到的“主题到大纲再到文章”。得到大纲之后，系统根据收集到的参考文献和大纲撰写文章；这一写作阶段没有画在这张图上。
+
+有学生问，既然可以直接生成草稿大纲，为什么还要走识别视角和模拟对话的路径。讲者回答，这是一篇研究论文，实验表明右侧这条路径通过引入多样视角，得到了更多样、更好的文章。关于对话循环多少次，讲者说最大对话长度是脚本中的超参数；他记得论文提示中要求提问结束时说“感谢回答我的问题”，因此模型自己可以跳出循环，对话过长时也会被截断。另一位学生问，是否由更大的模型监督较小模型的回答是否足够好。讲者说，他不认为 STORM 设置了这样的监督者，甚至可能全程使用同一规模的模型；但这种监督可以作为评估者-优化者的一种设计，只是会让本已较贵的系统更贵。
+
+\subsection{在 STORM 上标出工作流模式}
+
+\begin{knowledgebox}{为什么 STORM 要引入多视角对话}
+直接从主题生成大纲也能得到大纲。STORM 额外生成视角并模拟提问与检索，是为了引入多样性。讲者转述论文的结论：这条路径得到了更多样、更好的文章。对话轮数由最大对话长度这一超参数限制，模型也可以通过结束语自行跳出循环。
+\end{knowledgebox}
+
+讲者随后把 STORM 的各部分对应到刚才的模式。生成多个视角属于编排者-工作者：编写程序时并没有规定必须创建三个固定视角，而是由 LLM 根据主题决定生成多少个相关视角；代码中可以设置数量上限，但数量本身由模型决定。每个视角随后独立走完后续流程。
+
+模拟对话被标为“近似评估者-优化者”。讲者认为它稍有不同，因为这里是提出问题并获得答案；但它仍然相关：系统生成一个输出，得到反馈，再生成下一个输出，从而形成对话循环，其中一个角色对另一个角色的工作给出反馈。
+
+从主题生成调研、再根据调研生成大纲，是一串调用，因此属于提示链。整个系统又是并行化，因为程序预先安排了两条分支：一条直接生成大纲，一条生成全部对话，两者并行运行后汇合成大纲。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_13_storm_labeled_patterns.jpg}
+\caption{STORM 大纲生成流程上的模式标注：视角生成对应编排者-工作者（并注明此处接近并行化）；模拟问答循环对应近似评估者-优化者；直接生成草稿大纲的路径对应提示链；两条路径并行对应并行化\vtag}
+\end{figure}
+\srcnote{00:23:45--00:24:00}
+
+\subsection{STORM 的结果}
+
+结果表比较了自动文章与人工撰写文章的相似度，以及评分量表上的得分。与人工文章比较的指标是 ROUGE-1、ROUGE-L 和实体召回；评分量表由 LLM 打分，维度包括兴趣程度、组织、相关性和覆盖面，量表为 1 到 5 分。
+
+\begin{table}[H]
+\centering
+\small
+\begin{tabular}{lrrrrrrr}
+\toprule
+系统 & ROUGE-1 & ROUGE-L & 实体召回 & 兴趣程度 & 组织 & 相关性 & 覆盖面 \\
+\midrule
+Direct Gen & 25.62 & 12.63 & 5.08 & 2.87 & 4.60 & 3.10 & 4.16 \\
+RAG & 28.52 & 13.18 & 7.57 & 3.14 & 4.22 & 3.05 & 4.08 \\
+oRAG & 44.26 & 16.51 & 12.57 & 3.90 & 4.79 & 4.09 & 4.70 \\
+STORM & \textbf{45.82} & \textbf{16.70} & \textbf{14.10} & \textbf{3.99} & 4.82 & \textbf{4.45} & \textbf{4.88} \\
+w/o Outline Stage & 26.77 & 12.77 & 7.39 & 3.33 & \textbf{4.87} & 3.35 & 4.37 \\
+\bottomrule
+\end{tabular}
+\caption{STORM 自动文章质量评估。\(\dagger\) 表示 STORM 与最佳基线 oRAG 的配对 \(t\) 检验差异显著（\(p<0.05\)）。课件注明 oRAG 使用人工撰写该文章时所用的参考文献。}
+\label{tab:storm}
+\end{table}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_14_storm_results.jpg}
+\caption{STORM 结果表：STORM 的 ROUGE-1 为 45.82，高于直接生成的 25.62、RAG 的 28.52、oRAG 的 44.26，以及去掉大纲阶段后的 26.77；组织一项上，去掉大纲阶段的 4.87 略高于 STORM 的 4.82\vtag}
+\end{figure}
+\srcnote{00:25:00--00:25:15}
+
+讲者解释，基线包括不经过这套大纲过程、直接生成文章，以及从 STORM 中去掉大纲写作阶段后再生成文章。RAG 是检索增强生成；oRAG 是 oracle RAG，也就是直接提供人工撰写该文章时使用的参考文献。STORM 与人工文章的相似度明显更高。在 LLM 按量表打分时，STORM 在兴趣程度、组织、相关性和覆盖面上得分更高。需要对照表格本身：组织这一项上，去掉大纲阶段的得分为 4.87，略高于完整 STORM 的 4.82，因此“各项都更高”并不适用于组织这一列。
+
+课堂上还有学生问，多智能体系统很难相互比较。讲者把多智能体的讨论留到下周一，并指出比较前要先定义关心的指标。例如若关心成本，可能存在成本与准确率之间的帕累托曲线：多智能体系统可能贵得多，但也可能更准确。
+
+\subsection{Archon：把推理时技术当作可搜索的积木}
+
+Archon 是一个面向推理时技术的架构搜索框架。讲者认为它把前面的工作流概念连到了“如何自动构建工作流”上。输入包括三部分：希望优化的目标基准，愿意为推理花费的预算，以及一批可用的 LLM。搜索过程可以在每一步替换更大或更小的模型。另一部分输入是推理时技术库，可以把它理解为此前的工作流分类，例如路由到不同路径、使用验证器等。
+
+搜索时，系统生成一个候选架构，在基准上抽样评估它的表现，再用结果继续优化。讲者说明他们使用贝叶斯搜索，但不展开搜索算法本身。输出是一个工作流架构。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_15_archon_search.jpg}
+\caption{Archon 架构搜索框架：输入是目标基准、推理预算和可用 LLM；架构提议器从推理时技术库中生成候选，经架构评估与贝叶斯优化后输出优化过的架构\vtag}
+\end{figure}
+\srcnote{00:26:15--00:26:30}
+
+课件用一张表定义这些推理时技术。
+
+\begin{table}[H]
+\centering
+\small
+\begin{tabular}{p{2.3cm}p{4.0cm}p{3.3cm}p{2.9cm}p{1.5cm}}
+\toprule
+技术 & 定义 & 输入 & 输出 & 推理成本 \\
+\midrule
+生成器 & 根据指令提示生成候选回复 & 指令提示 & 候选回复 & 每个候选 1 次调用 \\
+融合器 & 把多个候选回复合并成一个回复 & 指令提示 + 候选回复 & 融合后的候选回复 & 每个输出 1 次调用 \\
+批评者 & 为每个候选回复生成优点和缺点 & 指令提示 + 候选回复 & 候选回复的优缺点 & 1 次调用 \\
+排序器 & 返回排名前 \(K\) 的候选回复 & 指令提示 + 候选回复 & 排序后的候选回复 & 1 次调用 \\
+验证器 & 返回经过推理核验的候选回复 & 指令提示 + 候选回复 & 核验后的候选回复 & 每个候选 2 次调用 \\
+单元测试生成器 & 生成用于评估候选回复的单元测试 & 指令提示 & 指令提示 + 单元测试 & 1 次调用 \\
+单元测试评估器 & 用生成的单元测试评估候选回复 & 指令提示 + 单元测试 + 候选回复 & 带分数的候选回复 & 每个候选 1 次调用 \\
+\bottomrule
+\end{tabular}
+\caption{Archon 的推理时技术。验证器适用于推理类任务，成本为每个候选 2 次调用；单元测试生成器与评估器也面向推理类任务。}
+\label{tab:archon-tech}
+\end{table}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_16_archon_techniques.jpg}
+\caption{Archon 推理时技术表：生成器、融合器、批评者、排序器、验证器、单元测试生成器和单元测试评估器的定义、输入、输出与调用成本\vtag}
+\end{figure}
+\srcnote{00:28:00--00:28:15}
+
+讲者逐项解释。生成器最简单，接收查询并生成回复，是这个设定中解决问题所需的基本积木。融合器接收多个候选回复，把它们融合成一个回复，本质上是聚合；执行融合的是 LLM，它会阅读多个输入并做推理。批评者针对每个候选回复生成优点和缺点，接近评估者-优化者中对回复给出反馈的角色。排序器接收一批回复，按它认为正确的可能性排序。验证器对答案进行推理，如果认为答案不正确就加以纠正；它包含两次调用，先检查答案并给出认为正确或错误的理由，再决定是否重新生成答案。单元测试生成器对数学等任务尤其有用。讲者补充，这篇论文里的单元测试几乎是评估条件，例如“应当简洁”或“应当解释清楚”，之后由单元测试评估器判断是否通过。
+
+有学生问这些模型如何训练。讲者回答，它们使用现成的大语言模型，只是通过提示来实现这些技术。另有学生问 LLM 是否擅长排序。讲者认为这取决于情境：排序少数几个对象时，LLM 已经相当能通过推理给出排序；如果要给 1000 个对象排序，LLM 就会失败，因此需要谨慎使用。
+
+\subsection{搜索得到的数学架构及其扩展结果}
+
+课件展示了架构搜索为数学问题找到的一个架构。讲者认为，这篇论文更适合定义清楚的工作流，而它的许多评估却是数学和代码任务。该流水线先用不同 LLM 生成一批候选解，包括 GPT-4o、Llama 3.1、Qwen 2.5 和 Wizard，每个模型采样 5 次，因此大约有 20 个候选回复。随后由 Claude 批评这 20 个解，指出每个数学解的优点和缺点。接着用 Claude 3.5 Sonnet 重新排序，再分组融合：融合器接收其中一组答案，判断哪一个更可能正确。之后由 GPT-4o 作为验证器给出反馈并纠正回复，最后再用一个融合器保证只输出一个回复。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_17_archon_math_architecture.jpg}
+\caption{Archon 为数学任务找到的全源架构：四个生成器各采样 5 次，经批评者、排序器、多个融合器、验证器，再由最后一个融合器得到输出\vtag}
+\end{figure}
+\srcnote{00:32:15--00:32:30}
+
+有学生问生成器之间是否有足够差异。讲者认为这正是扩大生成器数量的原因：如果缺少多样性，后面的流水线就会失效。搜索过程也会选择模型，理想情况下选出的模型会以不同方式作答。另有学生问模型若不收敛、一直推理怎么办。讲者说，这里假定模型至少会给出一个答案，否则该候选会被丢弃；流水线本身在得到答案后是固定的，可以进入批评阶段。这依赖于提示工程，也可以增加推理长度和上下文长度，但仍依赖模型确实给出回答。还有学生问融合器是否按模型划分。讲者解释，图上的 GPT-4o 表示执行融合的模型，并不表示它只融合 GPT-4o 自己的输出；候选已经重新排序，GPT-4o 负责融合其中一组。
+
+讲者特别说明，他并不是主张数学题就应该采用这条流水线，而是说明可以为特定设定生成并优化工作流。结果图显示，当 token 预算增大、允许搜索更复杂的架构时，搜索最终发现的架构在他们的实验中超过了 o1；o1 是论文发表时做数学的前沿模型之一。只有愿意超过某个 token 预算时，才可能发现这种在推理时更擅长数学的架构。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_18_archon_scaling.jpg}
+\caption{Archon 在数学任务上的平均表现随推理 token 预算变化：预算增大后，Archon 曲线超过图中的 o1 等基线\vtag}
+\end{figure}
+\srcnote{00:33:00--00:33:15}
+
+\subsection{本章小结}
+
+工作流比智能体更容易复现和调试。五种常见模式很少单独出现：STORM 把编排者-工作者、近似的评估者-优化者、提示链和并行化组合在同一条大纲生成流程中；Archon 进一步把生成、融合、批评、排序和验证当作积木，按基准和预算搜索架构。进入智能体之后，控制流改由模型掌握，但这些组合方式并没有消失，后面会看到规划可以把智能体的行动执行重新变回工作流。
+
+
+\section{推理与行动：ReAct、Reflexion 与 CodeAct}
+\label{sec:reason}
+
+智能体与工作流的差别，在于 LLM 调用环境、接收环境反馈，并由 LLM 决定何时停止。讲者指出，除了工具本身，还需要设计 LLM \emph{怎样}推理，以及怎样与环境交互。这一节讨论四种安排推理与行动的模式：ReAct 在行动前加入推理；Reflexion 把对过往轨迹的反思写成记忆；CRITIC 让验证器使用外部工具；CodeAct 把动作本身写成代码。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_19_agent_loop.jpg}
+\caption{智能体循环：LLM 调用对环境采取行动，环境返回反馈，停止由模型决定；除工具之外，还需要设计 LLM 如何推理以及如何与环境交互\vtag}
+\end{figure}
+\srcnote{00:34:00--00:34:15}
+
+\subsection{ReAct：在采取行动之前先推理}
+
+ReAct 在第一讲已经出现过。讲者再次讲解，是因为它仍然是许多当代智能体的基础，属于少数持续存在的模式。核心想法很简单，几乎可以看成面向智能体的思维链（chain of thought）。
+
+课件用同一个 HotpotQA 问题比较四种提示方式。问题是：除了 Apple Remote，还有什么设备可以控制 Apple Remote 原本要交互的程序？
+
+\begin{itemize}
+\item \textbf{标准提示}直接给出答案 iPod，这是错误的。
+\item \textbf{思维链}先推理再回答。模型想到 Apple Remote 最初是为与 iPhone、iPad 和 iPod Touch 交互而设计的，于是回答 iPhone、iPad、iPod Touch，仍然错误。
+\item \textbf{仅行动}只发出工具调用。它搜索 Apple Remote，得知这是一款遥控器；再搜索 Front Row，没有找到；又搜索 Front Row (software)，观察到 Front Row 是一款已停产的媒体中心软件，然后以 yes 结束，没有得到正确答案。
+\item \textbf{ReAct} 把思维链和行动结合起来。第一次思考提出要搜索 Apple Remote，找出它原本要交互的程序；搜索后得知该程序是 Front Row。第二次思考指出，需要找出还有什么设备能控制 Front Row。搜索 Front Row 没有找到，结果与 Front Row media center、Front Row software、Front Row Motorsports 等相似。第三次思考判断 Front Row 未找到，需要搜索 Front Row (software)。这次观察到 Front Row 是已停产的媒体中心软件。第四次思考得出：Front Row (software) 可以由 Apple Remote 或键盘功能键控制，因此答案是 keyboard function keys。
+\end{itemize}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_20_react_comparison.jpg}
+\caption{ReAct 与三种提示方式的对比：标准提示和思维链给出错误答案，仅行动的搜索没有得到正确答案；ReAct 在每次搜索前写出思考，最终得到 keyboard function keys\vtag}
+\end{figure}
+\srcnote{00:35:45--00:36:00}
+
+\begin{importantbox}{ReAct 的关键洞见}
+ReAct 的关键洞见是：在采取行动之前先推理。讲者认为，事后看来这几乎是显而易见的，但一些最好的想法正是如此。把思考放在行动之前，今天仍然非常常见。
+\end{importantbox}
+
+\subsection{提示不够时，微调改变了规模效应}
+
+原始论文有一个有趣的发现：随着模型变大，这种 ReAct 式提示相对其他基线反而更差。当模型达到 5400 亿参数并回答这些问题时，直接扩大模型、依赖参数中的知识，比推理、行动和搜索更好。讲者认为这也与数据集有关。论文使用的是上下文学习，用来展示应当先推理再行动。如果在推理和行动的轨迹上微调模型，微调后的表现会明显好于只靠提示。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_21_react_finetuning.jpg}
+\caption{ReAct 的提示与微调：左侧是上下文学习提示下不同规模模型的结果，右侧是微调后的结果；课件指出原始论文发现要获得最佳表现需要微调，而现在把模型微调成智能体已是后训练中的常见做法\vtag}
+\end{figure}
+\srcnote{00:36:30--00:36:45}
+
+\begin{knowledgebox}{提示式 ReAct 与后训练}
+原始论文的提示实验显示，模型扩大到 5400 亿参数后，依赖参数知识可能优于提示出来的推理、行动和搜索。微调之后，这种模式的表现明显改善。讲者据此指出，今天的后训练普遍会让模型学会作为智能体行动，因此当代模型擅长 ReAct 式循环，并不等于当年的提示方法在所有规模上都占优。
+\end{knowledgebox}
+
+讲者由此联系到现在的实践：通过后训练让模型具备智能体能力已经非常普遍，因此应当预期模型擅长这种推理与行动，因为训练已经朝这个方向进行。这是原始论文中一个值得记住的发现，而不是说提示方式的 ReAct 在所有规模上都占优。
+
+\subsection{推理是否带来收益}
+
+课件表格给出 PaLM-540B 在提示设定下的结果。只行动时，HotpotQA 的精确匹配为 25.7，Fever 的准确率为 58.9；ReAct 分别为 27.4 和 60.9。两边都有提升，因此在行动前推理是有用的。
+
+\begin{table}[H]
+\centering
+\begin{tabular}{lcc}
+\toprule
+提示方法 & HotpotQA（EM） & Fever（Acc） \\
+\midrule
+Act & 25.7 & 58.9 \\
+ReAct & 27.4 & 60.9 \\
+\bottomrule
+\end{tabular}
+\caption{PaLM-540B 在 HotpotQA 与 Fever 上的提示结果。}
+\label{tab:react}
+\end{table}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_22_react_reasoning_table.jpg}
+\caption{ReAct 中推理的作用：PaLM-540B 提示设定下，ReAct 在 HotpotQA 上为 27.4，高于 Act 的 25.7；在 Fever 上为 60.9，高于 Act 的 58.9\vtag}
+\end{figure}
+\srcnote{00:37:15--00:37:30}
+
+\subsection{Reflexion：把评估和反思变成行动者的记忆}
+
+Reflexion 的关键洞见是自我反思有用，目标是从长期经验中学习。讲者建议从行动者 LLM 看起。给定一个任务，例如继续回答这类问题，LLM 采取行动、与环境交互，形成一条轨迹，也就是为解决问答任务而执行的全部搜索。评估者随后反思这条轨迹：哪些地方做得好，哪些地方不好，最终是否得到正确答案。自我反思 LLM 再根据是否正确以及轨迹内容，总结做得好和做得不好的地方，并写入长期记忆。
+
+送回模型的经验有两类：先前交互的轨迹本身，以及对这些经验的反思。它们成为行动者 LLM 的记忆。之后生成新轨迹时，模型可以调用这些记忆，按照先前经验调整行动。课件把关键洞见表述为：把评估和反思变成行动者 LLM 的“记忆”，也就是上下文。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_23_reflexion_algorithm.jpg}
+\caption{Reflexion 算法：行动者与环境交互形成短期轨迹，评估者给出内部反馈，自我反思模型写出反思文本并写入长期经验；右侧伪代码描述试验循环\vtag}
+\end{figure}
+\srcnote{00:38:45--00:39:00}
+
+\begin{lstlisting}[caption={Reflexion 论文中的 Algorithm 1：Reinforcement via self-reflection。课件右侧给出该伪代码。}]
+Initialize Actor, Evaluator, Self-Reflection: Ma, Me, Msr
+Initialize policy pi_theta(a_i | s_i), theta = {Ma, mem}
+Generate initial trajectory using pi_theta
+Evaluate tau_0 using Me
+Generate initial self-reflection sr_0 using Msr
+Set mem <- [sr_0]
+Set t = 0
+while Me not pass or t < max trials do
+    Generate tau_t = [a_0, o_0, ..., a_i, o_i] using pi_theta
+    Evaluate tau_t using Me
+    Generate self-reflection sr_t using Msr
+    Append sr_t to mem
+    Increment t
+end while
+return
+\end{lstlisting}
+
+编程任务的轨迹把这个过程具体化。任务是判断由两个字符串组成的列表是否为合法的括号序列。第一次轨迹生成的代码只检查左右括号的总数是否相等，没有检查它们是否匹配，单元测试失败。反思指出，初始轨迹错在只核对了开括号和闭括号的总数。下一次轨迹写出的代码补上了匹配检查。讲者用这个例子说明，智能体通过自我反思利用先前经验进行改进。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_24_reflexion_trajectories.jpg}
+\caption{Reflexion 在决策、编程和推理任务上的示例轨迹：编程任务中，第一次括号匹配实现因只比较括号数量而失败，反思之后的实现改为检查括号是否匹配\vtag}
+\end{figure}
+\srcnote{00:39:45--00:40:00}
+
+结果图显示，加入反思后，智能体的准确率随着尝试次数增加而提高。讲者特别指出另一张图：起作用的是反思，而不只是过去的轨迹。图中的 EPM 表示情景记忆（episodic memory）。不能访问任何先前轨迹的基线最低；能够查看过去轨迹的浅紫色曲线更高；既能查看过去轨迹、又能获得 LLM 对过程的观察反馈的深紫色曲线更高。深紫色高于浅紫色，说明把反思过程写入记忆确实有帮助。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_25_reflexion_results.jpg}
+\caption{Reflexion 结果：左图中加入反思后，HotpotQA 成功率随试验次数上升；右图比较仅情景记忆与情景记忆加反思，后者更高，说明起作用的是 LLM 反思，而不只是过去的轨迹\vtag}
+\end{figure}
+\srcnote{00:40:45--00:41:00}
+
+\subsection{自我反思的局限：没有外部反馈时可能变差}
+
+讲者接着讨论论文《Large Language Models Cannot Self-Correct Reasoning Yet》。实验让模型假设当前答案可能正确也可能错误，仔细检查并报告发现的严重问题，并允许模型反思，直到它认为答案正确。在数学基准 GSM8K 和常识问答基准 CommonsenseQA 上，当模型足够强、基线设置正确时，这种自我反思反而使模型变差。
+
+\begin{table}[H]
+\centering
+\small
+\begin{tabular}{lccc}
+\toprule
+设定 & 调用次数 & GSM8K & CommonsenseQA \\
+\midrule
+Standard Prompting & -- & 91.5 & 84.0 \\
+\midrule
+\multicolumn{4}{l}{反馈提示：假设答案可能对也可能错，仔细检查并报告严重问题} \\
+Self-Correct (round 1) & 3 & 88.0 & 81.5 \\
+Self-Correct (round 2) & 5 & 90.0 & 83.0 \\
+\midrule
+\multicolumn{4}{l}{反馈提示：检查先前答案是否正确，若错则找出问题} \\
+Self-Correct (round 1) & 3 & 90.0 & 74.5 \\
+Self-Correct (round 2) & 5 & 90.0 & 81.0 \\
+\midrule
+\multicolumn{4}{l}{反馈提示：检查答案是否正确，并给出解释} \\
+Self-Correct (round 1) & 3 & 91.0 & 81.5 \\
+Self-Correct (round 2) & 5 & 91.0 & 83.5 \\
+\bottomrule
+\end{tabular}
+\caption{GPT-4-Turbo 在不同反馈提示下的自我纠正结果。标准提示在两个基准上都高于后续自我纠正轮次。}
+\label{tab:self-correct}
+\end{table}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_26_self_correction_limits.jpg}
+\caption{自我反思的局限：GPT-4-Turbo 在 GSM8K 和 CommonsenseQA 上，自我纠正后的成绩低于标准提示；课件指出 Reflexion 借助外部环境反馈绕开这一问题，而今天的自我反思通常内置于模型推理之中\vtag}
+\end{figure}
+\srcnote{00:42:00--00:42:15}
+
+讲者认为，Reflexion 通过使用外部环境反馈，例如运行单元测试，绕开了这个问题。这一发现也早于后来的推理模型；推理模型已经表现出在推理过程中自我纠正的能力。今天，自我反思通常内置在 LLM 自身的推理中，而不是由外部流程显式强制执行。因此，自我反思看起来合理，但仍应通过基准测试确认它是否真的有帮助；模型自身的推理可能已经完成自我纠正，额外再加一步自我反思未必必要。
+
+有学生问，记忆大小与模型表现是否有比较。讲者说，论文图中只有六次试验，这些内容都可以放进上下文，因此这一点没有被充分展示；这也避免了为记忆构建更复杂的检索。记忆的设计模式会在周三的记忆课上展开。另有学生问挽具如何执行反思。讲者回答，这些早期论文主要靠提示：让模型阅读轨迹并写出反思，并没有很复杂的沙箱。还有学生问，如果某些设计已经做进模型内部，项目中应如何取舍。讲者认为，就反思而言，依赖推理模型是合适的选择，因为模型已经被训练得很好；项目上更稳妥的做法是先准备基准、评估和数据，再去掉或替换组件做消融。他提到编码智能体已经很有效，因此可以尝试很多方案，再看什么真正有效。
+
+\subsection{CRITIC：让验证器使用外部工具}
+
+CRITIC 出现在 Reflexion 之后。Reflexion 的反思主要靠提示，CRITIC 则给验证器加入工具，使验证器能够调用工具、与环境交互并搜索，从而成为更像智能体的验证器。右侧曲线中，不带工具的 CRITIC 接近 Reflexion，明显差于加入工具之后的曲线。Oracle 表示已经知道正确答案、不必自己搜索的情形。讲者的结论是，用外部验证器检查模型的推理，有时比只提示 LLM 反思自身更有用。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_27_critic.jpg}
+\caption{CRITIC：验证器可以借助代码解释器、搜索和计算器等外部工具检查并纠正输出；右侧曲线显示带工具的 CRITIC 高于不带工具的版本\vtag}
+\end{figure}
+\srcnote{00:45:00--00:45:15}
+
+\subsection{CodeAct：代码是动作的合适形式}
+
+CodeAct 的关键洞见是，代码是采取行动的合适形式。对照例子的指令是：在美国、日本、德国和印度中，找出购买智能手机型号 CodeAct 1 最划算的国家。可用 API 包括查询汇率、换算并计税、估算最终价格、查询手机价格和估算运费。
+
+以文本或 JSON 作为动作时，这是一个 ReAct 智能体。它先思考：应当计算每个国家以美元计的手机价格，再找出最划算的国家。然后查询德国汇率，环境返回 1.1 和 0.19；再查询德国的 CodeAct 1 价格，环境返回 700；再换算并计税，得到 916.3。之后还要查询运费、计算最终价格，并对其他国家重复这些步骤。文本动作写出函数名和参数，JSON 动作把同样的调用写成结构化对象。最终回复是：最划算的国家是日本，价格为 904.00 美元。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_28_codeact_json_actions.jpg}
+\caption{以文本或 JSON 作为动作：智能体逐国查询汇率、价格并换算，多次与环境交互后得到日本 904.00 美元的答案\vtag}
+\end{figure}
+\srcnote{00:46:30--00:46:45}
+
+\begin{lstlisting}[caption={CodeAct 论文中以文本或 JSON 表示的动作。同一调用可以写成函数名加参数，或写成 JSON 对象。}]
+Text: lookup_rates, Germany
+JSON: {"tool": "lookup_rates", "country": "Germany"}
+
+Text: lookup_phone_price, CodeAct 1, Germany
+JSON: {"tool": "lookup_phone_price", "model": "CodeAct 1", "country": "Germany"}
+
+Text: convert_and_tax, 700, 1.1, 0.19
+JSON: {"tool": "convert_and_tax", "price": 700, "exchange_rate": 1.1, "tax_rate": 0.19}
+\end{lstlisting}
+
+CodeAct 的做法是直接生成代码作为动作，并把工具设置成环境中可以调用的函数。思考过程相同，但模型不再逐次发出单个工具调用，而是写一段程序，在程序内部调用这些工具。对国家的循环、逐项推理和选择，都可以在代码中完成，还可以使用 Python 的 \texttt{min} 等函数。环境返回 \texttt{Japan 904.0}。这仍然是 ReAct 风格的智能体：如果这一段代码不够，它可以继续生成代码采取下一步行动。这个例子中，一段程序已经得到正确答案。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_29_codeact_code_actions.jpg}
+\caption{以代码作为动作：一段程序遍历国家，查询汇率和当地价格，换算计税并加上运费，再用 \texttt{min} 选出最便宜的国家，环境返回 Japan 904.0\vtag}
+\end{figure}
+\srcnote{00:47:45--00:48:00}
+
+\begin{lstlisting}[language=Python, caption={CodeAct 以代码作为动作的程序。课件标注：代码的控制流与数据流简化了复杂操作，并且可以复用现有软件基础设施中的 \texttt{min} 函数。}]
+countries = ['USA', 'Japan', 'Germany', 'India']
+final_prices = {}
+
+for country in countries:
+    exchange_rate, tax_rate = lookup_rates(country)
+    local_price = lookup_phone_price("CodeAct 1", country)
+    converted_price = convert_and_tax(
+        local_price, exchange_rate, tax_rate
+    )
+    shipping_cost = estimate_shipping_cost(country)
+    final_price = estimate_final_price(converted_price, shipping_cost)
+    final_prices[country] = final_price
+
+most_cost_effective_country = min(final_prices, key=final_prices.get)
+most_cost_effective_price = final_prices[most_cost_effective_country]
+print(most_cost_effective_country, most_cost_effective_price)
+\end{lstlisting}
+
+\begin{importantbox}{代码作为动作改变了什么}
+JSON 或文本动作一次通常只表达一个工具调用，循环、分支和跨国家的比较要由模型在多轮对话中完成。代码动作把这些控制流写进程序，并可以直接使用 \texttt{min} 这样的库函数。它仍然可以处在 ReAct 循环中：一段代码不够时，模型可以继续生成下一段代码。
+\end{importantbox}
+
+结果图比较代码、JSON 和文本三种动作形式。代码作为动作的成功率更高，并且用更少的交互轮数完成任务。讲者说，在他们测试的所有模型上，代码动作的成功率都更好；轮数方面他也先说几乎总是更少，随后提到 text-davinci-003 上 JSON 的轮数似乎更少，但多数情况下代码所需的动作少于 JSON 或文本动作，因此也更高效。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_30_codeact_results.jpg}
+\caption{CodeAct 结果：左侧为成功率，右侧为平均交互轮数；代码作为动作在所比较的模型上成功率更高，并且通常使用更少的交互轮数\vtag}
+\end{figure}
+\srcnote{00:48:15--00:48:30}
+
+有学生问，怎样避免向模型暴露过多工具，因为工具太多会让模型困惑。讲者把这个问题指向后文的渐进披露：只在需要时才披露可用的工具。
+
+\subsection{本章小结}
+
+推理与行动的设计，决定模型在两次环境交互之间做什么。ReAct 要求行动前先推理，并且在微调之后才在更大模型上稳定地发挥出来。Reflexion 把外部评估和自我反思写入记忆，收益来自反思本身，而不只是保存轨迹；但缺少外部反馈的自我纠正可能降低成绩。CRITIC 进一步说明，给验证器工具比单纯自我反思更有帮助。CodeAct 则改变动作的形式：用代码表达循环、变量和库函数，往往比逐条 JSON 或文本调用更准确、更省轮数。下一节讨论另一种安排：先把计划写完，再执行。
+
+
+\section{先规划后执行：ReWOO 与 LLMCompiler}
+\label{sec:plan}
+
+先规划后执行的关键洞见是：规划使智能体的行动执行重新变回工作流。ReAct 每生成一个工具调用就执行一次，再根据观察决定下一步。规划式方法先写出将要调用的工具、调用顺序，以及前一个工具的输出如何进入后一个工具的输入，然后由执行过程按这个计划运行。
+
+\subsection{ReWOO：推理时不依赖观察}
+
+ReWOO 即 Reasoning WithOut Observation。早期智能体论文常用问答任务评估智能体，因此这里仍是 HotpotQA 风格的问题：制作 Henchata 的主要原料，是由哪一家干邑商行生产的？讲者说，如果有人这样问他，他会完全不知道从何答起。
+
+规划者先写出计划。第一步搜索更多关于 Henchata 的信息，并指定查看 Wikipedia。第二步根据这篇文章询问主要原料。第三步根据主要原料继续搜索。第四步询问生产该原料的干邑商行名称，输入是前面得到的原料和关于该原料的文章。计划中的 \texttt{\#E1}、\texttt{\#E2} 等符号引用先前步骤的证据。关键在于，写出计划时并没有拿到这些步骤的返回结果。计划只规定工具输出接到后续工具输入。
+
+随后由工作者执行。系统取得 Wikipedia 页面，把它填入下一步，再把这一步的结果填入再下一步。执行阶段不再需要 LLM 留在回路中逐步决定下一步，步骤被串成一条工作流。最后，求解者接收整条轨迹并生成答案，课件中的答案是 Jas Hennessy \& Co。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_31_rewoo_plan.jpg}
+\caption{ReWOO：规划者生成带证据变量引用的计划，工作者执行计划并填入证据，求解者根据完整轨迹给出答案 Jas Hennessy \& Co\vtag}
+\end{figure}
+\srcnote{00:51:30--00:51:45}
+
+讲者把这与 ReAct 对照：ReAct 生成工具调用、执行、推理，再生成下一个工具调用。ReWOO 则预先生成将要调用的全部工具及其顺序，并规定一个工具的输出进入另一个工具的输入。他也指出，这与 CodeAct 有相似之处，因为写代码时可以把输出存进变量，再交给后面的语句使用。结果是一张完整的工作流图。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_32_rewoo_results.jpg}
+\caption{ReWOO 的准确率与 token 消耗：绿色为 ReAct，紫色为 ReWOO；先规划后执行在更少 token 的情况下得到更高准确率\vtag}
+\end{figure}
+\srcnote{00:52:00--00:52:15}
+
+结果图的横轴是 token 消耗，越低越好；纵轴是准确率，越高越好。绿色表示 ReAct，紫色表示 ReWOO。图中还比较了 Direct、CoT，以及公共测试集和整理后的测试集。讲者的概括是：先规划后执行能以更少的 token 获得更高的准确率。
+
+\subsection{LLMCompiler：并行执行与动态重规划}
+
+LLMCompiler 与 ReWOO 的差别，课件概括为两点：并行执行和动态重规划。例子问题是：微软的市值需要增加多少才能超过苹果的市值？系统生成的程序会搜索这两项信息，对输出做数学运算，再在其上调用 LLM。由此得到一个有向无环图，并且可以并行执行。如果失败，就动态重新规划。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_33_llmcompiler_overview.jpg}
+\caption{LLMCompiler：函数调用规划器根据用户输入生成任务的有向无环图，任务获取单元把可执行任务交给执行器并行运行；与 ReWOO 的差别是并行执行和动态重规划\vtag}
+\end{figure}
+\srcnote{00:52:30--00:52:45}
+
+\begin{table}[H]
+\centering
+\small
+\begin{tabular}{llrrrrrr}
+\toprule
+基准 & 方法 & \multicolumn{3}{c}{GPT（闭源）} & \multicolumn{3}{c}{LLaMA-2 70B（开源）} \\
+ & & 准确率(\%) & 延迟(s) & 加速 & 准确率(\%) & 延迟(s) & 加速 \\
+\midrule
+HotpotQA & ReAct & 61.52 & -- & -- & 54.74 & -- & -- \\
+ & ReAct\(^\dagger\) & 62.47 & 7.12 & 1.00\(\times\) & 54.40 & 13.44 & 1.00\(\times\) \\
+ & OAI Parallel Function & 62.05 & 4.42 & 1.61\(\times\) & -- & -- & -- \\
+ & LLMCompiler & 62.00 & \textbf{3.95} & \textbf{1.80\(\times\)} & \textbf{57.83} & \textbf{9.58} & \textbf{1.40\(\times\)} \\
+\midrule
+Movie Rec. & ReAct & 68.60 & -- & -- & 70.00 & -- & -- \\
+ & ReAct\(^\dagger\) & 72.47 & 20.47 & 1.00\(\times\) & 70.60 & 33.37 & 1.00\(\times\) \\
+ & OAI Parallel Function & 77.00 & 7.42 & 2.76\(\times\) & -- & -- & -- \\
+ & LLMCompiler & \textbf{77.13} & \textbf{5.47} & \textbf{3.74\(\times\)} & \textbf{77.80} & \textbf{11.83} & \textbf{2.82\(\times\)} \\
+\midrule
+ParallelQA & ReAct & \textbf{89.09} & 35.90 & 1.00\(\times\) & 59.59 & 15.47 & 1.00\(\times\) \\
+ & OAI Parallel Function & 87.32 & 19.29 & 1.86\(\times\) & -- & -- & -- \\
+ & LLMCompiler & 89.38 & \textbf{16.69} & \textbf{2.15\(\times\)} & \textbf{68.14} & 26.20 & \textbf{2.27\(\times\)} \\
+\midrule
+Game of 24 & Tree-of-Thoughts & 74.00 & 241.2 & 1.00\(\times\) & 30.00 & 952.06 & 1.00\(\times\) \\
+ & LLMCompiler & \textbf{75.33} & \textbf{83.6} & \textbf{2.89\(\times\)} & \textbf{32.00} & \textbf{456.02} & \textbf{2.09\(\times\)} \\
+\bottomrule
+\end{tabular}
+\caption{LLMCompiler 与 ReAct、并行函数调用及 Tree-of-Thoughts 的准确率、延迟和加速比。加速比以相应的 ReAct\(^\dagger\) 或 Tree-of-Thoughts 为 1.00\(\times\)。}
+\label{tab:llmcompiler}
+\end{table}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_34_llmcompiler_table.jpg}
+\caption{LLMCompiler 结果表：在 GPT 与 LLaMA-2 70B 上，LLMCompiler 多数情况下保持或提高准确率，并降低延迟；Movie Rec. 上 GPT 的加速比为 3.74 倍，Game of 24 上 GPT 的加速比为 2.89 倍\vtag}
+\end{figure}
+\srcnote{00:52:45--00:53:00}
+
+另一张对比图使用问题“Were Scott Derrickson and Ed Wood of the same nationality?”。ReAct 一侧先思考并搜索 Scott Derrickson，把观察追加到提示中，再搜索 Ed Wood，再把观察追加到提示中，最后给出 finish(yes)。LLMCompiler 一侧由函数调用规划器同时写出两个搜索，两个搜索并行执行，再由 LLM 判断两人都是美国电影人并结束。图中标注延迟加速为 1.8 倍。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_35_llmcompiler_parallel.jpg}
+\caption{ReAct 与 LLMCompiler 的执行对比：ReAct 逐步调用工具并把观察追加到提示；LLMCompiler 生成程序并并行执行两个搜索，图中标注延迟加速 1.8 倍\vtag}
+\end{figure}
+\srcnote{00:53:15--00:53:30}
+
+讲者认为，先规划后执行与 CodeAct 的分工相衔接：程序中应当能够调用 LLM，也应当能够写出程序并把它当作工作流执行。实验显示这样做可以加速、降低延迟，同时保持准确率。模型不必总是推理一次、调用一次工具、再推理一次；它可以在开始时决定要做什么，这一点与代码类似。
+
+关于动态重规划，有学生问动态工作流是自己规划，还是需要事先搭好。讲者说，论文图中没有画出这一点：系统使用任务的外部验证器，如果验证失败就进入循环，重新生成计划再试一次。这是一种简单的动态重规划。
+
+\begin{knowledgebox}{规划模式与代码生成}
+ReWOO 和 LLMCompiler 把工具调用预先组织成计划或有向无环图，再执行。讲者认为，代码生成在很多方面已经取代这种动态工作流图，因为代码同样能保存中间结果，而且表达能力更强。保留这一模式的理由是，规划在智能体内部仍然重要，也仍用于子智能体的编排。
+\end{knowledgebox}
+
+在本节小结中，他补充说，今天编译动作主要通过代码生成和并行工具调用来完成，而这两项已经是现代智能体的功能。有时人们仍会为子智能体生成工作流，例如 Claude Code 的动态工作流，让子智能体遵循这些工作流。
+
+\subsection{推理与行动模式对照}
+
+\begin{table}[H]
+\centering
+\small
+\begin{tabular}{p{2.8cm}p{5.6cm}p{5.6cm}}
+\toprule
+模式 & 核心做法 & 讲者给出的现状判断 \\
+\midrule
+ReAct & 行动前先推理，思考、行动与观察交替进行 & 在行动前加入思考今天仍然常见 \\
+Reflexion & 把评估和反思写入记忆，供后续试验使用 & 自我反思今天多半内置于模型自身的推理 \\
+CodeAct & 用代码作为动作，在程序中调用工具 & 代码是动作的良好形式 \\
+ReWOO / LLMCompiler & 先生成计划或任务图，再执行；后者支持并行与失败后重规划 & 今天主要通过代码生成和并行工具调用实现，规划仍然重要 \\
+\bottomrule
+\end{tabular}
+\caption{推理与行动设计模式及其在当前系统中的位置，依据课件小结与课堂讲解整理。}
+\label{tab:reason-patterns}
+\end{table}
+
+\subsection{本章小结}
+
+ReAct 说明行动前推理有用。Reflexion 说明反思可以成为后续行动的记忆，而今天这种自我纠正更多发生在模型推理内部。CodeAct 说明代码适合作为动作。ReWOO 和 LLMCompiler 说明，先把行动编译成计划或有向无环图再执行，可以把一部分智能体执行变回工作流，并用并行降低延迟。这些模式改变的是推理和行动的顺序与形式。下一部分转向每次调用模型之前，上下文如何被构造。
+
+\section{上下文管理：聚焦上下文，并保持连续性}
+\label{sec:context}
+
+智能体循环的图里通常只画出 LLM 调用、行动和反馈。讲者指出，图中没有画出的一件事是：送进 LLM 的输入必须被构造出来。上下文管理负责组织这些输入。本节讨论的设计模式，就是如何组织 LLM 的上下文。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.92\textwidth]{figures/fig_36_agent_context_manager.jpg}
+\caption{智能体中的上下文管理器：它位于 LLM 调用之前，负责构造送入模型的上下文；模型再采取行动并接收环境反馈\vtag}
+\end{figure}
+\srcnote{00:56:00--00:56:15}
+
+\subsection{从提示工程到上下文工程}
+
+讲者带回第二讲的图，比较提示工程与上下文工程。提示工程是写出非常具体的提示，使模型按期望的方式行为并作出回复，这在 2022、2023 年前后尤其受到关注。上下文工程面对的是大量可能提供给模型的材料：文档、工具、指令、领域知识等。系统需要把它们裁剪并放进上下文窗口，供智能体使用。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_37_context_engineering.jpg}
+\caption{提示工程与上下文工程：前者围绕一条提示组织系统提示、示例和问题；后者要从指令、知识、工具和记忆等多种来源中选出并组织进入上下文窗口的内容\vtag}
+\end{figure}
+\srcnote{00:56:45--00:57:00}
+
+需要这样做的原因，是长上下文中的信息并不总能被模型用上。大海捞针测试把一条事实放进文档的不同位置，并改变上下文长度。当上下文超过某个长度、事实又位于中间时，模型就难以基于这条事实继续推理。讲者说模型一直在变好，但今天仍应通过上下文工程，让智能体适应当前的模型；即使是最好的模型，做好上下文工程也会表现得更好。因此要关心正确的内容是否在上下文中。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_38_needle_haystack.jpg}
+\caption{大海捞针测试：横轴是上下文长度，纵轴是事实所在深度；上下文变长且事实位于中部时，检索准确率下降\vtag}
+\end{figure}
+\srcnote{00:57:00--00:57:15}
+
+\subsection{两条原则：聚焦上下文，保持连续性}
+
+第一条原则是\textbf{聚焦上下文}。上下文窗口中只保留当前任务需要的内容。不必把全部对话历史和全部观察都留在上下文里。多余信息就是上下文膨胀，并且很可能导致表现下降。
+
+第二条原则是\textbf{保持连续性}。改动上下文时，应当保留系统的需求、目标、约束和进度。如果只是保留全部历史，过去尝试过的内容自然还在；一旦开始裁剪和管理上下文，就不能丢掉设计要求和约束，否则智能体会以未曾预料的方式行动。讲者补充，实践中这也意味着保持 KV 缓存。他不再重复背后的系统细节，但提醒第二讲讲过：如果改动上下文中靠前的内容，KV 缓存会失效，推理就会变慢。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_39_context_principles.jpg}
+\caption{上下文工程的两条原则：聚焦上下文，只保留当前任务所需内容，避免上下文膨胀；保持连续性，在改动上下文时保留需求、目标、约束和进度，实践中也包括保持 KV 缓存\vtag}
+\end{figure}
+\srcnote{00:58:30--00:58:45}
+
+\begin{importantbox}{两条原则之间的张力}
+聚焦上下文要求删减，保持连续性要求删减之后目标和约束仍然在。一个压缩或屏蔽策略如果省下了 token，却丢掉了用户的约束，就会让后续行动偏离任务。另一个实践约束来自 KV 缓存：即使删减的内容不再需要，只要改动了前缀，也可能付出重新预填充的代价。
+\end{importantbox}
+
+\subsection{五种上下文管理模式}
+
+课件列出五种模式：持久事件日志，从系统事件重建上下文；记忆卸载，把知识存入记忆以便裁剪；压缩，把先前上下文总结成更短的描述；观察屏蔽，隐藏或截断旧的工具调用输出；上下文隔离，用子智能体处理特定任务，只把当前任务真正需要的内容放进上下文。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_40_context_patterns_overview.jpg}
+\caption{上下文管理模式概览：持久事件日志、记忆卸载、压缩、观察屏蔽和上下文隔离\vtag}
+\end{figure}
+\srcnote{00:59:00--00:59:15}
+
+\subsection{持久事件日志：OpenHands}
+
+持久事件日志的例子来自 OpenHands。讲者介绍它是 Graham Neubig 相关的 CMU 项目，并且也是一家创业公司。OpenHands 用事件流管理上下文。用户向智能体发送消息，例如请创建从 1 到 10 的数字列表，并在 5000 端口做一个网页来显示它们。智能体运行代码，并把这一步写入事件流。用户消息、智能体回复、观察和工具调用结果都会写入这条事件流。事件是带标签的对象列表，包含来源、内容，以及如何把它渲染给智能体的细节。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_41_openhands_architecture.jpg}
+\caption{OpenHands 架构：事件流位于用户界面、智能体核心、运行时和外部工具之间，用户动作、智能体动作和观察都进入事件流\vtag}
+\end{figure}
+\srcnote{01:00:15--01:00:30}
+
+到了 LLM 再次行动的时候，输入每次都从事件流重建。这就提供了一层可以操作的转换：决定如何把事件变成上下文。流水线取出完整事件列表，过滤出可转换为 LLM 输入的事件，对动作分组，转换成消息，再作为 LLM 的输入。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_42_event_log_conversion.jpg}
+\caption{从事件日志到 LLM 输入：事件列表经过过滤得到 LLM 可转换事件，再分组动作并转换为消息，最后送入 LLM 调用\vtag}
+\end{figure}
+\srcnote{01:01:30--01:01:45}
+
+\begin{importantbox}{事件日志与模型输入分离}
+事件日志保存发生过的全部事件，模型输入则是从日志渲染出来的视图。压缩或截断改变的是视图，不是日志。因此系统可以调整上下文，同时保留完整历史，并让外部观察者通过钩子监视事件。
+\end{importantbox}
+
+这样做的好处是，即使 LLM 输入必须改变，发生过的事情仍按原样保存。事件日志历史可以是不可变的，只追加。如果之后决定压缩并删掉轨迹中的某一部分，被裁掉的不是事件日志本身，而是渲染给 LLM 的方式。因此系统始终保留智能体采取过的全部行动。每次调用都从事件日志重建输入。事件日志还允许外部观察者通过钩子监控系统状态：由于系统不断写入事件日志，可以设置钩子，例如在收到 LLM 回复后分派另一个工具调用。这些能力都可以建立在事件日志这一模式之上。
+
+\subsection{记忆卸载：MemGPT}
+
+记忆卸载只讲一张幻灯片，因为周三的课会专门讨论记忆。想法是把内容存到记忆或文件中，这样当需要把它们移出上下文时，它们已经被保存在别处。
+
+课件用 MemGPT 的对话说明。用户说男朋友 James 烤了生日蛋糕。智能体可以记下生日是 2 月 7 日，也就是对话当天，以及用户有一个名叫 James 的男朋友，对应的调用是 \texttt{working\_context.append}。另一天，同样在 2 月 7 日，智能体询问用户是否做了什么来庆祝生日，用户说去了 Six Flags。智能体调用 \texttt{recall\_storage.search('six flags')}，取回三条结果，再问是否和 James 一起去的。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_43_memgpt_offloading.jpg}
+\caption{记忆卸载：MemGPT 在记忆压力提示下把生日和男朋友姓名写入工作上下文，之后通过检索存储搜索 Six Flags 相关记忆并在回复中使用\vtag}
+\end{figure}
+\srcnote{01:02:30--01:02:45}
+
+\begin{lstlisting}[caption={MemGPT 示例中的记忆写入与检索调用。写入发生在对话出现记忆压力时，检索发生在之后需要相关事实时。}]
+working_context.append("Birthday is February 7")
+working_context.append("Boyfriend named James")
+
+recall_storage.search('six flags')
+\end{lstlisting}
+
+因此，上下文管理的一种方式是提供工具调用，用来搜索和取回记忆，使模型关于用户的全部信息不需要在任何时刻都放在上下文窗口中。实现记忆可以用 RAG，也可以用工具调用。讲者把这一点概括为：关于用户的事实以及类似信息，适合存入记忆。
+
+\subsection{压缩：把过长的推理、行动和观察总结起来}
+
+压缩针对的是 ReAct 式的循环。上下文中有系统提示、用户提示，以及多轮模型推理、行动和观察。循环太长时，需要压缩。最简单的实现是把上下文长度阈值设得低于模型真正能处理的长度，再让模型做总结，把这些轮次浓缩成一段摘要。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_44_compaction.jpg}
+\caption{压缩：系统提示和用户提示之后的多轮推理、行动与观察被总结为一段摘要，从而用更少的 token 保存历史\vtag}
+\end{figure}
+\srcnote{01:04:00--01:04:15}
+
+也可以做得更复杂，让压缩本身成为智能体式过程，允许调用工具、搜索并取得所需上下文。这里有取舍。简单做法是提前截断上下文并让模型压缩成摘要，相对高效；更好的做法可能是让它使用工具，但使用智能体的人都知道，压缩期间往往只能等待。无论采用哪一种，压缩都是在上下文过长时把它缩短的一种管理方式。
+
+\subsection{观察屏蔽：截断旧的工具输出}
+
+观察屏蔽是压缩的一种替代。讲者提到相关论文题为 “The Complexity Trap”，其论点是压缩作为一种上下文管理方式，比实际需要的更复杂，可以用观察屏蔽代替。
+
+课件的饼图给出原始智能体的 token 类型分布：观察占 83.9\%，推理占 9.6\%，行动占 6.5\%。讲者说，在编码、数学等智能体任务中，尤其是编码任务，观察是主要的预算来源。推理和行动只占上下文的一小部分；但搜索会把整篇网页放进上下文，写代码会把全部结果写入结果文件再让智能体阅读，因此真正把上下文撑大的是观察。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_45_observation_token_share.jpg}
+\caption{原始智能体的 token 类型分布：观察占 83.9\%，推理占 9.6\%，行动占 6.5\%\vtag}
+\end{figure}
+\srcnote{01:05:15--01:05:30}
+
+因此可以不总结，而是压缩观察本身。如果过去已经根据某条观察中需要的信息采取了行动，就可以把它缩短成几行，或者直接删除这条观察的输出。这与事件日志配合得很好，因为观察已经记录在事件日志中。可以编写从事件日志出发的转换器，例如再过 10 轮之后，开始丢弃对话中较早的观察。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_46_observation_masking.jpg}
+\caption{观察屏蔽：在保留推理和行动的同时，把较早的观察替换为屏蔽标记；课件指出这对观察可能很长的编程智能体尤其有用\vtag}
+\end{figure}
+\srcnote{01:05:45--01:06:00}
+
+\begin{warningbox}{观察屏蔽与 KV 缓存}
+观察屏蔽可以完全由程序完成，不必再调用模型写摘要。但它会改变送给模型的输入，从而可能使 KV 缓存失效。一种折中是每隔 10 轮或每 5 轮才裁剪一次观察，更新上下文后重新预填充，而不是每一轮都改动前缀。
+\end{warningbox}
+
+即使做了这种压缩，最终仍可能碰到上下文上限，因此可能需要把观察屏蔽和压缩叠在一起使用。结果图的横轴是运行该智能体的成本，纵轴是解决率，比较 LLM 摘要（可视为压缩）与观察屏蔽。讲者的解读是，两者表现通常很接近；有时观察屏蔽略好，但他不认为差别很大。观察屏蔽更简单、更容易实现，而且压缩还要付出模型撰写摘要的额外延迟，观察屏蔽则可以完全由程序完成。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_47_observation_masking_results.jpg}
+\caption{观察屏蔽与 LLM 摘要的比较：在 Gemini 2.5 Flash、Gemini 2.5 Flash (Thinking) 和 Qwen3-Coder 480B 上，两者的解决率接近，观察屏蔽不必额外生成摘要\vtag}
+\end{figure}
+\srcnote{01:07:15--01:07:30}
+
+\subsection{上下文隔离：子智能体与渐进披露}
+
+上下文隔离有两种做法。第一种是子智能体。如果某个具体任务需要大量搜索并阅读文档，这些内容会撑大上下文，就可以把任务分派给子智能体。主智能体能够派生出子智能体，子智能体在自己的上下文中装入完成任务所需的信息，最后只向负责编排的核心智能体返回一段简短摘要。每个子智能体拥有隔离的上下文窗口。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_48_context_isolation_subagents.jpg}
+\caption{上下文隔离：计划把任务分给两个子智能体，它们拥有并行且彼此隔离的上下文窗口，再把结果交回\vtag}
+\end{figure}
+\srcnote{01:08:00--01:08:15}
+
+第二种是渐进披露，实践中部分通过技能文件实现。技能文件可以写明如何处理 PDF，包括需要知道的事项和相应代码。当模型真正要处理 PDF 时，再调用 PDF 技能文件，把这些细节加入上下文。渐进披露的意思是，系统可以拥有许多希望模型具备的技能和能力，但不必把它们全部放进上下文；模型在需要时再请求这些信息。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_49_progressive_disclosure.jpg}
+\caption{渐进披露：PDF 技能文件包含处理 PDF 的说明和代码；初始提示不必包含全部工具和上下文，可以在需要时再披露，例如通过技能文件\vtag}
+\end{figure}
+\srcnote{01:08:45--01:09:00}
+
+有学生问技能和工具有什么区别。讲者回答，工具是对环境采取行动的东西，可以被调用。调用技能时，发生的是把相关上下文加入智能体的工作记忆，也就是上下文窗口；技能说明应当做什么，但智能体仍然要自己调用工具去执行。因此技能是把信息放入上下文的一种方式。另一位学生问，技能如何被列出。讲者说，上下文窗口中的某处会列出技能文件的位置，或者列出全部可用技能；需要时再调用该技能，把它加入上下文。因此，技能文件的名称会进入上下文，但技能文件的内容一开始不会全部进入。这些名称成为系统提示的一部分，并且在压缩之后仍然保留。
+
+\subsection{策略可以组合，也可以按用途分类}
+
+这些策略彼此兼容。可以先把知识卸载到记忆，再压缩上下文；也可以既用事件日志构建上下文，又截断观察。真实系统往往是许多甚至全部这些策略的组合。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_50_strategies_compatible.jpg}
+\caption{上下文管理策略可以组合：先卸载到记忆再压缩，或者同时使用事件日志和观察截断；真实系统是多种策略的组合\vtag}
+\end{figure}
+\srcnote{01:09:30--01:09:45}
+
+讲者最后提到 LangChain 博客中的上下文管理分类，把它分成四类：写入上下文、选择上下文、压缩上下文和隔离上下文。压缩上下文对应前面的观察屏蔽和压缩；隔离上下文对应渐进披露和分派子智能体；写入上下文和选择上下文与检索和记忆有关。记忆安排在周三，多智能体安排在下周一。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_51_context_taxonomy.jpg}
+\caption{上下文管理分类：写入上下文、选择上下文、压缩上下文和隔离上下文；压缩对应摘要与观察屏蔽，隔离对应子智能体和渐进披露\vtag}
+\end{figure}
+\srcnote{01:11:30--01:11:45}
+
+\subsection{本章小结}
+
+上下文管理决定每次 LLM 调用看到什么。两条原则分别约束删减的方向和删减的底线：只保留当前任务需要的内容，同时保住需求、目标、约束和进度，并尽量不破坏 KV 缓存。事件日志保存完整历史，记忆卸载把事实放到上下文之外，压缩用摘要缩短历史，观察屏蔽直接截断占大头的旧观察，上下文隔离则把大量中间材料留在子智能体或尚未加载的技能文件中。真实系统会组合这些做法。下一节用 Pi 检查一个生产挽具如何选择其中的一部分。
+
+
+\section{案例：Pi 如何用最少的挽具组合这些模式}
+\label{sec:pi}
+
+Pi 被介绍为一个极简的智能体挽具。它适合作为案例，是因为它很容易扩展，许多开源智能体建立在它之上。分析 Pi，就是把前面的推理循环、动作形式和上下文模式，对照到一个真实系统的设计决策上。
+
+\subsection{设计哲学：让挽具适应工作流}
+
+Pi 的设计哲学是：“Pi 是一个最小的智能体挽具。让 Pi 适应你的工作流，而不是反过来。”它非常基础，人们在它之上构建大量扩展，以补上其他主流挽具的功能。课件列出 Pi 缺少的东西：没有子智能体，没有权限检查，没有计划模式，没有智能体待办清单，也不能在后台运行 bash。讲者补充，所有命令都必须在当前工作会话中执行。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_52_pi_design_philosophy.jpg}
+\caption{Pi 的设计哲学：让 Pi 适应你的工作流，而不是让工作流适应 Pi；它缺少子智能体、权限检查、计划模式、待办清单和后台 bash\vtag}
+\end{figure}
+\srcnote{01:12:30--01:12:45}
+
+\subsection{工具：默认只启用四个}
+
+Pi 内置工具包括 read、write、bash、PowerShell、edit、grep、find 和 ls。默认只启用其中四个：read、bash、edit 和 write。这样工具膨胀很少。讲者说，智能体能做的其他事情都可以看成 bash 的子集，因为可以编写代码在终端中执行。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_53_pi_tools.jpg}
+\caption{Pi 的内置工具：read、bash、powershell、edit、write、grep、find 和 ls；默认只启用 read、bash、edit 和 write，其他工具可视为 bash 的子集\vtag}
+\end{figure}
+\srcnote{01:12:56--01:13:11}
+
+\subsection{循环：ReAct 风格，上下文组织成树}
+
+Pi 的智能体循环是 ReAct 风格：在通过 JSON 工具调用采取行动之前先推理。讲者指出，由于工具非常少，一次 bash 工具调用也可以接近 CodeAct：模型调用 bash，但在其中写入整段脚本。这样就把 ReAct 循环和代码动作接在一起。
+
+上下文被构建成一棵树，可以回到先前的分支，继续对话的另一条线索。讲者把它联系到事件日志：所有内容被加入这个树状结构，并且可以把对话回滚到先前的位置，再从那里分出新的分支。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_54_pi_agent_loop.jpg}
+\caption{Pi 的智能体循环：ReAct 风格地先推理再通过 JSON 工具调用行动；上下文构建为树，可以回到先前分支继续另一条对话线索\vtag}
+\end{figure}
+\srcnote{01:13:30--01:13:45}
+
+\subsection{上下文：事件日志、技能文件与压缩}
+
+Pi 的上下文管理有三项：把事件日志转换为 LLM 输入；通过技能文件做渐进披露；以及压缩。压缩采用标准方式，定义一个截断点，即 \texttt{firstKeptEntryId}。该位置之后的内容按原文保留，该位置之前的内容需要压缩。系统把之前的内容交给 LLM，要求它总结；之后调用模型时，输入由系统提示、摘要，以及未被压缩的原文轮次组成。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_55_pi_context_management.jpg}
+\caption{Pi 的上下文管理：事件日志转换为 LLM 输入，通过技能文件渐进披露，以及压缩；模型看到的是系统提示、摘要，以及从 firstKeptEntryId 开始保留的消息\vtag}
+\end{figure}
+\srcnote{01:14:00--01:14:15}
+
+\subsection{安全：没有权限弹窗}
+
+一些智能体挽具会询问是否允许运行危险命令，或者区分自动模式和手动模式。Pi 不做这些事。它以启动它的进程所拥有的相同权限运行，也没有弹窗询问权限，因此可以把它看成运行时始终处于自动模式，并且没有保护措施。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_56_pi_safety.jpg}
+\caption{Pi 的安全边界：它以进程的相同权限运行，没有权限弹窗，因此应视为始终处于自动模式且没有保护\vtag}
+\end{figure}
+\srcnote{01:14:45--01:15:00}
+
+\begin{warningbox}{极简挽具的安全代价}
+Pi 的简单性来自少做一些主流挽具会做的事，其中就包括权限检查。讲者认为，Pi 之所以出人意料地好用，是因为底层模型已经足够强，围绕模型搭建许多复杂机制开始变得不那么必要。他也明确说，安全这一点是有风险的，取决于应用场景；在防护方面，Pi 可能是主动做得不好的地方。
+\end{warningbox}
+
+有学生问，如果它如此极简又没有防护，为什么还好用。讲者的回答就是上面的模型能力判断：构建简单的东西，再只为需要的部分加扩展，本身可以是一种好的设计模式。\begin{knowledgebox}{模型能力与挽具复杂度}
+讲者对课堂提问的回答是：最好的模型需要的挽具很简单，较差的模型需要更好的挽具。因此，是否采用 Pi 这样的极简挽具，取决于所用模型的能力，也取决于应用能否接受没有权限检查的运行方式。这是可以通过评估检验的权衡，而不是对所有模型都成立的结论。
+\end{knowledgebox}
+
+另一位学生接着问，如果想省钱，能否改用较弱的开源模型，再配一个更好的挽具，而不用 Pi。讲者认为这种取舍值得一试，并把它留给实验来检验。
+
+\subsection{本章小结}
+
+Pi 把本讲的几条模式收在一个很小的系统里。它用 ReAct 风格的循环决定下一步，默认只给四个工具，而 bash 又让动作可以写成脚本。上下文方面，它用事件日志重建输入，用技能文件做渐进披露，用带截断点的摘要做压缩，并用树状历史允许回到旧分支。它没有子智能体，也没有权限检查。这个案例说明，模式的价值在于帮助判断保留什么、省略什么，而省略安全检查并不是没有代价的简化。
+
+\section{总结与延伸}
+\label{sec:summary}
+
+讲者在结束时按五个部分回顾本讲：工作流与智能体、工作流设计模式、两类智能体设计模式，以及 Pi 案例。下面的归纳把这些部分连成一条设计线索。
+
+\begin{table}[H]
+\centering
+\small
+\begin{tabular}{p{3.0cm}p{5.2cm}p{5.8cm}}
+\toprule
+设计层面 & 要决定的问题 & 本讲给出的模式 \\
+\midrule
+工作流 & 程序如何安排多次模型调用 & 提示链、路由、并行化、编排者-工作者、评估者-优化者 \\
+推理与行动 & 模型如何在行动前推理、从经验中改进、表达动作 & ReAct、Reflexion、CRITIC、CodeAct、ReWOO、LLMCompiler \\
+上下文 & 每次调用前把什么放进模型输入 & 事件日志、记忆卸载、压缩、观察屏蔽、上下文隔离 \\
+挽具 & 生产系统保留哪些模式、省略哪些功能 & Pi：ReAct 循环、四个默认工具、事件日志、技能文件、压缩，无权限检查 \\
+\bottomrule
+\end{tabular}
+\caption{本讲三类设计模式与 Pi 案例的对应关系。}
+\label{tab:synthesis}
+\end{table}
+
+
+
+\subsection{一条从控制流到挽具的线索}
+
+控制流的位置决定系统属于工作流还是智能体。工作流把步骤写在程序中，因此更可预测，也更容易复现和调试；智能体让模型根据观察选择下一步，因此更灵活，也更难评估。五种工作流模式是安排多次模型调用的基本结构。STORM 表明真实流水线是这些结构的组合，Archon 表明这些结构还可以作为搜索空间，在预算约束下自动组合。
+
+智能体并没有抛弃这些结构，而是要额外设计推理与行动的方式。ReAct 把推理放在行动之前。Reflexion 把对轨迹的反思变成后续试验可用的记忆，但没有外部反馈的自我纠正可能变差，而推理模型已经把一部分自我纠正放进了自身的推理。CRITIC 说明，给验证器外部工具可以比单纯自我反思更有用。CodeAct 说明，代码比逐条 JSON 或文本调用更适合表达循环、变量和已有库函数。ReWOO 与 LLMCompiler 先规划再执行，使行动执行重新成为工作流；今天这一想法更多通过代码生成和并行工具调用来实现，规划本身仍然重要。
+
+上下文管理处理的是另一层决定：每次调用模型时，输入如何从历史中构造出来。聚焦上下文要求去掉当前任务不需要的内容，保持连续性要求目标和约束不要在删减中丢失，实践中还要考虑 KV 缓存。事件日志、记忆卸载、压缩、观察屏蔽和上下文隔离分别处理保存、外置、摘要、截断和分离，并且可以组合。Pi 选择了其中一部分：ReAct 循环、很少的默认工具、事件日志、技能文件和压缩，同时不提供权限检查。
+
+\subsection{可以带走的判断}
+
+\begin{itemize}
+\item 先问控制流由谁决定，再选择工作流模式或智能体模式。真实系统经常同时包含两者。
+\item 模式给出结构和适用条件，不给出完整实现。提示链用延迟换准确率；评估者-优化者要求反馈可表述且评估者能够提供反馈；编排者-工作者的特点是子任务数量由模型动态决定。
+\item 自我反思和额外的反思步骤都应当用评估检验。外部反馈、工具化验证器和模型自身的推理，可能比再加一轮自我批评更可靠。
+\item 动作的形式会影响轮数和成功率。代码适合包含循环和计算的动作；bash 工具也可以承载一段脚本。
+\item 管理上下文时，优先处理占比最大的观察，并注意删减是否破坏连续性或 KV 缓存。技能文件的名称可以留在系统提示中，内容则等到需要时再加载。
+\item 挽具的复杂度应与模型能力一起考虑。讲者的判断是，最好的模型需要的挽具很简单，较差的模型需要更好的挽具；安全防护是否可以省略，则取决于应用能承受的风险。
+\end{itemize}
+
+\subsection{延伸阅读}
+
+本讲课件和课程主页对应的阅读材料包括：Yao 等人的 ReAct（2022），Anthropic 的《Building Effective Agents》，LangChain 的《Context Engineering for Agents》，Shinn 等人的 Reflexion（2023），以及 Wang 等人的 CodeAct（2024）。讲者还把记忆的设计留到周三，把多智能体系统的比较留到下周一。阅读这些材料时，可以继续追问本讲留下的边界：哪些模式已经内化到模型中，哪些仍然必须由挽具显式实现。
+
+\subsection{本章小结}
+
+本讲使读者能够把一个智能体系统拆成三类设计决定：多次调用如何由程序或模型组织，推理与行动以什么形式交替，以及上下文如何在聚焦和连续之间取舍。模式提供可复用的起点，最终系统仍然要按任务、模型和风险来完成这些半成品。
+
+\end{document}

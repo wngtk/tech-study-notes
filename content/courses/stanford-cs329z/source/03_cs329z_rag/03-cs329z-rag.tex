@@ -1,0 +1,1252 @@
+\documentclass[a4paper]{article}
+
+\IfFileExists{ctex.sty}{
+  \usepackage[fontset=fandol]{ctex}
+}{
+  \usepackage{fontspec}
+  \XeTeXlinebreaklocale "zh"
+  \XeTeXlinebreakskip = 0pt plus 1pt
+  \IfFontExistsTF{Noto Serif CJK SC}{\setmainfont{Noto Serif CJK SC}}{}
+}
+
+\usepackage{amsmath, amssymb}
+\usepackage{graphicx}
+\usepackage[margin=2.5cm]{geometry}
+\emergencystretch=3em
+\usepackage[most]{tcolorbox}
+\usepackage{etoolbox}
+\usepackage{listings}
+\usepackage{hyperref}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{subcaption}
+\usepackage{float}
+\usepackage{tikz}
+
+\newtcolorbox{knowledgebox}[1]{
+    enhanced, colback=blue!5!white, colframe=blue!75!black, colbacktitle=blue!75!black,
+    coltitle=white, fonttitle=\bfseries, title={#1}, attach boxed title to top left={yshift=-2mm, xshift=2mm},
+    boxrule=1pt, sharp corners
+}
+\newtcolorbox{importantbox}[1]{
+    enhanced, colback=yellow!10!white, colframe=yellow!80!black, colbacktitle=yellow!80!black,
+    coltitle=black, fonttitle=\bfseries, title={#1}, sharp corners
+}
+\newtcolorbox{warningbox}[1]{
+    enhanced, colback=red!5!white, colframe=red!75!black, colbacktitle=red!75!black,
+    coltitle=white, fonttitle=\bfseries, title={#1}, sharp corners
+}
+
+\lstset{
+    basicstyle=\ttfamily\small,
+    breaklines=true,
+    frame=single,
+    numbers=left,
+    numberstyle=\tiny\color{gray},
+    captionpos=b,
+    extendedchars=false
+}
+
+\newcommand{\vtag}{\protect\footnotemark}
+\newcommand{\srcnote}[1]{\footnotetext{视频画面时间区间：#1。若为裁剪图，时间区间仍对应原视频画面。}}
+
+\newcommand{\notetitle}{Stanford CS329Z 第 3 讲：\\[4pt] 检索增强生成（RAG）：\\[4pt] 从 BM25 到智能体式 RAG}
+\newcommand{\notesubtitle}{Engineering AI Agents · Retrieval-Augmented Generation (RAG) · Diyi Yang}
+\newcommand{\noteauthors}{lecture-to-notes}
+\newcommand{\notedate}{2026年12月26日}
+\newcommand{\videochannel}{Stanford Online}
+\newcommand{\videopublishdate}{2026 年 11 月 11 日}
+\newcommand{\videoduration}{01:16:31}
+\newcommand{\videourl}{https://www.youtube.com/watch?v=psLc-46GqY0}
+\newcommand{\videocoverpath}{cover.jpg}
+
+
+\begin{document}
+
+\begin{titlepage}
+\centering
+{\Large 课程笔记\par}
+\vspace{1.2cm}
+{\huge\bfseries \notetitle\par}
+\ifdefempty{\notesubtitle}{}{
+\vspace{0.3cm}
+{\large \notesubtitle\par}
+}
+\vspace{0.5cm}
+{\large \noteauthors\par}
+\vspace{0.3cm}
+{\large \notedate\par}
+\vspace{1.0cm}
+\includegraphics[width=0.82\textwidth,height=0.40\textheight,keepaspectratio]{\videocoverpath}\par
+\vfill
+\begin{tcolorbox}[width=0.9\textwidth, colback=black!2!white, colframe=black!60, sharp corners]
+\textbf{视频作者/频道}：\videochannel\par
+\textbf{发布日期}：\videopublishdate\par
+\textbf{视频时长}：\videoduration\par
+\textbf{视频链接}：\href{\videourl}{\nolinkurl{\videourl}}\par
+\textbf{官方讲义}：\href{https://web.stanford.edu/class/cs329z/slides/lecture03.pdf}{\nolinkurl{web.stanford.edu/class/cs329z/slides/lecture03.pdf}}
+\end{tcolorbox}
+\end{titlepage}
+
+\tableofcontents
+\newpage
+
+\section{导论：课程项目要求与本讲要回答的问题}
+
+本讲是 Stanford CS329Z《Engineering AI Agents》（2026 年秋季）的第三讲，由 Diyi Yang 主讲，主题是检索增强生成（Retrieval-Augmented Generation, RAG）与智能体。课件给出的学习目标是：理解 RAG 流水线如何搭建、在哪里会出错，知道应当索引什么，以及如何搜索索引。讲者还说明，本讲内容与作业 1 直接相关。
+
+\subsection{课程项目：先选一个自己真正感兴趣的题目}
+
+课程开始前，讲者先用几分钟回答关于课程项目的问题。她给出的经验法则是：选一个自己非常感兴趣的题目。围绕这个题目，可以依次问五个问题：智能体要完成什么任务？驱动它的研究问题是什么？需要哪些数据或 API？准备使用哪些框架？以及更关键的，如何评估它？
+
+项目的目标是让学生设计、构建并评估一个属于自己的智能体系统。选题方向可以是构建智能体本身（检索、工具使用、记忆、多智能体系统、优化），也可以是智能体所需的数据，或者智能体的评估与安全。讲者特别强调\textbf{严格评估}：
+\begin{itemize}
+  \item 只成功一次的演示不会得到高分，哪怕它恰好在最终展示时跑通；
+  \item 尽早定义任务、数据来源以及什么算成功；
+  \item 用代码评分器、以大语言模型为裁判（LLM-as-judge）、人工评分或它们的组合来度量；
+  \item 汇报时覆盖多种任务、给出基线，并说明智能体在哪里失败、为什么失败。
+\end{itemize}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.92\textwidth]{figures/fig_01_project_rigorous_evaluation.jpg}
+\caption{课程项目的目标、选题方向与严格评估的四项要求。\vtag}
+\end{figure}
+\srcnote{00:02:00--00:02:15}
+
+课件列出的研究型题目包括：从成本、延迟和安全角度评估智能体；让智能体适应新的工具、API 或界面；对提示注入和工具错误的鲁棒性；智能体为何误用工具；从少量数据学习工具使用；解释智能体行为；长尾与长程的边缘情况；人与智能体、智能体之间的协作；以及多智能体系统中的记忆、规划、监督与奖励篡改。面向应用的示例则有：读取课程大纲并把截止日期写入日历的智能体、下季度选课优化器、论文发现与摘要智能体、校园活动聚合与推荐、针对某个代码库的编程智能体，以及对现有智能体做严格评估并暴露其失败模式。
+
+团队方面，课程建议 1--3 人一组，并明确分工。讲者提醒，要同时考虑数据、智能体框架、算力和评估手段是否可得，缺少其中任何一项都可能让项目难以成功。她最后给出的建议如下图所示：尽早开始、每周推进；先拿到数据；提出清晰、定义良好的研究问题，有创意的问题更好；结果应当教会我们一些东西；把结果呈现和可视化好；多来答疑时间交流。其中“结果应当教会我们一些东西”被加粗，讲者建议把它当作指导原则：助教或老师读完项目后，能从中学到什么？
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.86\textwidth]{figures/fig_02_project_recommendations.jpg}
+\caption{成功项目的建议，其中“结果应当教会我们一些东西”被加粗。\vtag}
+\end{figure}
+\srcnote{00:05:00--00:05:15}
+
+\begin{knowledgebox}{课程项目的评估要求}
+可以把评估要求记成三个动作：尽早定义（任务、数据来源、成功标准），度量（代码评分器、LLM-as-judge、人工评分或其组合），汇报（多种任务、基线、失败位置与原因）。缺少其中任何一步，项目都难以证明自己的系统确实有效。
+\end{knowledgebox}
+
+\subsection{本讲的路线}
+
+进入正题后，讲者把本讲分为六个部分：为什么需要 RAG；RAG 流水线；索引，包括分块与上下文检索；检索，包括 BM25、DPR 与 ColBERT；智能体式 RAG，包括 Self-RAG 与 Search-R1；最后是失败模式。本讲义按同样的顺序组织，并把课堂问答中有教学价值的回答并入相应小节。
+
+\subsection{本章小结}
+
+项目部分给出的标准与本讲主题相互呼应：一个智能体系统的价值要靠多种任务、基线和失败分析来证明，而 RAG 正是许多智能体获取外部知识的部件，它的好坏同样需要用可度量的检索与回答质量来判断。接下来的问题是，既然大语言模型已经记住了大量知识，为什么还要在回答之前先做一次检索？
+
+\section{为什么需要检索：让模型在需要时拿到证据}
+
+\subsection{同一个问题，两种回答}
+
+讲者用一个学生熟悉的问题开场：“本周哪一场答疑时间人最少？”只靠大语言模型时，它回答“试试周三下午，周中的答疑通常最安静”。这个回答读起来通顺，但它是根据先验知识做出的猜测，背后没有依据。把过去三周的排队记录交给同一个模型后，模型读到周二下午 4 点平均有 14 人等待，周四上午 9 点只有 3 人，于是回答“周四上午 9 点，你前面大约只有 3 个学生”。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.95\textwidth]{figures/fig_03_why_retrieval_office_hours.jpg}
+\caption{“本周哪场答疑人最少”：仅用 LLM 的回答与检索排队记录后的回答。\vtag}
+\end{figure}
+\srcnote{00:07:15--00:07:30}
+
+讲者指出，两个回答的差别不在流畅程度，而在证据。第二个回答把实际数据连同结论一起给出，因此读者可以核对。这正是 RAG 的出发点。
+
+\begin{importantbox}{两个回答的差别在证据}
+判断一个回答是否可靠，不能只看它是否通顺，而要看它背后有没有可以核对的依据。检索的作用，就是把这样的依据放进模型的上下文。
+\end{importantbox}
+
+\subsection{检索如何弥补语言模型的短板}
+
+RAG 背后的设计原则是：不要求模型记住一切，而是在模型需要的时刻，及时（just-in-time）为它提供相关且有用的内容，检索就是找到这些内容的常用机制。讲者要求记住检索的两个性质：
+\begin{itemize}
+  \item \textbf{动态}：事实变化时，更新的是索引，而不是模型权重，向检索系统中更新或添加文档很容易；
+  \item \textbf{可解释}：模型可以给出指向所检索文档的指针，也就是引用，人们可以据此核查生成结果。
+\end{itemize}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.95\textwidth]{figures/fig_04_retrieval_overcomes_lm_shortcomings.jpg}
+\caption{用检索弥补语言模型的短板：及时提供内容、动态更新、可解释并支持引用核查。\vtag}
+\end{figure}
+\srcnote{00:08:15--00:08:30}
+
+课堂提问中有人问：前沿模型是否已经内置了检索？讲者的回答是，RAG 作为一种原则对前沿模型同样适用。例如一家金融服务公司的数据并不公开，模型不可能知道全部内容，这时可以让模型访问本地数据库。如果只是一般的互联网搜索，讲者认为自 GPT-4 以来许多模型已经支持，例如询问某地今天的天气时，模型可以去获取已有数据再回答。
+
+\begin{knowledgebox}{检索的两个性质}
+\textbf{动态}：事实变化时更新的是索引，而不是模型权重。\textbf{可解释}：模型可以给出指向所检索文档的引用，人们可以据此核查生成结果。
+\end{knowledgebox}
+
+\subsection{前身：开放域问答中的检索器--阅读器框架}
+
+检索与生成的组合在 RAG 之前就已出现在开放域问答（open-domain QA）中。以 DrQA（Chen et al., 2017）为例，问题“1933 年华沙有多少居民说波兰语？”先交给文档检索器，检索器在所有维基百科页面中找出少量文章，再由文档阅读器从这些文章中抽取答案 833{,}500。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.95\textwidth]{figures/fig_05_open_domain_qa_drqa.jpg}
+\caption{开放域问答中的文档检索器与文档阅读器（DrQA）：问题经检索器找到维基百科文章，再由阅读器抽出答案。\vtag}
+\end{figure}
+\srcnote{00:09:15--00:09:30}
+
+讲者强调，这种分工本身就是关键：检索器把数百万篇文章缩小到少数几篇，阅读器再对这少数候选做细粒度处理，两者缺一不可。
+
+这个框架可以形式化地写出来。输入是一个很大的文档集合 $\mathcal{D}=\{D_1,D_2,\ldots,D_N\}$ 和一个问题 $Q$，输出是一个答案字符串 $A$：
+\[
+f(\mathcal{D}, Q) \longrightarrow P_1,\ldots,P_K, \qquad g(Q, \{P_1,\ldots,P_K\}) \longrightarrow A
+\]
+其中各符号的含义如下：
+\begin{itemize}
+  \item $\mathcal{D}$：文档集合，$N$ 通常很大，可能有数百万篇文档；
+  \item $Q$：输入的问题；
+  \item $f$：检索器，返回排名最靠前的 $K$ 个段落 $P_1,\ldots,P_K$；
+  \item $K$：预先设定的段落数，例如 100、50 或 10；
+  \item $g$：阅读器，阅读这些段落后给出答案 $A$。
+\end{itemize}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.95\textwidth]{figures/fig_06_retriever_reader_framework.jpg}
+\caption{检索器--阅读器框架的形式化：检索器返回前 $K$ 个段落，阅读器据此给出答案。\vtag}
+\end{figure}
+\srcnote{00:11:00--00:11:15}
+
+课件把阅读器的任务称为阅读理解问题。早期实现中，检索器是一个固定的 TF-IDF 稀疏检索模块，阅读器则是神经阅读理解模型，可以在 SQuAD（Stanford Question Answering Dataset）或其他远程监督问答数据上训练；今天也可以直接用零样本的大语言模型（如 ChatGPT）充当阅读器。
+
+\subsection{本章小结}
+
+检索的价值在于证据：它让模型在需要时获得可核查的内容，事实变化时只需更新索引，并能给出引用。检索器--阅读器框架把“先缩小范围、再精细阅读”的分工写成了两个函数，RAG 在此基础上把检索器和生成器放进同一个可训练的系统。下一节就来拆解这个系统。
+
+\section{RAG 流水线：检索器、生成器与联合训练}
+
+\subsection{从左到右看 RAG 架构}
+
+RAG（Lewis et al., 2020）的架构可以从左到右理解。查询 $x$ 进入查询编码器，得到向量 $\mathbf{q}(x)$；这个向量通过最大内积搜索（Maximum Inner Product Search, MIPS）与文档索引比对，取出前 $K$ 篇文档。这一步是非参数的（non-parametric）：知识存放在索引里，而不是权重里。前 $K$ 篇文档随后进入生成器 $p_\theta$，这是参数化的部分，最后对文档做边缘化得到输出。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.95\textwidth]{figures/fig_07_rag_architecture.jpg}
+\caption{RAG 架构：查询编码器、MIPS 检索、文档索引与生成器，梯度端到端回传。\vtag}
+\end{figure}
+\srcnote{00:12:00--00:12:15}
+
+讲者指出，这是一个端到端训练的流水线，梯度会经生成器回传到查询编码器；文档索引因为规模巨大而被冻结，不会一直重新学习。同一套框架可以用于问答、事实核查，甚至生成类似 Jeopardy 的问题，后续许多工作也建立在 RAG 的思路之上。
+
+\subsection{边缘化：RAG-Sequence 与 RAG-Token}
+
+RAG 由两个部件组成：检索器 $p(z\mid x)$ 为查询 $x$ 返回前 $K$ 个段落；生成器 $p(y\mid x,z)$ 在给定查询 $x$ 和检索到的段落 $z$ 的条件下，逐词元写出答案。由于检索到的段落是隐变量，答案的概率需要对前 $K$ 个段落求和：
+\[
+p(y\mid x) \approx \sum_{z\in \mathrm{top-}K} p(z\mid x)\, p(y\mid x, z)
+\]
+其中各符号的含义如下：
+\begin{itemize}
+  \item $x$：输入查询；$y$：生成的答案；$z$：检索到的段落；
+  \item $p(z\mid x)$：检索器认为段落 $z$ 与查询 $x$ 相关的概率，用作该段落答案的权重；
+  \item $p(y\mid x, z)$：生成器在查询和段落 $z$ 条件下生成答案 $y$ 的概率；
+  \item $\mathrm{top-}K$：检索器返回的前 $K$ 个段落，求和只在这些段落上进行，因此是近似。
+\end{itemize}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.95\textwidth]{figures/fig_08_rag_marginalization.jpg}
+\caption{RAG 的边缘化公式，以及 RAG-Sequence 与 RAG-Token 两种变体。\vtag}
+\end{figure}
+\srcnote{00:14:00--00:14:15}
+
+求和的具体方式有两种。\textbf{RAG-Sequence} 选定一个段落，用它生成整个答案；\textbf{RAG-Token} 在生成答案的每个词元时重新选择段落，因此整个答案不必固定依赖同一个段落。
+
+\begin{importantbox}{RAG-Sequence 与 RAG-Token}
+两种变体的区别在于边缘化发生的粒度：RAG-Sequence 在整个答案层面只依赖一个段落，RAG-Token 则允许答案的不同词元依赖不同的段落。
+\end{importantbox}
+
+\subsection{联合训练}
+
+训练时，检索器和生成器联合优化，目标是最小化负边缘对数似然：
+\[
+\sum_{j} -\log p(y_j \mid x_j)
+\]
+其中各符号的含义如下：
+\begin{itemize}
+  \item $j$：训练样本的编号；
+  \item $x_j$、$y_j$：第 $j$ 个样本的输入和标准答案；
+  \item $p(y_j\mid x_j)$：由上一节的边缘化公式得到的答案概率。
+\end{itemize}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.95\textwidth]{figures/fig_09_rag_joint_training.jpg}
+\caption{联合训练检索器与生成器：最小化负边缘对数似然。\vtag}
+\end{figure}
+\srcnote{00:14:45--00:15:00}
+
+讲者把这个目标解释为：比较生成的答案与标准答案是否一致，并据此同时调整两个部件。
+
+\subsection{检索器：稠密段落检索}
+
+在经典 RAG 中，检索器是稠密段落检索（Dense Passage Retrieval, DPR）。它用两个 BERT 编码器分别编码段落和问题，用两个向量的内积作为排序分数：
+\[
+p(z\mid x) \propto \exp\!\left(\mathbf{d}(z)^\top \mathbf{q}(x)\right), \qquad \mathbf{d}(z) = \mathrm{BERT}_d(z),\quad \mathbf{q}(x) = \mathrm{BERT}_q(x)
+\]
+其中各符号的含义如下：
+\begin{itemize}
+  \item $\mathbf{d}(z)$：段落编码器 $\mathrm{BERT}_d$ 为段落 $z$ 生成的向量；
+  \item $\mathbf{q}(x)$：查询编码器 $\mathrm{BERT}_q$ 为查询 $x$ 生成的向量；
+  \item $\mathbf{d}(z)^\top \mathbf{q}(x)$：两个向量的内积，即相关性分数；
+  \item $\exp$：把分数转成检索到的各段落上的分布。
+\end{itemize}
+$\mathrm{top-}k\,p(\cdot\mid x)$ 表示得分最高的 $k$ 个段落，通过 MIPS 求解。段落向量可以一次性算好并存入索引，这是离线完成的；查询时只需编码问题并运行 MIPS 取前 $K$ 个。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.95\textwidth]{figures/fig_10_retriever_dpr_formula.jpg}
+\caption{RAG 中的检索器 DPR：两个 BERT 编码器的内积决定段落概率，前 $k$ 个段落由 MIPS 求出。\vtag}
+\end{figure}
+\srcnote{00:16:15--00:16:30}
+
+\subsection{生成器：把检索段落当作额外的上下文}
+
+生成器可以用任意编码器--解码器模型，课件以 BART 为例。输入很简单：把问题 $x$ 与检索到的段落 $z$ 拼接后送入编码器，再让解码器逐词元写出答案。这里没有为检索设计专门的结构，检索到的段落只是上下文中的一段额外文本。讲者指出，这也是 RAG 容易迁移到现代大语言模型的原因：做法相同，只是改用提示词把段落放进上下文。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.95\textwidth]{figures/fig_11_generator_bart.jpg}
+\caption{生成器 BART：问题与检索段落拼接后输入，解码器逐词元生成答案。\vtag}
+\end{figure}
+\srcnote{00:16:30--00:16:45}
+
+\begin{knowledgebox}{为什么 RAG 容易迁移到现代 LLM}
+由于检索结果以文本形式进入生成器，替换生成器并不需要改动检索器。这也解释了为什么同一个检索器既可以配合 BART，也可以配合通过提示词接收段落的现代 LLM。
+\end{knowledgebox}
+
+\subsection{RAG 在开放域问答上的表现}
+
+课件给出了 RAG 在 Natural Questions（NQ）、TriviaQA（TQA）、WebQuestions（WQ）和 CuratedTrec（CT）上的精确匹配（Exact Match）分数，以及 Jeopardy 问题生成任务上的人工评估。讲者提醒，这些是较早的结果，今天的模型在这些数据集上的表现要高得多。
+
+\begin{table}[H]
+\centering
+\small
+\caption{RAG 在四个开放域问答数据集上的精确匹配分数（课件第 20 页）}
+\label{tab:rag-qa}
+\begin{tabular}{llcccc}
+\toprule
+设定 & 模型 & NQ & TQA & WQ & CT \\
+\midrule
+闭卷 & T5-11B & 34.5 & --/50.1 & 37.4 & -- \\
+闭卷 & T5-11B+SSM & 36.6 & --/60.5 & 44.7 & -- \\
+\midrule
+开卷 & REALM & 40.4 & -- & 40.7 & 46.8 \\
+开卷 & DPR & 41.5 & 57.9/-- & 41.1 & 50.6 \\
+\midrule
+ & RAG-Token & 44.1 & 55.2/66.1 & \textbf{45.5} & 50.0 \\
+ & RAG-Seq. & \textbf{44.5} & 56.8/\textbf{68.0} & 45.2 & \textbf{52.2} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[H]
+\centering
+\small
+\caption{Jeopardy 问题生成任务的人工评估：BART 与 RAG 的比较（课件第 20 页）}
+\label{tab:rag-human}
+\begin{tabular}{lcc}
+\toprule
+ & 事实性（Factuality） & 具体性（Specificity） \\
+\midrule
+BART 更好 & 7.1\% & 16.8\% \\
+RAG 更好 & \textbf{42.7\%} & \textbf{37.4\%} \\
+两者都好 & 11.7\% & 11.8\% \\
+两者都差 & 17.7\% & 6.9\% \\
+无多数意见 & 20.8\% & 20.1\% \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.95\textwidth]{figures/fig_12_rag_performance.jpg}
+\caption{RAG 在开放域问答上的精确匹配分数，以及 Jeopardy 问题生成的人工评估。\vtag}
+\end{figure}
+\srcnote{00:18:00--00:18:15}
+
+从表~\ref{tab:rag-qa} 看，RAG-Seq. 在 NQ 上达到 44.5，高于开卷的 DPR（41.5）和 REALM（40.4），也高于闭卷的 T5 系列。人工评估中（表~\ref{tab:rag-human}），认为 RAG 事实性更好的比例为 42.7\%，认为 BART 更好的只有 7.1\%；具体性上分别为 37.4\% 与 16.8\%。讲者据此概括 RAG 的核心贡献：检索到的内容承担了提供依据的工作，因此 RAG 比许多系统有更好的事实依据（grounding）。
+
+\subsection{RAG 的演进：朴素、进阶与模块化}
+
+经典 RAG 论文之后，RAG 在几年间有了明显演进。课件引用 Gao et al.（2024）的分类，把 RAG 分为三类：
+\begin{itemize}
+  \item \textbf{朴素 RAG（Naive RAG）}：用户查询与文档，建立索引、检索，再把检索结果和查询一起交给模型生成答案；
+  \item \textbf{进阶 RAG（Advanced RAG）}：检索前可以做查询路由、查询改写或查询扩展，为查询补充更丰富的上下文；检索后可以合并不同检索方式的结果，或进行重排序、摘要与融合；
+  \item \textbf{模块化 RAG（Modular RAG）}：把系统拆成搜索、路由、改写、重排序、记忆、融合等模块，再组合成“检索后阅读”“迭代检索后阅读”等模式。
+\end{itemize}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_13_rag_variants.jpg}
+\caption{RAG 的三类变体：朴素 RAG、带检索前与检索后处理的进阶 RAG，以及由模块和模式组成的模块化 RAG。\vtag}
+\end{figure}
+\srcnote{00:20:00--00:20:15}
+
+\subsection{课堂问答：速度、成本与编码器的选择}
+
+有学生问，比较性能时是否也要比较速度、内存和成本。讲者认为这是关键差别，并预告后面比较检索方法时会讨论延迟。判断依据之一是能否离线预计算：文档索引可以离线处理，但有些编码器必须把查询和文档放在一起做注意力，无法预先计算。另一个问题是检索器背后是否仍用 BERT。讲者说明，BERT 只是示例，如今已被视为较早的方法，后面会介绍更现代的编码方式。
+
+\subsection{本章小结}
+
+RAG 把检索器当作隐变量上的分布，用边缘化把“选哪段”和“怎么写”连起来，并通过负边缘对数似然联合训练；检索器可以离线建好段落向量，生成器则把段落当作额外上下文，因此这套思路能直接搬到提示词形式的现代 LLM 上。实验结果和人工评估都指向同一个原因：检索内容提供了事实依据。流水线确定之后，下一步要决定索引里存放什么，也就是文档如何被切分和表示。
+\section{索引（一）：嵌入、分块与上下文检索}
+
+索引要解决的问题是：检索的基本单位是什么，怎样保证每个单位携带足够的上下文，从而能被找到。
+
+\subsection{什么构成好的检索：嵌入的类型}
+
+检索通常依赖嵌入（embedding），即把文本映射为固定维度的向量。课件按“一个向量覆盖什么”列出了五类嵌入。
+
+\begin{table}[H]
+\centering
+\small
+\caption{嵌入的类型及其覆盖的单位（课件第 23 页）}
+\label{tab:embeddings}
+\begin{tabular}{lll}
+\toprule
+类型 & 示例 & 一个向量覆盖 \\
+\midrule
+静态词嵌入 & word2vec、GloVe & 一个词类型 \\
+上下文嵌入 & BERT、RoBERTa & 上下文中的一个词元 \\
+段落嵌入 & Sentence-BERT、DPR、E5 & 一个文本块 \\
+多模态嵌入 & CLIP & 文本或图像，共享同一空间 \\
+图嵌入 & node2vec、GNN 编码器 & 一个节点或一种关系 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.95\textwidth]{figures/fig_14_embedding_types.jpg}
+\caption{嵌入类型：静态词、上下文、段落、多模态与图嵌入。\vtag}
+\end{figure}
+\srcnote{00:25:30--00:25:45}
+
+静态词嵌入为每个词给出一个向量；上下文嵌入会考虑词所在的上下文，例如“bank”在金融语境中的含义与单独出现时不同。段落嵌入的单位是一段文本，而不是词或词元。CLIP 把文本和图像放进共享空间，讲者提到还可以进一步扩展到音频、图像和文本的多模态情形。图嵌入则刻画节点信息或节点之间的关系。讲者用这张表说明，RAG 的设计原则之所以仍然有用，是因为它适用于多种数据和任务。
+
+检索要做好，除了每个文本块要有好的向量表示，还需要一个相似度度量。实践中一般使用余弦相似度或内积，讲者说这种简单做法效果很好。
+
+\subsection{分块：检索的基本单位}
+
+如果文档很长，就要把它切成若干块（chunk）。课件列出几种策略：
+\begin{itemize}
+  \item \textbf{固定大小分块}：按长度切分，例如每块 100--500 个词元。块太小，向量缺少上下文；块太大，一个向量会把许多主题平均在一起。合适的大小需要仔细配置。
+  \item \textbf{重叠}：相邻块之间重叠 10\%--20\% 的词元，避免边界处的句子或上下文丢失。
+  \item \textbf{语义分块}：按逻辑边界切分，例如以句子、段落或章节为单位。
+  \item \textbf{上下文增强分块}：让每块额外携带元数据或摘要。
+  \item \textbf{AI 驱动的动态分块}：用大语言模型找出自然的分割点，得到语义上更完整的块。
+\end{itemize}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.95\textwidth]{figures/fig_15_chunking_strategies.jpg}
+\caption{分块策略：固定大小、重叠、语义分块、上下文增强分块与 AI 驱动的动态分块。\vtag}
+\end{figure}
+\srcnote{00:28:00--00:28:15}
+
+课件用同一段关于评分和截止日期的文字展示三种切分。固定大小（50 个词元）的切分可能在“due Week 6, Thursday”之后截断，把“11:59pm”留到下一块；加上重叠后，相邻块共享一部分内容，截止日期得以完整出现；按标题切分的结构化方式则保留整个“Grading”段落，并把里程碑与最终报告的截止日期分开列出。讲者提醒，这段文字只是示例，准确信息以课程网站为准。这个例子说明，不同的切分方式会改变检索单位在底层的表示。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.95\textwidth]{figures/fig_16_chunking_three_splits.jpg}
+\caption{同一段文字的三种切分：固定大小、固定大小加重叠、按标题的结构化切分。\vtag}
+\end{figure}
+\srcnote{00:29:00--00:29:15}
+
+\begin{warningbox}{固定大小分块的两头风险}
+块大小是在“上下文不足”和“主题混杂”之间的折中，没有适用于所有语料的固定值，需要结合文档结构和检索效果来配置；重叠则用来保护恰好落在块边界上的句子。
+\end{warningbox}
+
+\subsection{上下文检索：把丢失的上下文补回块中}
+
+即使切分合理，一个块也可能脱离它所在的文档。课件给出查询“ACME Corp 在 2023 年第二季度的收入增长是多少？”，语料中最相关的块却只写着“公司收入比上一季度增长了 3\%”。这个块没有说明是哪家公司、哪个季度，而查询恰恰问的是特定公司、特定时间。
+
+上下文检索（Contextual Retrieval，由 Anthropic 提出）的做法是把这些信息补回去：在原块前面加上一句说明，例如“来自 ACME Corp 2023 年第二季度的 SEC 文件；2023 年第一季度收入为 3.14 亿美元（\$314M）”。这样块中同时有公司和时间信息，向量索引或关键词索引都能匹配上。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.95\textwidth]{figures/fig_17_why_contextual_retrieval.jpg}
+\caption{为何需要上下文检索：原始块缺少公司和季度信息，补充上下文后的块可以被查询匹配。\vtag}
+\end{figure}
+\srcnote{00:30:30--00:30:45}
+
+具体流程是：对每个块，让模型阅读整篇文档，生成约 50--100 个词元的上下文，并把它加在块的前面。随后，这个带上下文的块被索引两次：一次经过嵌入模型得到向量表示，一次进入 BM25 建立稀疏索引。之所以两者都用，是因为嵌入擅长语义匹配，而 TF-IDF/BM25 这类经典方法在精确数字等精确词项上很强，合并两者可以兼得。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.95\textwidth]{figures/fig_18_contextual_retrieval_pipeline.jpg}
+\caption{上下文检索流程：为每个块生成上下文，分别建立嵌入索引和 BM25 索引，再做混合检索。\vtag}
+\end{figure}
+\srcnote{00:31:45--00:32:00}
+
+\begin{warningbox}{上下文检索的代价}
+为每个块生成上下文都要调用一次大语言模型。讲者指出，这意味着每个块都要付出一次模型调用的成本，整体开销可能相当可观。
+\end{warningbox}
+
+生成上下文的方式就是写一个提示词。课件给出的提示词把整篇文档和目标块一起交给模型，要求它只输出简短的上下文：
+
+\begin{lstlisting}[caption={上下文检索中用于生成块上下文的提示词（课件第 28 页，Anthropic）}]
+<document>
+{{WHOLE_DOCUMENT}}
+</document>
+Here is the chunk we want to situate within the whole document:
+<chunk>
+{{CHUNK_CONTENT}}
+</chunk>
+Please give a short succinct context to situate this chunk within
+the overall document for the purposes of improving search retrieval
+of the chunk. Answer only with the succinct context and nothing else.
+\end{lstlisting}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.95\textwidth]{figures/fig_19_contextual_retrieval_prompt.jpg}
+\caption{生成块上下文的提示词：给出整篇文档和目标块，要求模型只返回简短上下文。\vtag}
+\end{figure}
+\srcnote{00:32:45--00:33:00}
+
+\subsection{上下文嵌入降低了检索失败率}
+
+效果用“前 20 个结果中的检索失败率”（Failed Retrievals @20）衡量，即查看前 20 个结果时，有多少查询没有找到相关内容。普通嵌入的失败率为 5.7\%，上下文嵌入降到 3.7\%；嵌入加 BM25 的混合检索为 5.0\%，换成上下文嵌入加上下文 BM25 后降到 2.9\%。讲者还指出，无论是否使用上下文，嵌入与 BM25 的组合都优于单独使用嵌入。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.95\textwidth]{figures/fig_20_contextual_failure_rate.jpg}
+\caption{上下文嵌入把检索失败率从 5.7\% 降到 3.7\%，混合检索从 5.0\% 降到 2.9\%。\vtag}
+\end{figure}
+\srcnote{00:34:00--00:34:15}
+
+课堂提问中有人问，生成上下文所用的 LLM 质量有多重要。讲者回答，模型需要有一定能力，但不需要是最先进的；应当在检索准确率、检索质量和模型成本或速度之间做权衡，再做选择。她观察到，实践中常用的是较小但有能力的模型，而不是很大的商业 API 模型。
+
+\subsection{本章小结}
+
+索引的第一步是确定检索单位。嵌入决定一个向量能表示什么，分块决定一个单位包含多少上下文；块太小会丢上下文，块太大又会混入多个主题。上下文检索用一次 LLM 调用为每个块补上文档层面的信息，并用嵌入与 BM25 两套索引共同检索，代价是索引阶段的模型调用成本。下一节继续讨论另外三种让检索单位携带更多上下文的办法，以及向量索引如何被快速搜索。
+
+\section{索引（二）：延迟分块、层次与图结构索引、向量搜索}
+
+\subsection{延迟分块：先编码整篇文档，再切分}
+
+前面的朴素做法是先把长文档切块，再分别计算每块的嵌入。延迟分块（Late Chunking, Günther et al., 2024）提出的问题是：这样切分是否丢掉了整篇文档的信息？因为每块被单独编码时，只能看到自己的内容。“延迟”指切分发生在流程的较晚阶段：先把整篇文档送入长上下文编码器，得到带有全文信息的词元向量，再在每个块对应的词元范围内做平均池化，得到块向量。这样每个块都携带一部分文档层面的信息。
+
+与上下文检索相比，延迟分块不需要调用 LLM，也不为每个块增加词元，上下文是保存在向量里的。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.95\textwidth]{figures/fig_21_late_chunking.jpg}
+\caption{延迟分块：先用长上下文编码器编码整篇文档，再按块的范围平均池化词元向量。\vtag}
+\end{figure}
+\srcnote{00:35:15--00:35:30}
+
+课件给出了不同块大小下的检索结果。在每块 256 个词元的固定大小切分下，四个数据集的平均分从朴素分块的 52.2 提高到延迟分块的 54.0；按每块 5 句的句子边界切分时，平均分从 52.4 提高到 54.3。下方三张柱状图比较了不同块大小下的 nDCG@10。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.95\textwidth]{figures/fig_22_late_chunking_results.jpg}
+\caption{不同块大小下朴素分块与延迟分块的检索结果，以及块大小从 8 到 512 的 nDCG@10 柱状图。\vtag}
+\end{figure}
+\srcnote{00:35:45--00:36:00}
+
+讲者特别指出一个趋势：块越小，延迟分块带来的提升越大。原因是块本身已经很大时，块内已包含较多上下文，文档层面的信息补充有限；块很小时，来自整篇文档的嵌入就能带来很多价值。
+
+\begin{knowledgebox}{延迟分块与上下文检索的区别}
+选择时可以比较成本的位置：上下文检索的成本在索引阶段的 LLM 调用和更长的块文本上，延迟分块则要求编码器具有足够长的上下文窗口，以便一次编码整篇文档。
+\end{knowledgebox}
+
+\subsection{RAPTOR：自底向上构建摘要树}
+
+到目前为止，索引都是把文档顺序切成小块。RAPTOR（Sarthi et al.）改用层次化的树结构。它针对的是答案分散在文档各处的问题，单个块的表示对此帮助有限。构建过程自底向上：先嵌入各个块，对它们聚类，用 LLM 为每个聚类生成摘要，再嵌入这些摘要，重复这一过程直到得到树根。查询时在所有层级上检索：细节问题往往匹配叶子节点，主题性的问题则匹配上一层的摘要节点。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.95\textwidth]{figures/fig_23_raptor_tree.jpg}
+\caption{RAPTOR 的层次化树状索引：块向量聚类后由 LLM 摘要，摘要再聚类，形成多层结构。\vtag}
+\end{figure}
+\srcnote{00:37:45--00:38:00}
+
+课件用《灰姑娘》的两个问题作例子：Q1“故事的中心主题是什么？”和 Q2“她是如何找到幸福结局的？”。图中箭头表示 DPR 检索到的叶子节点，高亮框表示 RAPTOR 选中的节点。DPR 只检索到具体的叶子，而 RAPTOR 还能选中更高层的摘要节点，尤其是第二个问题，需要弄清“她”是谁、幸福结局是什么，涉及多层语义。课件的说明是：RAPTOR 提供的上下文通常已经包含 DPR 的内容，或者直接包含，或者包含在摘要里。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.95\textwidth]{figures/fig_24_raptor_cinderella.jpg}
+\caption{《灰姑娘》两个问题上 RAPTOR 与 DPR 的检索位置：高亮框为 RAPTOR 的选择，箭头为 DPR 检索到的叶子。\vtag}
+\end{figure}
+\srcnote{00:38:30--00:38:45}
+
+\subsection{GraphRAG：在 LLM 构建的图上做面向查询的检索}
+
+有些问题不仅跨越一个段落或一篇文档，还需要综合许多文档，任何单个块都给不出答案。GraphRAG（Edge et al., 2024）先构建知识图谱。索引阶段，把文档切块，让 LLM 抽取实体及其关系，连成知识图谱，再做图聚类或社区发现。查询阶段不再搜索块，而是让每个社区的摘要针对查询作答，再把这些局部答案合并成全局答案。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.95\textwidth]{figures/fig_25_graphrag_pipeline.jpg}
+\caption{GraphRAG 流程：索引阶段由文档构建知识图谱并检测社区，查询阶段由社区摘要生成局部答案并汇总为全局答案。\vtag}
+\end{figure}
+\srcnote{00:39:30--00:39:45}
+
+课件接着展示了 GraphRAG 的更多变体（Han et al., 2025）。讲者强调，图结构索引的价值在于可以跨越丰富的模态：不仅是文本和图像，还可以是生物结构、分子、社交网络、引用网络和知识图谱。这也说明 RAG 的设计原则具有很强的通用性。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.95\textwidth]{figures/fig_26_graphrag_variants.jpg}
+\caption{GraphRAG 的变体：左侧为文本与图像数据，右侧为图结构数据，中间是查询处理、检索、数据源、组织与生成的共同流程。\vtag}
+\end{figure}
+\srcnote{00:40:15--00:40:30}
+
+\subsection{课堂问答：结构越复杂，是否越难回答具体问题}
+
+有学生问，这些更复杂的结构不再与每个块逐一比较，是否更难回答非常具体的问题。讲者的回答从设计动机出发：早期的分块很局部，不考虑更广的文档信息，所以需要上下文检索；有时答案需要综合多个块，所以需要树结构来获得更高层的信息；图结构则针对跨越许多文档的问题，例如可能需要 10 篇文档才能弄清公众对某个话题的看法，这时可以按主题划分社区再作答。结构越复杂，越是为了回答更高层的问题，而不是精确的答案匹配。
+
+她同时提醒成本问题：不同的分块算法都有成本，因此今天许多商业或大规模问答系统仍偏好前面介绍的较早技术，因为它们速度快，并且能覆盖大多数问题。
+
+关于查询时如何选择社区，讲者说这是设计选择：可以定义相关性分数，例如问题是“这个周末该看哪场比赛”，就去取讨论体育和比赛的聚类；也可以不只看一个聚类的输出，而是汇总多个聚类的局部答案。
+
+另一个问题是，RAG 是否会让错误沿流水线累积，如果一开始检索错了，后面是否无法得到好答案。讲者承认这是 RAG 的局限之一；转向智能体式 RAG 后，会加入自我反思或批评等部件来缓解，但在实践中这仍然是一个值得关注的问题。
+
+\begin{warningbox}{更复杂的索引并不总是更好的选择}
+索引结构应当与问题类型匹配：多数问题只需要找到一个具体段落时，简单分块往往已经足够；只有当答案需要跨块或跨文档综合时，树和图结构的额外索引成本才更可能值得付出。
+\end{warningbox}
+
+\subsection{向量搜索：精确搜索与近似最近邻}
+
+索引建好之后，还要能快速找到最相近的向量。RAG 的前 $K$ 选择可以表述为：给定一个查询向量，从 $N$ 个块向量中返回前 $k$ 个。精确搜索是暴力扫描，每次查询的复杂度为 $O(N\cdot d)$，其中 $d$ 是向量维度；当 $N$ 达到数百万条记录时，代价很高。
+
+近似最近邻（Approximate Nearest Neighbor, ANN）用少量召回率换取大量速度，只在一小片区域中搜索。课件列出三类方法：
+\begin{itemize}
+  \item \textbf{倒排文件索引（IVF）}：对索引聚类，只探查最近的若干个聚类中心；
+  \item \textbf{乘积量化（PQ）}：把每个向量压缩成较短的编码；
+  \item \textbf{HNSW}：多层邻近图，从粗粒度的上层开始贪心下降。
+\end{itemize}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.95\textwidth]{figures/fig_27_vector_search.jpg}
+\caption{向量搜索：精确搜索的复杂度，以及 IVF、PQ、HNSW 三类近似最近邻方法。\vtag}
+\end{figure}
+\srcnote{00:46:30--00:46:45}
+
+\subsection{HNSW：分层图上的贪心搜索}
+
+HNSW（Hierarchical Navigable Small World）是广泛使用的近似搜索方法。它把所有向量放在最底层（第 0 层），越往上采样越少。搜索从顶层开始，贪心地向查询方向跳转；在某一层无法继续靠近时，下降到下一层，每一层都在做最近邻搜索。课件给出的特点是：约 $\log N$ 次跳转，召回率高。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.95\textwidth]{figures/fig_28_hnsw_layers.jpg}
+\caption{HNSW 的多层结构：底层包含全部向量，上层是更稀疏的样本，搜索从顶层逐层下降。\vtag}
+\end{figure}
+\srcnote{00:47:30--00:47:45}
+
+课件的备用页说明了图的构建方式：每次插入一个向量；随机决定它的最高层，大多数节点停留在第 0 层，少数到达顶层；在它所在的每一层，把它连接到 $M$ 个最近邻，并用启发式方法额外连向另一个聚类，使贪心搜索不会被困住。讲者建议感兴趣的同学自己阅读这个随机化算法。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.95\textwidth]{figures/fig_29_hnsw_build.jpg}
+\caption{HNSW 图的构建：逐个插入向量，随机选择最高层，并在各层连接最近邻与跨聚类的链接。\vtag}
+\end{figure}
+\srcnote{00:48:15--00:48:30}
+
+\subsection{本章小结}
+
+索引设计沿着“让检索单位看到更多上下文”的方向展开：延迟分块把全文信息写进块向量，RAPTOR 用摘要树覆盖跨块的问题，GraphRAG 用社区摘要回答跨文档的问题。代价也随之上升，所以快速、覆盖面广的简单分块在大规模系统中仍然常用。向量搜索则决定了索引能否被快速访问，ANN 方法用少量召回换取速度。索引确定之后，下一个问题是怎样给查询和候选段落打分，这就是检索方法要回答的。
+\section{检索方法（一）：BM25、DPR 与检索评估指标}
+
+课件把检索器分为三类：基于词重叠的 BM25、基于向量的检索（DPR、句子向量），以及其他神经检索系统（如 ColBERT）。本节先讲前两类和评估指标。
+
+\subsection{BM25：至今仍广泛使用的词重叠检索}
+
+BM25 源自 1990 年代，讲者称它至今仍是每篇检索论文都会报告的基线。它本质上是一种类似 TF-IDF 的方法，由逆文档频率（IDF）和经过归一化的词频两部分组成：
+\[
+\mathrm{score}(D, Q) = \sum_{i=1}^{n} \mathrm{IDF}(q_i)\cdot \frac{f(q_i, D)\cdot (k_1+1)}{f(q_i, D) + k_1\cdot\left(1 - b + b\cdot \dfrac{|D|}{\mathrm{avgdl}}\right)}
+\]
+\[
+\mathrm{IDF}(q_i) = \ln \frac{N - n(q_i) + 0.5}{n(q_i) + 0.5}
+\]
+其中各符号的含义如下：
+\begin{itemize}
+  \item $D$、$Q$：候选文档和查询；$q_i$：查询中的第 $i$ 个词，$n$ 为查询词数；
+  \item $\mathrm{IDF}(q_i)$：$q_i$ 的稀有程度；
+  \item $f(q_i, D)$：$q_i$ 在文档 $D$ 中出现的次数；
+  \item $|D|$、$\mathrm{avgdl}$：文档 $D$ 的长度和语料中文档的平均长度，用于长度归一化；
+  \item $k_1$、$b$：控制词频饱和程度和长度归一化强度的参数；
+  \item $N$：语料中的文档总数；$n(q_i)$：包含 $q_i$ 的文档数。
+\end{itemize}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.95\textwidth]{figures/fig_30_bm25_formula.jpg}
+\caption{BM25 打分公式及其 IDF 项，标注了词频、文档长度与文档频率的含义。\vtag}
+\end{figure}
+\srcnote{00:50:30--00:50:45}
+
+讲者没有展开各个参数的取值，只提到 BM25 有不同变体。她总结 BM25 的优点：不需要训练，不需要向量，而且在精确词项匹配上很难被超越。
+
+\begin{importantbox}{BM25 的优点}
+因此，在评估新的检索器时，BM25 是一个必须比较的基线；如果语料中大量查询依赖精确的编号、名称或错误代码，BM25 往往仍然是可靠的选择。
+\end{importantbox}
+
+\subsection{IDF 与词频饱和的直观理解}
+
+为了说明公式的含义，课件给出两张曲线。左图横轴是文档频率，即一个词出现在多少比例的文档中，纵轴是 IDF 分数。BM25 的 IDF 曲线分成两段：当一个词出现在少于 50\% 的文档中时，IDF 为正；当它出现在超过一半的文档中时，IDF 变为负值。讲者解释，这正是我们想要的效果：找出对查询而言独特的词。
+
+右图展示词频饱和。横轴是词频，纵轴是词频部分的得分，曲线对应不同的 $k_1$。每个词第一次出现时得分从较低处上升；较大的 $k_1$（如 5）在曲线变平之前会给重复出现更多分数；较小的 $k_1$（如 0.5）几乎是二值的，很快收敛，相当于只判断这个词是否出现。讲者的概括是：IDF 决定哪些词重要，饱和机制则防止任何一个词主导得分。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.95\textwidth]{figures/fig_31_idf_tf_saturation.jpg}
+\caption{左：BM25 IDF 与标准 IDF 随文档频率的变化，超过 50\% 后进入负值区；右：不同 $k_1$ 下的词频饱和曲线。\vtag}
+\end{figure}
+\srcnote{00:53:00--00:53:15}
+
+\subsection{DPR：离线编码段落，在线编码查询}
+
+稠密段落检索（DPR, Karpukhin et al., 2020）是神经方法。离线阶段，各个段落经过段落编码器（可以是 BERT、RoBERTa 或其他架构）得到向量，存入向量索引。在线阶段，查询经过查询编码器得到向量，与索引中的段落向量做点积，取出前 $K$ 个。讲者提醒，段落编码器和查询编码器是两个独立的 BERT，并请学生自己思考哪一侧代价更高。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.95\textwidth]{figures/fig_32_dpr_architecture.jpg}
+\caption{DPR 的离线与在线流程：段落离线编码并存入向量索引，查询在线编码后通过相似度取出前 $K$ 个段落。\vtag}
+\end{figure}
+\srcnote{00:53:45--00:54:00}
+
+\subsection{DPR 的对比训练}
+
+DPR 用对比损失训练。问题编码器和段落编码器分别输出向量，计算内积相似度，再通过归一化得到损失：
+\[
+s(q_i, p) = E_Q(q_i)^\top E_P(p)
+\]
+\[
+\mathcal{L}_i = -\log \frac{\exp\!\left(s(q_i, p_i^+)\right)}{\exp\!\left(s(q_i, p_i^+)\right) + \sum_{j=1}^{n} \exp\!\left(s(q_i, p_{i,j}^-)\right)}
+\]
+其中各符号的含义如下：
+\begin{itemize}
+  \item $q_i$：第 $i$ 个问题；$E_Q$、$E_P$：问题编码器和段落编码器；
+  \item $s(q_i, p)$：问题与段落 $p$ 的内积相似度；
+  \item $p_i^+$：问题 $q_i$ 的正例段落，即包含答案的段落；
+  \item $p_{i,j}^-$：第 $j$ 个负例段落，$n$ 为负例个数；
+  \item $\mathcal{L}_i$：负对数 softmax，鼓励正例段落得分高于负例段落。
+\end{itemize}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.95\textwidth]{figures/fig_33_dpr_contrastive_loss.jpg}
+\caption{DPR 的对比训练损失：问题与段落分别编码，内积相似度进入损失，梯度回传更新两个编码器。\vtag}
+\end{figure}
+\srcnote{00:54:30--00:54:45}
+
+损失的作用是拉近正确的段落，推远不相关的段落。关键设计问题是负例从哪里来。一种来源是同一批次中其他问题的正例段落，即批内负例（in-batch negatives）；另一种是 BM25 难负例（hard negatives），即与问题有词重叠但不包含答案的段落。讲者指出，正是这些难负例教会模型超越单纯的词重叠。
+
+课堂提问中有人问，点积检索返回的是什么。讲者回答，通常得到的是段落的索引，再用索引取出对应的嵌入；每个段落的嵌入已经离线算好，所以查询时用索引取出嵌入并计算内积。
+
+\begin{knowledgebox}{DPR 的负例从哪里来}
+负例的难度决定了模型学到什么：如果负例与问题在词面上毫无关系，模型只需学会词重叠就能区分；难负例在词面上与问题相似，迫使模型学习词面之外的语义匹配。
+\end{knowledgebox}
+
+\subsection{检索评估指标}
+
+讲者说，RAG 相关的指标很多，容易混淆，因此逐一解释。设 $Q$ 为查询集合，$R_q$ 为查询 $q$ 的相关段落集合，$\mathrm{Top}_k(q)$ 为检索器返回的前 $k$ 个段落。
+
+\textbf{Hit@k} 只问前 $k$ 个位置里有没有相关段落，位置不重要：
+\[
+\mathrm{Hit@}k = \frac{1}{|Q|}\sum_{q\in Q} \mathbb{1}\!\left[R_q \cap \mathrm{Top}_k(q) \neq \emptyset\right]
+\]
+其中各符号的含义如下：
+\begin{itemize}
+  \item $|Q|$：查询总数；
+  \item $\mathbb{1}[\cdot]$：指示函数，括号内条件成立时为 1，否则为 0；
+  \item $R_q \cap \mathrm{Top}_k(q) \neq \emptyset$：前 $k$ 个结果中至少有一个相关段落。
+\end{itemize}
+
+\textbf{Failed@k} 统计前 $k$ 个结果中没有任何相关段落的查询比例，是 Hit@k 的补：
+\[
+\mathrm{Failed@}k = \frac{1}{|Q|}\sum_{q\in Q} \mathbb{1}\!\left[R_q \cap \mathrm{Top}_k(q) = \emptyset\right] = 1 - \mathrm{Hit@}k
+\]
+其中符号含义与 Hit@k 相同。前面上下文检索实验中的失败率就是这类指标。
+
+\textbf{nDCG@k} 考虑相关段落的位置。先计算折损累积增益（DCG），再除以理想排序的 DCG：
+\[
+\mathrm{DCG}_q@k = \sum_{i=1}^{k} \frac{\mathrm{rel}_{q,i}}{\log_2 (i+1)}, \qquad \mathrm{nDCG@}k = \frac{1}{|Q|}\sum_{q\in Q} \frac{\mathrm{DCG}_q@k}{\mathrm{IDCG}_q@k}
+\]
+其中各符号的含义如下：
+\begin{itemize}
+  \item $\mathrm{rel}_{q,i}$：查询 $q$ 的结果中排在第 $i$ 位的段落的相关度；
+  \item $\log_2(i+1)$：按排名位置进行的折损，排名越靠后，贡献越小；
+  \item $\mathrm{IDCG}_q@k$：理想排序（相关段落按相关度从高到低排列）的 DCG，用作归一化分母。
+\end{itemize}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.95\textwidth]{figures/fig_34_metrics_hit_failed_ndcg.jpg}
+\caption{检索评估指标 Hit@k、Failed@k 与 nDCG@k 的定义。\vtag}
+\end{figure}
+\srcnote{00:57:30--00:57:45}
+
+\textbf{MRR@k} 关注第一个相关段落出现的位置，取其排名的倒数，再对所有查询求平均；如果第一个相关段落不在前 $k$ 个之内，该查询记为 0：
+\[
+\mathrm{MRR@}k = \frac{1}{|Q|}\sum_{q\in Q} \frac{1}{\mathrm{rank}_q}
+\]
+其中各符号的含义如下：
+\begin{itemize}
+  \item $\mathrm{rank}_q$：查询 $q$ 的第一个相关段落在结果中的排名；
+  \item $|Q|$：查询总数。
+\end{itemize}
+
+\textbf{Recall@k} 衡量前 $k$ 个结果找回了多少相关段落：
+\[
+\mathrm{Recall@}k = \frac{1}{|Q|}\sum_{q\in Q} \frac{\left|R_q \cap \mathrm{Top}_k(q)\right|}{\left|R_q\right|}
+\]
+其中各符号的含义如下：
+\begin{itemize}
+  \item $\left|R_q \cap \mathrm{Top}_k(q)\right|$：前 $k$ 个结果中找到的相关段落数；
+  \item $\left|R_q\right|$：查询 $q$ 的全部相关段落数。
+\end{itemize}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.95\textwidth]{figures/fig_35_metrics_mrr_recall.jpg}
+\caption{检索评估指标 MRR@k 与 Recall@k 的定义。\vtag}
+\end{figure}
+\srcnote{00:58:15--00:58:30}
+
+讲者说，这些指标主要用于帮助理解论文中的表格和结果，学生在实现中也可能遇到它们。
+
+\subsection{DPR 与 BM25 的比较}
+
+课件标题概括了结果：DPR 在 5 个数据集中的 4 个上超过 BM25。表中报告测试集上的 Top-20 和 Top-100 检索准确率，DPR 使用批内负例加 BM25 难负例的对比损失训练；Single 表示只用单个数据集训练，Multi 表示合并多个数据集训练。
+
+\begin{table}[H]
+\centering
+\scriptsize
+\setlength{\tabcolsep}{4pt}
+\caption{Top-20 与 Top-100 检索准确率（课件第 47 页，Karpukhin et al., 2020）}
+\label{tab:dpr-bm25}
+\begin{tabular}{llcccccccccc}
+\toprule
+ & & \multicolumn{5}{c}{Top-20} & \multicolumn{5}{c}{Top-100} \\
+\cmidrule(lr){3-7}\cmidrule(lr){8-12}
+训练 & 检索器 & NQ & TriviaQA & WQ & TREC & SQuAD & NQ & TriviaQA & WQ & TREC & SQuAD \\
+\midrule
+无 & BM25 & 59.1 & 66.9 & 55.0 & 70.9 & 68.8 & 73.7 & 76.7 & 71.1 & 84.1 & 80.0 \\
+\midrule
+Single & DPR & 78.4 & 79.4 & 73.2 & 79.8 & 63.2 & 85.4 & \textbf{85.0} & 81.4 & 89.1 & 77.2 \\
+Single & BM25 + DPR & 76.6 & 79.8 & 71.0 & 85.2 & \textbf{71.5} & 83.8 & 84.5 & 80.5 & 92.7 & \textbf{81.3} \\
+\midrule
+Multi & DPR & \textbf{79.4} & 78.8 & \textbf{75.0} & \textbf{89.1} & 51.6 & \textbf{86.0} & 84.7 & \textbf{82.9} & 93.9 & 67.6 \\
+Multi & BM25 + DPR & 78.0 & \textbf{79.9} & 74.7 & 88.5 & 66.2 & 83.9 & 84.4 & 82.3 & \textbf{94.1} & 78.6 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.95\textwidth]{figures/fig_36_dpr_beats_bm25.jpg}
+\caption{DPR 在 5 个数据集中的 4 个上超过 BM25：Top-20 与 Top-100 检索准确率。\vtag}
+\end{figure}
+\srcnote{00:59:15--00:59:30}
+
+从表~\ref{tab:dpr-bm25} 可以看到例外：在 SQuAD 上，BM25 的 Top-20 准确率为 68.8，高于 Multi 训练的 DPR（51.6）。在 NQ 上，Multi 训练的 DPR 达到 79.4，而 BM25 为 59.1。
+
+\subsection{少量标注数据就能超过 BM25}
+
+另一组结果考察训练数据量。课件的曲线显示，只用 1{,}000 个标注问答对训练的 DPR 就已经明显优于 BM25，更多训练样本会继续提升效果。课件还指出，在没有额外预训练的情况下，DPR 在端到端问答上也超过 ORQA 和 REALM；讲者补充说，REALM 是 Google 早期把整个流水线端到端训练的系统。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.95\textwidth]{figures/fig_37_dpr_1000_pairs.jpg}
+\caption{左：不同训练数据量下 DPR 的 Top-$k$ 准确率曲线，1k 个训练样本已高于 BM25；右：与 ORQA、REALM 等系统的端到端比较。\vtag}
+\end{figure}
+\srcnote{01:00:00--01:00:15}
+
+\subsection{本章小结}
+
+BM25 用 IDF 挑选有区分度的词，用饱和的词频避免单个词主导，不需要训练，擅长精确词项；DPR 用两个编码器把问题和段落映射到同一向量空间，通过对比损失和难负例学会超越词重叠，并且用约 1{,}000 个标注问答对就能超过 BM25。两者的弱点恰好互补，下一节讨论如何合并它们，以及在“一个向量表示整段”之外还有哪些打分方式。
+
+\section{检索方法（二）：混合检索、重排序与 ColBERT 延迟交互}
+
+\subsection{混合检索与倒数排名融合}
+
+BM25 和稠密检索的失败方式不同：BM25 会漏掉改写（paraphrase），稠密检索会漏掉罕见的字面词项，例如错误代码、产品编号。混合检索（hybrid search）同时运行两个检索器，再融合两个排序列表。
+
+问题在于，不同检索器的原始分数难以直接相加。倒数排名融合（Reciprocal Rank Fusion, RRF）改为合并排名位置：
+\[
+\mathrm{RRF}(d) = \sum_{r\in R} \frac{1}{k + \mathrm{rank}_r(d)}, \qquad k = 60
+\]
+其中各符号的含义如下：
+\begin{itemize}
+  \item $d$：候选文档；
+  \item $R$：参与融合的检索器集合；
+  \item $\mathrm{rank}_r(d)$：文档 $d$ 在检索器 $r$ 的结果中的排名；
+  \item $k$：平滑常数，课件取 $k=60$。
+\end{itemize}
+课件指出，RRF 不需要针对每个语料调参，并且适用于任意数量的检索器。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.95\textwidth]{figures/fig_38_hybrid_rrf.jpg}
+\caption{混合检索与倒数排名融合：BM25 与稠密检索失败方式不同，RRF 按排名位置合并结果。\vtag}
+\end{figure}
+\srcnote{01:01:15--01:01:30}
+
+\begin{importantbox}{为什么融合排名而不是分数}
+BM25 的分数和向量内积的分数不在同一尺度上，直接相加需要先做归一化和调参。RRF 只使用排名，因此可以在不了解各检索器分数分布的情况下合并结果。
+\end{importantbox}
+
+\subsection{双编码器与交叉编码器}
+
+讲者把表示方式分成两类。\textbf{双编码器（bi-encoder）}分别编码查询和段落，适合检索，因为段落向量可以预先计算。\textbf{交叉编码器（cross-encoder）}让查询和段落一起通过模型，在两者之间做完整的注意力，用于重排序（reranking）。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.95\textwidth]{figures/fig_39_cross_encoder.jpg}
+\caption{双编码器与交叉编码器：前者分别编码查询和候选，后者把两者拼接后共同编码。\vtag}
+\end{figure}
+\srcnote{01:03:00--01:03:15}
+
+交叉编码器的代价是无法预先计算文档表示：每个查询都要与每个候选段落一起重新编码。因此它通常只用于对检索得到的少量候选重新排序。
+
+\begin{warningbox}{交叉编码器无法预计算文档表示}
+一种常见的组合方式是先用 BM25、DPR 或 ColBERT 这类可预计算的检索器取出候选短名单，再用交叉编码器对短名单重新排序，从而兼顾速度和精度。
+\end{warningbox}
+
+\subsection{四种交互方式与延迟交互}
+
+课件把查询与文档的交互方式画成四种，讲者称这一页很重要：
+\begin{itemize}
+  \item \textbf{(a) 基于表示的相似度}（如 DSSM、SNRM）：查询和文档分别编码成向量，再计算相似度；
+  \item \textbf{(b) 查询--文档交互}（如 DRMM、KNRM、Conv-KNRM）：构造查询词与文档词之间的相似度矩阵；
+  \item \textbf{(c) 全交互}（如 BERT）：把查询和文档拼接后一起编码；
+  \item \textbf{(d) 延迟交互}（ColBERT）：查询和文档分别编码，保留每个词元的向量，在打分时才交互。
+\end{itemize}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_40_late_interaction_maxsim.jpg}
+\caption{四种查询--文档交互方式与 MaxSim 打分公式。\vtag}
+\end{figure}
+\srcnote{01:04:00--01:04:15}
+
+课堂讨论中，讲者总结了学生的回答：(a) 很快；(b) 和 (c) 更复杂，尤其是 (c)，因为要把文档和查询放在同一个矩阵中，每个查询耗时更多；(d) 介于中间。她强调，文档数量很多，所以文档表示如果能离线处理就更好。(c) 无法提前预计算，而 (a) 和 (d) 都可以预先处理文档一侧，推理时只需编码查询并计算相似度。
+
+延迟交互（late interaction）保留每个词元一个向量，查询和段落仍然独立编码，只在打分时交互。打分采用 MaxSim：对查询中的每个词元，找出文档中与它最匹配的词元，取这个相似度，再对所有查询词元求和：
+\[
+S_{q,d} = \sum_{i\in q} \max_{j} \mathbf{q}_i \cdot \mathbf{d}_j
+\]
+其中各符号的含义如下：
+\begin{itemize}
+  \item $q$、$d$：查询和文档；
+  \item $\mathbf{q}_i$：查询中第 $i$ 个词元的向量；
+  \item $\mathbf{d}_j$：文档中第 $j$ 个词元的向量；
+  \item $\max_j$：对文档的所有词元取最大相似度；
+  \item $S_{q,d}$：查询与文档的相关性分数。
+\end{itemize}
+
+\subsection{ColBERT 的架构}
+
+ColBERT（Khattab \& Zaharia, 2020）的架构对应上述过程：查询编码器 $f_Q$ 和文档编码器 $f_D$ 分别输出每个词元的向量，文档一侧离线编码并建立索引；打分时，每个查询词元与所有文档词元比较，取最大值，最后把各个查询词元的 MaxSim 相加得到分数。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.9\textwidth]{figures/fig_41_colbert_architecture.jpg}
+\caption{ColBERT 的总体架构：查询与文档分别编码为词元向量，文档离线索引，打分时计算 MaxSim 并求和。\vtag}
+\end{figure}
+\srcnote{01:06:45--01:07:00}
+
+\subsection{ColBERT 与其他方法的比较}
+
+讲者说 ColBERT 效果很好，相比 BM25 和许多基线有明显更高的数值。课件的第一张表比较 MS MARCO 段落排序上的效果与延迟，第二张表比较重排序延迟和每个查询的计算量。
+
+\begin{table}[H]
+\centering
+\footnotesize
+\caption{ColBERT 与其他检索方法在 MS MARCO 上的比较（课件第 53 页）}
+\label{tab:colbert-1}
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{lcccccc}
+\toprule
+方法 & MRR@10 (Dev) & MRR@10 (Local Eval) & 延迟 (ms) & Recall@50 & Recall@200 & Recall@1000 \\
+\midrule
+BM25 (official) & 16.7 & -- & -- & -- & -- & 81.4 \\
+BM25 (Anserini) & 18.7 & 19.5 & 62 & 59.2 & 73.8 & 85.7 \\
+doc2query & 21.5 & 22.8 & 85 & 64.4 & 77.9 & 89.1 \\
+DeepCT & 24.3 & -- & 62 (est.) & 69 [2] & 82 [2] & 91 [2] \\
+docTTTTTquery & 27.7 & 28.4 & 87 & 75.6 & 86.9 & 94.7 \\
+\midrule
+ColBERT\textsubscript{L2} (re-rank) & 34.8 & 36.4 & -- & 75.3 & 80.5 & 81.4 \\
+ColBERT\textsubscript{L2} (end-to-end) & 36.0 & 36.1 & 458 & 82.9 & 92.3 & 96.8 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[H]
+\centering
+\small
+\caption{重排序方法的效果、延迟与计算量（课件第 53 页）}
+\label{tab:colbert-2}
+\begin{tabular}{lcccc}
+\toprule
+方法 & MRR@10 (Dev) & MRR@10 (Eval) & 重排序延迟 (ms) & FLOPs/query \\
+\midrule
+BM25 (official) & 16.7 & 16.5 & -- & -- \\
+KNRM & 19.8 & 19.8 & 3 & 592M (0.085$\times$) \\
+Duet & 24.3 & 24.5 & 22 & 159B (23$\times$) \\
+fastText+ConvKNRM & 29.0 & 27.7 & 28 & 78B (11$\times$) \\
+BERT\textsubscript{base} & 34.7 & -- & 10{,}700 & 97T (13{,}900$\times$) \\
+BERT\textsubscript{base} (our training) & 36.0 & -- & 10{,}700 & 97T (13{,}900$\times$) \\
+BERT\textsubscript{large} & 36.5 & 35.9 & 32{,}900 & 340T (48{,}600$\times$) \\
+\midrule
+ColBERT (over BERT\textsubscript{base}) & 34.9 & 34.9 & 61 & 7B (1$\times$) \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.95\textwidth]{figures/fig_42_colbert_vs_others.jpg}
+\caption{ColBERT 与其他方法的 MRR@10、延迟、召回率和计算量对比。\vtag}
+\end{figure}
+\srcnote{01:07:15--01:07:30}
+
+从表~\ref{tab:colbert-1} 看，端到端的 ColBERT 在开发集上 MRR@10 为 36.0，BM25 (Anserini) 为 18.7，延迟分别为 458 ms 和 62 ms。表~\ref{tab:colbert-2} 显示，BERT\textsubscript{base} 重排序的 MRR@10 为 34.7，延迟 10{,}700 ms；ColBERT 的 MRR@10 为 34.9，重排序延迟只有 61 ms，每个查询的计算量为 BERT\textsubscript{base} 的约一万三千九百分之一。
+
+\subsection{快慢检索器的取舍}
+
+讲者最后用一张表总结：构建 RAG 时，应用领域可能差异很大，例如图数据、图像数据，社交媒体文本与包含大量具体实体的金融文档。选择检索器时要考虑能否离线预计算、查询延迟、各自擅长什么，以及在什么情况下会失败。表中数据来自前面提到的两篇论文的实验结果。
+
+\begin{table}[H]
+\centering
+\scriptsize
+\setlength{\tabcolsep}{3pt}
+\caption{快慢检索器对比（课件第 54 页）}
+\label{tab:fast-slow}
+\begin{tabular}{lllll}
+\toprule
+检索器 & 离线预计算 & 查询延迟 & 擅长 & 失败情形 \\
+\midrule
+BM25（稀疏） & 倒排索引 & 62 ms，快 & 精确词项：编号、名称、错误代码 & 改写、同义词 \\
+DPR（双编码器） & 每段一个向量 & 几十毫秒，快 & 语料规模上的语义匹配 & 罕见字面词项；需要标注问答对 \\
+ColBERT（延迟交互） & 每个词元一个向量 & 端到端 458 ms，中等 & 大规模下的词元级证据 & 索引大小按词元计，而非按文档计 \\
+交叉编码器（BERT\textsubscript{base}） & 无 & 每 1k 段落 10{,}700 ms，慢 & 在候选短名单上的准确率 & 无法扫描整个语料 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.95\textwidth]{figures/fig_43_fast_vs_slow_retrievers.jpg}
+\caption{快慢检索器对比：离线预计算内容、查询延迟、擅长之处与失败情形。\vtag}
+\end{figure}
+\srcnote{01:08:00--01:08:15}
+
+课件注明，延迟数据来自 Khattab \& Zaharia（2020）在 MS MARCO 上的结果，DPR 的延迟来自 Karpukhin et al.（2020），两者使用的硬件不同，因此不宜直接横向比较绝对数值。
+
+\subsection{本章小结}
+
+检索方法的差别可以归结为一个问题：查询和文档在什么时候交互。交互越早、越充分，打分越精细，但文档一侧越难预计算，查询越慢；交互越晚，文档越能离线处理，速度越快，但表达能力受限。BM25、DPR、ColBERT 和交叉编码器依次处在这条谱系上，混合检索与 RRF 则把互补的检索器组合起来。到这里，系统仍然只是“给定一个问题，检索一次并回答”。下一节讨论智能体如何自己决定是否检索、检索什么、何时停止。
+\section{智能体式 RAG：把检索放进循环}
+
+\subsection{检索成为智能体的一个动作}
+
+讲者指出，前面讨论的都是如何把一个问题回答好，但这些系统都不会决定是否检索、该问什么、何时停止。智能体式 RAG（Agentic RAG）把检索看作智能体可以采取的一个动作，智能体需要做三个决定：
+\begin{enumerate}
+  \item 检索，还是直接回答；
+  \item 如果需要额外信息，发出什么查询；
+  \item 检索结果是否足够好，可以停止。
+\end{enumerate}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.95\textwidth]{figures/fig_44_agentic_rag_decisions.jpg}
+\caption{智能体式 RAG：检索成为智能体采取的动作，涉及是否检索、发出什么查询、结果是否足够好三个决定。\vtag}
+\end{figure}
+\srcnote{01:09:00--01:09:15}
+
+\begin{importantbox}{智能体对检索的三个决定}
+这三个决定分别对应检索的时机、检索的内容和检索的终止。后面介绍的 Self-RAG、CRAG 与 Search-R1，可以看作对这三个决定的不同实现方式。
+\end{importantbox}
+
+\subsection{Self-RAG：让一个模型学会检索、批评与生成}
+
+Self-RAG（Asai et al., 2024）训练一个模型学会检索、批评并生成文本，借助特殊的反思词元（reflection tokens）来提升生成质量、事实性和可验证性。课件用问题“美国各州的名字是怎么来的？”展示三个步骤：
+\begin{itemize}
+  \item \textbf{第一步，按需检索}：模型开始写作，当它判断需要证据时，输出一个检索词元；
+  \item \textbf{第二步，并行生成片段}：对每个检索到的段落，模型分别生成一个回答片段；
+  \item \textbf{第三步，批评并选择最佳片段}：模型判断段落是否相关、片段是否得到支持，例如第一个片段被标为相关且有支持，第二个被标为不相关，第三个被标为相关但只是部分支持；随后对片段排序，保留最好的一个，并在需要时继续检索。
+\end{itemize}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_45_self_rag.jpg}
+\caption{Self-RAG 的三个步骤：按需检索、对每个段落并行生成片段、批评输出并选择最佳片段。\vtag}
+\end{figure}
+\srcnote{01:10:30--01:10:45}
+
+讲者说明，三个决定中的第一个和第三个在这里被训练进了生成器本身；代价是需要一条带有批评标注数据的训练流水线。
+
+\begin{knowledgebox}{Self-RAG 的收益与代价}
+与 CRAG 相比，Self-RAG 不需要在检索器和生成器之间额外放置评估器，但需要专门的训练数据和训练流程；如果只能使用现成的生成器，外接评估器的方案更容易接入。
+\end{knowledgebox}
+
+\subsection{CRAG：用评估器给检索结果打分}
+
+CRAG（Corrective RAG, Yan et al., 2024）采取不同的思路：不改动生成器，而是在检索器和生成器之间加入一个检索评估器。评估器判断检索到的文档与输入的相关性，估计一个置信度，并据此触发不同的知识检索动作。课件以问题“《蝙蝠侠：死亡之人》的编剧是谁？”为例：
+\begin{itemize}
+  \item \textbf{正确（Correct）}：保留检索结果，同时做知识精炼，把文档拆成片段、过滤后再组合；
+  \item \textbf{错误（Incorrect）}：丢弃检索结果，改写查询，转而搜索网络等外部来源；
+  \item \textbf{模糊（Ambiguous）}：两种处理都做，把精炼后的知识和搜索结果合并使用。
+\end{itemize}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_46_crag.jpg}
+\caption{CRAG：检索评估器把检索结果判为正确、模糊或错误，分别触发知识精炼、两者结合或知识搜索。\vtag}
+\end{figure}
+\srcnote{01:11:15--01:11:30}
+
+讲者把这种设计描述为可以即插即用地加到任何 RAG 系统上：它用一个单独的轻量模型回答第三个决定，完全不需要改动生成器。
+
+\subsection{Search-R1：用强化学习学习搜索策略}
+
+随着模型推理能力增强，研究者开始探索用类似 R1 的思考过程改进搜索。Search-R1（Jin et al., 2025）不再手工设计循环，而是用强化学习学习搜索策略。课件展示了一条真实的搜索轨迹：问题是“Jed Hoyer 和 John William Henry II 谁更年长？”，模型先思考，再搜索，阅读返回内容，再次思考，再次搜索，最后给出答案。它一共搜索了三次，每次都改进了查询，而且没有人需要事先写出智能体的执行计划。讲者提醒学生回想第一讲中工作流与智能体的区别，并说明图中显示的段落经过了截断，并不反映完整过程。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_47_search_r1_trajectory.jpg}
+\caption{Search-R1 的多轮搜索轨迹：模型交替进行思考、搜索和阅读检索结果，最后给出答案。\vtag}
+\end{figure}
+\srcnote{01:12:15--01:12:30}
+
+训练方面，讲者说本讲不深入 PPO 和 GRPO，课程后面会专门讲，这里只需看架构并注意搜索模块。整个过程与经典的 PPO 或 GRPO 很相似，只增加了搜索模块：在 rollout 过程中，策略模型生成文本，每当它输出一个搜索查询，查询就交给搜索引擎，返回结果作为信息词元写回上下文。奖励只看结果，即最终答案是否正确。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_48_search_r1_architecture.jpg}
+\caption{Search-R1 的 PPO 与 GRPO 训练架构，新增的部分是与搜索引擎交互的搜索模块，以及下方的提示词格式说明。\vtag}
+\end{figure}
+\srcnote{01:13:30--01:13:45}
+
+课件下方给出了提示词的格式：模型在 \texttt{<think>} 中推理；缺少知识时，用 \texttt{<search>} 发出查询，搜索引擎把结果放在 \texttt{<information>} 中返回；可以按需多次搜索；信息足够时，在 \texttt{<answer>} 中给出答案。
+
+\begin{lstlisting}[caption={Search-R1 的提示词格式（课件第 60 页，节选）}]
+Answer the given question. You must conduct reasoning inside <think> and
+</think> first every time you get new information. After reasoning, if you
+find you lack some knowledge, you can call a search engine by <search>
+query </search>, and it will return the top searched results between
+<information> and </information>. You can search as many times as you want.
+If you find no further external knowledge needed, you can directly provide
+the answer inside <answer> and </answer> without detailed illustrations.
+\end{lstlisting}
+
+\subsection{Search-R1 的实验结果}
+
+课件给出了 Search-R1 在通用问答（NQ、TriviaQA、PopQA、HotpotQA）和多跳问答（2wiki、Musique、Bamboogle）上的结果，基座模型为 Qwen2.5-7B。
+
+\begin{table}[H]
+\centering
+\small
+\caption{Search-R1 与基线在问答数据集上的结果（课件第 61 页，基座模型 Qwen2.5-7B）}
+\label{tab:search-r1}
+\begin{tabular}{lcccccccc}
+\toprule
+方法 & NQ & TriviaQA & PopQA & HotpotQA & 2wiki & Musique & Bamboogle & 平均 \\
+\midrule
+直接推理 & 0.134 & 0.408 & 0.140 & 0.183 & 0.250 & 0.031 & 0.120 & 0.181 \\
+思维链（CoT） & 0.048 & 0.185 & 0.054 & 0.092 & 0.111 & 0.022 & 0.232 & 0.106 \\
+IRCoT & 0.224 & 0.478 & 0.301 & 0.133 & 0.149 & 0.072 & 0.224 & 0.239 \\
+Search-o1 & 0.151 & 0.443 & 0.131 & 0.187 & 0.176 & 0.058 & 0.296 & 0.206 \\
+RAG & 0.349 & 0.585 & 0.392 & 0.299 & 0.235 & 0.058 & 0.208 & 0.304 \\
+SFT & 0.318 & 0.354 & 0.121 & 0.217 & 0.259 & 0.066 & 0.112 & 0.207 \\
+R1-base & 0.297 & 0.539 & 0.202 & 0.242 & 0.273 & 0.083 & 0.296 & 0.276 \\
+R1-instruct & 0.270 & 0.537 & 0.199 & 0.237 & 0.292 & 0.072 & 0.293 & 0.271 \\
+Rejection Sampling & 0.360 & 0.592 & 0.380 & 0.331 & 0.296 & 0.123 & 0.355 & 0.348 \\
+\midrule
+Search-R1-base & \textbf{0.480} & \textbf{0.638} & \textbf{0.457} & \textbf{0.433} & 0.382 & \textbf{0.196} & \textbf{0.432} & \textbf{0.431} \\
+Search-R1-instruct & 0.393 & 0.610 & 0.397 & 0.370 & \textbf{0.414} & 0.146 & 0.368 & 0.385 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.95\textwidth]{figures/fig_49_search_r1_results.jpg}
+\caption{Search-R1 在通用问答与多跳问答数据集上与各类基线的比较。\vtag}
+\end{figure}
+\srcnote{01:14:15--01:14:30}
+
+讲者概括说，与 R1、SFT、RAG 等方法相比，Search-R1 的表现更好。从表~\ref{tab:search-r1} 看，Search-R1-base 的平均分为 0.431，高于 RAG 的 0.304 和 Rejection Sampling 的 0.348；在七个数据集中，除 2wiki 外都取得了最高分，2wiki 上最高的是 Search-R1-instruct（0.414）。
+
+\subsection{本章小结}
+
+智能体式 RAG 把检索从流水线中的固定步骤变成智能体的动作。Self-RAG 把“是否检索”和“结果是否可靠”的判断训练进生成器，CRAG 用一个独立的轻量评估器判断检索质量并选择后续动作，Search-R1 则用只看最终答案的奖励，让模型通过强化学习学会何时搜索、搜索什么。三者分别对应训练进生成器的反思、外接的评估器和通过强化学习学出的搜索策略。检索进入循环之后，出错的位置也变多了，这就是最后一部分要讨论的失败模式。
+
+\section{RAG 的失败模式}
+
+讲者在最后几分钟讨论 RAG 会在哪里出错。她提到，有人认为 RAG 已经过时，也有人认为很难预料 RAG 会出什么问题。课件把问题分为检索侧、阅读侧和循环侧三类。
+
+\begin{table}[H]
+\centering
+\small
+\caption{RAG 的三类问题（课件第 63 页）}
+\label{tab:rag-issues}
+\begin{tabular}{lll}
+\toprule
+检索侧（Retrieval-side） & 阅读侧（Reader-side） & 循环侧（Loop-side） \\
+\midrule
+召回上限：缺少证据会限制智能体 & 中间迷失：位置偏差 & 误差累积：早期错误影响后续决定 \\
+索引过时：嵌入没有更新 & 干扰：相似但不相关的内容 & 没有停止规则：缺少明确的结束条件 \\
+权限泄漏：使用了无权访问的内容 & 证据冲突：来源之间或与知识冲突 & 提示注入：检索到的文本左右智能体 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.95\textwidth]{figures/fig_50_rag_failure_modes.jpg}
+\caption{RAG 的问题分为检索侧、阅读侧和循环侧，每侧列出三个典型问题。\vtag}
+\end{figure}
+\srcnote{01:15:45--01:16:00}
+
+\textbf{检索侧}的问题出在找证据这一步：可能没有找到正确的证据，缺少证据会限制智能体；离线文档的嵌入可能已经过时；检索也可能读取了用户本无权访问的内容，造成权限泄漏。
+
+\textbf{阅读侧}的问题出在模型如何使用检索到的内容：模型可能出现“中间迷失”（lost in the middle），即对上下文位置的偏差；可能被相似但不相关的内容干扰；检索到的多条证据之间，或证据与模型自身知识之间，也可能相互冲突，这时需要决定如何处理。
+
+\textbf{循环侧}的问题出在检索与生成反复交互的过程中：误差会累积，早期的错误会影响后续决定，这与前面课堂提问中关于错误级联的讨论一致；系统可能缺少明确的停止条件，不知道何时结束；检索过程中还可能遭遇提示注入，例如恶意行为者在可被检索的文档中加入内容，从而影响整个流水线。
+
+\subsection{本章小结}
+
+RAG 的失败不只发生在检索器上。检索侧决定证据是否找得到、是否新鲜、是否有权使用；阅读侧决定模型能否在长上下文中正确利用证据；循环侧决定多轮检索中的错误是否会被放大、何时停止，以及检索内容是否会被用来操纵智能体。评估一个 RAG 系统时，这三类问题都需要分别检查。
+
+\section{总结与延伸}
+
+\subsection{讲者的收束}
+
+讲者在介绍智能体式 RAG 时总结说，RAG 作为一种设计原则可以用于许多场景，因此当智能体系统出现后，同样的原则仍然适用。课程最后以失败模式收尾，把 RAG 的问题按检索侧、阅读侧和循环侧归纳，并表示这些议题会在后续课程中继续讨论。
+
+\subsection{本讲义的整理}
+
+把全讲串起来，可以得到一条从“存什么”到“怎么找”再到“谁来决定找”的主线：
+\begin{itemize}
+  \item \textbf{为什么检索}：检索让回答有可核查的证据，事实变化时更新索引而不是权重，并能给出引用。RAG 把检索器--阅读器的分工变成可联合训练的系统，通过边缘化把检索段落作为隐变量，生成器则把段落当作额外上下文。
+  \item \textbf{索引什么}：分块决定检索单位的大小和边界；上下文检索和延迟分块为块补充文档层面的上下文，前者付出 LLM 调用成本，后者把上下文保存在向量中；RAPTOR 和 GraphRAG 用摘要树和社区摘要回答跨块、跨文档的问题，但成本更高。向量搜索用 ANN 在召回率和速度之间取舍。
+  \item \textbf{如何检索}：BM25 擅长精确词项，DPR 擅长语义匹配，两者可以混合并用 RRF 按排名融合；交叉编码器精度高但无法预计算；ColBERT 的延迟交互保留词元级向量，在精度和速度之间取得折中。评估时，Hit@k、Failed@k 只看是否命中，MRR@k 看第一个相关结果的位置，Recall@k 看找回的比例，nDCG@k 同时考虑相关度和位置。
+  \item \textbf{谁来决定检索}：Self-RAG、CRAG 和 Search-R1 分别通过训练反思词元、外接评估器和强化学习，让系统决定是否检索、检索什么以及何时停止。
+  \item \textbf{在哪里出错}：检索侧、阅读侧和循环侧各有典型失败，多轮循环还会带来误差累积、停止条件和提示注入问题。
+\end{itemize}
+
+贯穿这些设计的一个工程判断是\textbf{能否离线预计算}。文档索引、DPR 的段落向量和 ColBERT 的词元向量都可以离线准备，因此查询时只需编码查询；交叉编码器必须把查询和文档一起编码，只能用于少量候选的重排序。讲者在回答关于速度和成本的提问时也强调了这一点。
+
+\subsection{延伸阅读}
+
+课程主页为本讲列出了三篇阅读材料：
+\begin{itemize}
+  \item Lewis et al., \href{https://arxiv.org/abs/2005.11401}{Retrieval-Augmented Generation for Knowledge-Intensive NLP Tasks}（2020）；
+  \item Karpukhin et al., \href{https://arxiv.org/abs/2004.04906}{Dense Passage Retrieval for Open-Domain Question Answering}（2020）；
+  \item Khattab \& Zaharia, \href{https://arxiv.org/abs/2004.12832}{ColBERT: Efficient and Effective Passage Search via Contextualized Late Interaction over BERT}（2020）。
+\end{itemize}
+官方讲义见 \href{https://web.stanford.edu/class/cs329z/slides/lecture03.pdf}{lecture03.pdf}。
+
+\subsection{下一步问题}
+
+本讲留下了几个后续问题。Search-R1 依赖的 PPO 和 GRPO，讲者说明会在课程后面专门讲解；智能体的安全问题，包括提示注入，也会有专门的课程。在实践层面，本讲与作业 1 相关，索引设计、检索器选择和失败模式的分类可以作为设计和评估检索部件时的检查清单。
+
+\end{document}

@@ -1,0 +1,1190 @@
+\documentclass[a4paper]{article}
+
+% CJK support: prefer ctex, fallback to XeTeX native line breaking
+\IfFileExists{ctex.sty}{
+  \usepackage[fontset=fandol]{ctex}
+}{
+  \usepackage{fontspec}
+  \XeTeXlinebreaklocale "zh"
+  \XeTeXlinebreakskip = 0pt plus 1pt
+  \IfFontExistsTF{Songti SC}{\setmainfont{Songti SC}}{%
+    \IfFontExistsTF{Noto Serif CJK SC}{\setmainfont{Noto Serif CJK SC}}{}%
+  }
+  \IfFontExistsTF{Heiti SC}{\setsansfont{Heiti SC}}{%
+    \IfFontExistsTF{Noto Sans CJK SC}{\setsansfont{Noto Sans CJK SC}}{}%
+  }
+}
+
+% Basic packages
+\usepackage{amsmath, amssymb}
+\usepackage{graphicx}
+\usepackage[margin=2.5cm]{geometry}
+\emergencystretch=3em
+\usepackage[most]{tcolorbox}
+\usepackage{etoolbox}
+\usepackage{listings}
+\usepackage{hyperref}
+\usepackage{xurl}
+\usepackage{booktabs}
+\usepackage{multirow}
+\usepackage{array}
+\usepackage{subcaption}
+\usepackage{float}
+\usepackage{tikz}
+\IfFileExists{pgfplots.sty}{
+    \usepackage{pgfplots}
+    \pgfplotsset{compat=1.18}
+}{}
+
+% ===== Highlight boxes =====
+\newtcolorbox{knowledgebox}[1]{
+    enhanced, colback=blue!5!white, colframe=blue!75!black, colbacktitle=blue!75!black,
+    coltitle=white, fonttitle=\bfseries, title={#1}, attach boxed title to top left={yshift=-2mm, xshift=2mm},
+    boxrule=1pt, sharp corners
+}
+
+\newtcolorbox{importantbox}[1]{
+    enhanced, colback=yellow!10!white, colframe=yellow!80!black, colbacktitle=yellow!80!black,
+    coltitle=black, fonttitle=\bfseries, title={#1}, sharp corners
+}
+
+\newtcolorbox{warningbox}[1]{
+    enhanced, colback=red!5!white, colframe=red!75!black, colbacktitle=red!75!black,
+    coltitle=white, fonttitle=\bfseries, title={#1}, sharp corners
+}
+
+\newtcolorbox{practicebox}[1]{
+    enhanced, colback=black!3!white, colframe=black!75, colbacktitle=black!75,
+    coltitle=white, fonttitle=\bfseries, title={#1}, sharp corners
+}
+
+% ===== Code listings =====
+\lstset{
+    basicstyle=\ttfamily\small,
+    keywordstyle=\color{blue},
+    stringstyle=\color{red!60!black},
+    commentstyle=\color{green!60!black},
+    breaklines=true,
+    frame=single,
+    numbers=left,
+    numberstyle=\tiny\color{gray},
+    captionpos=b,
+    extendedchars=false
+}
+
+% ===== Figure provenance and unit macros =====
+\newcommand{\vtag}{\protect\footnotemark}
+\newcommand{\srcnote}[1]{\footnotetext{视频画面时间区间：#1。若为裁剪图，时间区间仍对应原视频画面。}}
+\newcommand{\degC}{\ensuremath{^{\circ}\mathrm{C}}}
+\newcommand{\um}{\ensuremath{\mu\mathrm{m}}}
+\newcommand{\nm}{\ensuremath{\mathrm{nm}}}
+\newcommand{\angstrom}{\ensuremath{\text{\AA}}}
+
+% ===== Front-page metadata =====
+\newcommand{\notetitle}{Stanford CS329Z 第 19 讲：\\[4pt] 主动式智能体}
+\newcommand{\notesubtitle}{Engineering AI Agents · Diyi Yang}
+\newcommand{\noteauthors}{lecture-to-notes}
+\newcommand{\notedate}{2026年12月27日}
+\newcommand{\videochannel}{Stanford Online}
+\newcommand{\videopublishdate}{2026 年秋季学期}
+\newcommand{\videoduration}{01:02:09}
+\newcommand{\videourl}{https://www.youtube.com/watch?v=qGPH0rxoBwE}
+\newcommand{\videocoverpath}{cover.jpg}
+
+\begin{document}
+
+\begin{titlepage}
+\centering
+{\Large 课程笔记\par}
+\vspace{1.2cm}
+{\huge\bfseries \notetitle\par}
+\ifdefempty{\notesubtitle}{}{
+\vspace{0.3cm}
+{\large \notesubtitle\par}
+}
+\vspace{0.5cm}
+{\large \noteauthors\par}
+\vspace{0.3cm}
+{\large \notedate\par}
+\vspace{1.0cm}
+\includegraphics[width=0.82\textwidth,height=0.40\textheight,keepaspectratio]{\videocoverpath}\par
+\vfill
+\begin{tcolorbox}[width=0.9\textwidth, colback=black!2!white, colframe=black!60, sharp corners]
+\textbf{视频作者/频道}：\videochannel\par
+\textbf{发布日期}：\videopublishdate\par
+\textbf{视频时长}：\videoduration\par
+
+\textbf{视频链接}：\href{\videourl}{\nolinkurl{\videourl}}\par
+\textbf{官方讲义}：\href{https://web.stanford.edu/class/cs329z/slides/lecture19.pdf}{\nolinkurl{web.stanford.edu/class/cs329z/slides/lecture19.pdf}}\par
+\textbf{课程主页}：\href{https://cs329z.stanford.edu/}{\nolinkurl{cs329z.stanford.edu}}
+\end{tcolorbox}
+\end{titlepage}
+
+\tableofcontents
+\newpage
+
+\section{导论：为什么现在讨论主动式智能体}
+\label{sec:intro}
+
+本讲是 CS329Z 的最后一讲，由 Diyi Yang 主讲，主题是主动式智能体（proactive agents）：在用户开口之前就开始提供帮助的智能体。讲者用一个日常场景引出问题：明天要做报告，而幻灯片还没做完，一个智能体需要观察到什么、了解用户的哪些情况，才能在用户提出请求之前主动伸出援手？围绕这个问题，本讲沿着一条系统流水线展开：智能体先感知用户，再学习用户模型，然后预测用户接下来的行为，最后决定是否行动、何时行动以及如何行动；结尾讨论隐私与开放问题。课程给出的学习目标是：解释主动式智能体如何利用上下文决定何时提供帮助，并评估这一决定。
+
+这个场景也说明了主动式帮助的难点所在。智能体要提供有用的帮助，需要知道报告的时间、幻灯片的完成进度，以及这位用户平时如何准备报告；即使知道了这些，它还要判断现在提出帮助是否合适，以及提出什么样的帮助才符合用户的习惯。本讲后面讨论的用户模型、打断判断和时机评估，都是围绕这些难点展开的。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.92\textwidth]{figures/fig_01_overview.png}
+\caption{本讲路线图：为何现在出现主动式智能体、感知（常驻循环）、建模（学习用户）、预测（下一动作）、行动（何时帮助以及如何评判），以及隐私与开放问题\vtag}
+\end{figure}
+\srcnote{00:00:51--00:00:54}
+
+\subsection{2026 年的个人与主动式智能体}
+
+2026 年出现了一批被称为个人智能体或主动式智能体的产品。幻灯片按时间列出：开源的 OpenClaw（1 月）、Perplexity 的 Computer（2 月）、Google 的 Gemini Spark（5 月）、Apple 的 Siri AI（6 月）、xAI 的 Grok Bot（8 月）、Meta 的 Muse（9 月）、OpenAI 的 dots（9 月）和 Anthropic 的 Claude Duet（10 月）。讲者建议在了解每个产品时都问同一个问题：在用户交给它任务之前，它能注意到什么、观察到什么、自己做些什么。不同产品在主动性上的程度并不相同，有的更接近传统的被动响应。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.92\textwidth]{figures/fig_02_personal_proactive_products.png}
+\caption{2026 年的个人与主动式智能体：从 1 月的开源项目 OpenClaw 到 10 月的 Claude Duet\vtag}
+\end{figure}
+\srcnote{00:01:12--00:01:15}
+
+\subsection{五个推动因素}
+
+讲者给出主动式智能体在当下变得流行且可行的五个原因：
+\begin{itemize}
+  \item 模型越来越擅长理解用户意图和用户行为；
+  \item 长程任务变得可行，智能体能够在较长时间内持续推进一件事；
+  \item 在后台运行模型的成本比几年前低得多；
+  \item 借助工具调用和 MCP，智能体可以接触邮件、日历、文件和编程环境等更广泛的应用；
+  \item 记忆能力增强，使上下文能够跨会话延续。
+\end{itemize}
+讲者在介绍这些产品时提醒听众，可以逐个追问：在用户交给它任务之前，它能注意到什么、观察到什么、自己做些什么。这个问题把“主动”落到可观察的行为上：一个产品如果只能在收到消息后回答，即使接入了很多工具，也仍然偏向反应式；如果它能在后台留意邮件、日历或屏幕上的变化，并在合适的时候主动提出建议，才更接近本讲讨论的主动式智能体。
+
+\begin{knowledgebox}{本讲的学习目标与阅读路线}
+课程给出的学习目标是：解释主动式智能体如何利用上下文决定何时提供帮助，并评估这一决定。前半句对应感知、建模、预测和行动四个环节，后半句对应行动一节中的接受率、时机与内容评估。阅读时可以始终带着两个问题：智能体此刻掌握了关于用户的哪些上下文？它凭什么判断现在应该开口？
+\end{knowledgebox}
+
+这五个因素分别对应能力、任务跨度、成本、访问范围和记忆。缺少其中任何一项，持续观察用户并在合适时机介入都会变得困难：模型不理解意图就无法判断需要什么帮助，无法访问应用就看不到用户在做什么，记忆不能跨会话延续就难以积累对用户的了解。反过来，当这些条件同时具备时，智能体就有可能在用户没有发出请求的情况下，持续了解用户正在做什么，并判断是否需要介入。本讲讨论的正是这种可能性如何落实为一个系统，以及它在时机、评估和隐私上面临的困难。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.92\textwidth]{figures/fig_03_why_now.png}
+\caption{为何现在出现主动式智能体：意图理解、长程任务、后台运行成本、工具与 MCP、跨会话记忆\vtag}
+\end{figure}
+\srcnote{00:02:24--00:02:27}
+
+\begin{knowledgebox}{开场问题需要哪些信息}
+回到开场的场景：明天要做报告，幻灯片还没做完。要在用户开口之前提供帮助，智能体至少需要三类信息：用户正在做什么（例如正在编辑幻灯片却没有进展），用户平时如何完成这类工作（例如报告幻灯片通常由谁准备），以及现在是否适合打扰用户。这三类信息分别对应后面的感知、建模和行动；预测用户接下来会做什么，则帮助智能体避免提供用户马上就会自己完成的帮助。
+\end{knowledgebox}
+
+\subsection{本章小结}
+
+主动式智能体之所以在 2026 年集中出现，是因为模型理解意图的能力、长程任务能力、后台推理成本、工具访问范围和跨会话记忆同时改善。接下来需要先说清楚“主动”与此前课程中讨论的智能体究竟差在哪里，以及这种想法在研究史上从何而来。
+
+\section{从反应式到主动式：定义、收益与历史}
+\label{sec:history}
+
+\subsection{两种智能体的区别}
+
+\begin{importantbox}{反应式智能体与主动式智能体}
+\textbf{反应式智能体}（reactive agent）等待用户给出明确指令，用户必须把一切都说明白，系统对用户只有有限的了解。\textbf{主动式智能体}（proactive agent）预判用户的需要，在用户提出请求之前采取行动，补全用户没有明说的目标、上下文和偏好，并维护一个随用户行为不断演化的用户模型。
+\end{importantbox}
+
+讲者把关键区别归结为两点：模型是否对用户有足够好的了解，以及它是否知道何时介入帮助。反应式智能体的负担落在用户身上，用户要自己判断该问什么、该提供哪些上下文；主动式智能体则试图把这部分负担接过来。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.92\textwidth]{figures/fig_04_reactive_vs_proactive.png}
+\caption{反应式智能体与主动式智能体的定义对照\vtag}
+\end{figure}
+\srcnote{00:03:18--00:03:21}
+
+幻灯片用一封邮件说明这种差别（Lu et al., 2024）。John 发来邮件，请求在 10 月 9 日下午 3 点于星巴克见面讨论合作。在反应式一侧，用户看到邮件后向智能体下达指令“你能帮我安排 10 月 9 日下午 3 点在星巴克与 John 的会议吗”，智能体回答会更新日历；这一侧的说明是“收到指令后解决问题”。在主动式一侧，智能体自己注意到这封邮件，主动询问“需要我帮你安排 10 月 9 日下午 3 点在星巴克与 John 的会议吗”，用户回答“好的，请安排”；这一侧的说明是“在收到指令之前自行发起解决问题”。讲者特别指出，主动式一侧用户仍然要决定是否把会议放进日历，主动性改变的是谁先发起，而不是取消用户的决定权。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.92\textwidth]{figures/fig_05_meeting_example.png}
+\caption{以 John 的会议邮件为例：左侧反应式智能体等待用户指令，右侧主动式智能体先提出建议，由用户确认\vtag}
+\end{figure}
+\srcnote{00:04:03--00:04:06}
+
+\subsection{主动式智能体的收益}
+
+幻灯片列出三项收益：更高的生产力（Chen et al., 2025）、更低的提示负担，以及异步工作（以 OpenAI 2025 年的 ChatGPT Pulse 为例）。生产力一项配有四个任务的柱状图，纵轴是子任务完成百分比，比较基线与三种主动式助手变体（Persistent Suggest、Suggest、Suggest+Preview）。讲者的解读是，每一种主动式助手变体完成的任务都多于绿色的基线。提示负担一项针对的是当前用户面临的困难：用户需要知道该向智能体问什么问题、该带上哪些上下文，这对用户是相当大的负担。异步工作一项中，Pulse 会准备好内容，在用户有空时展示，用户也可以反馈希望明天看到什么。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.92\textwidth]{figures/fig_06_benefits.png}
+\caption{主动式智能体的收益：四个任务上主动式助手变体与基线的子任务完成率，以及 ChatGPT Pulse 的异步准备界面\vtag}
+\end{figure}
+\srcnote{00:05:21--00:05:24}
+
+\subsection{用户模型的历史：从 1970 年代到 1990 年代}
+
+讲者认为，让智能体知道用户可能需要什么，这一想法由来已久，并按年代梳理了四段历史。
+
+\textbf{1970 年代：用户模型。}优良调节者定理（Good Regulator theorem，Conant \& Ashby, 1970）指出，任何调节另一个系统的系统，都必须包含后者的一个模型。随后 Finin 的 GUMS（1979）把这一想法带到帮助人的软件中：如果我要向你解释某件事，你已经知道多少，这一先验信息会改变我与你交互的方式。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.92\textwidth]{figures/fig_07_1970s_user_models.png}
+\caption{1970 年代的用户模型：优良调节者定理与 Finin 的 GUMS（1979）\vtag}
+\end{figure}
+\srcnote{00:06:06--00:06:09}
+
+\textbf{1980 年代：GOMS 与 KLM。}GOMS 与按键级模型（Keystroke-Level Model, KLM）（Card, Moran \& Newell, 1983）建模专家如何达成目标。以保存文档为例，GOMS 描述用户可能采用的方法，例如查阅手册或使用键盘快捷键；KLM 则预测熟练用户完成每个操作序列所需的时间。讲者把这一时期概括为对用户行为的建模。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.92\textwidth]{figures/fig_08_1980s_goms_klm.png}
+\caption{1980 年代的 GOMS 与 KLM：描述专家达成目标的方法，并预测操作序列的耗时\vtag}
+\end{figure}
+\srcnote{00:06:42--00:06:45}
+
+\textbf{1990 年代：界面智能体。}界面智能体（Maes \& Kozierok, 1993）从用户过去的操作中学习，并用置信度决定何时建议或行动。讲者指出，它提出的问题与今天基于屏幕录制的智能体很接近：如果 AI 能通过观察用户在电脑上的操作来学习，会发生什么？用户反复处理同一类任务时，AI 应当尝试学习这种模式，并且必须判断自己有多大把握，再决定是否向用户提出建议。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.92\textwidth]{figures/fig_09_1990s_interface_agents.png}
+\caption{1990 年代的界面智能体：从用户过往操作中学习，并用置信度决定何时建议或行动\vtag}
+\end{figure}
+\srcnote{00:07:21--00:07:24}
+
+\subsection{混合主动系统：用效用决定是否行动}
+
+讲者把混合主动系统（mixed-initiative systems，Horvitz, 1999）称为这一方向的形式化核心，后面的 GUMBO 会直接沿用它的思路。论文截图中的表格按两个维度划分四种结果：智能体是否采取行动，用户是否具有相应目标。每个格子对应一个效用，例如 $u(A,G)$ 表示目标确实存在时智能体采取行动的效用。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.92\textwidth]{figures/fig_10_mixed_initiative_utility.png}
+\caption{混合主动系统（Horvitz, 1999）：行动与不行动、目标存在与不存在构成的四种效用，以及期望效用随 $p(G\mid E)$ 变化并给出行动阈值概率 $p^*$ 的图\vtag}
+\end{figure}
+\srcnote{00:08:09--00:08:12}
+
+幻灯片给出的记号是：$A$ 表示智能体采取行动，$G$ 表示用户具有该目标，而
+\[
+p = p(G \mid E)
+\]
+表示在证据 $E$ 下该目标确实存在的概率。
+\begin{itemize}
+  \item $A$：智能体采取的行动；
+  \item $G$：用户的目标；
+  \item $E$：系统观察到的证据；
+  \item $p(G \mid E)$：给定证据后用户目标成立的概率。
+\end{itemize}
+右侧图把采取行动与不采取行动的期望效用画成 $p(G\mid E)$ 的函数，两条线的交点给出阈值概率 $p^*$：当目标成立的概率高于阈值时，采取行动的期望效用更高。这把“要不要主动帮忙”变成了一个可以比较的效用问题。
+
+同一篇论文还被整理成 12 条设计原则：
+\begin{enumerate}
+  \item 有增值的自动化；
+  \item 对用户目标的不确定性；
+  \item 用户的注意力与时机；
+  \item 考虑成本、收益与不确定性，选择理想行动；
+  \item 通过对话解决关键的不确定性；
+  \item 直接调用与终止；
+  \item 尽量降低错误猜测的代价；
+  \item 让行动的精确程度与不确定性相匹配；
+  \item 与用户共同完善结果；
+  \item 符合社交规范的行为；
+  \item 记住最近的交互；
+  \item 通过观察学习。
+\end{enumerate}
+讲者没有逐条展开，但提醒听众注意其中有多少条与不确定性有关：系统应当推理自己是否了解用户、是否正确把握了行动范围，以及应当采取什么行动；最后几条则关于学习和社会行为。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.92\textwidth]{figures/fig_11_mixed_initiative_principles.png}
+\caption{混合主动系统（Horvitz, 1999）的 12 条设计原则\vtag}
+\end{figure}
+\srcnote{00:08:54--00:08:57}
+
+\begin{knowledgebox}{从历史中延续下来的两个问题}
+把四段历史放在一起看，它们分别回答了两个问题。优良调节者定理、GUMS、GOMS 与 KLM 关心的是如何描述用户：用户知道什么、采用什么方法、完成操作需要多久。界面智能体和混合主动系统关心的是如何决定行动：从过去的操作中学习模式，再用置信度或效用判断是否建议。本讲后面的 GUM 对应前一个问题，GUMBO 的打断判断对应后一个问题。
+\end{knowledgebox}
+
+讲者补充说，如果采用较宽泛的智能体定义，推荐电影、音乐或好友的推荐系统在某种程度上也属于个人或主动式智能体的范围。这一联系在后面的问答中再次出现。
+
+\subsection{本章小结}
+
+反应式与主动式的差别在于谁先发起，以及系统是否拥有一个不断演化的用户模型；主动式智能体的吸引力在于生产力、提示负担和异步工作。从优良调节者定理、GOMS/KLM、界面智能体到混合主动系统，研究界早已把“建模用户”和“按效用决定是否介入”作为核心问题。下一节把这些想法整理成一个用于拆解现代主动式智能体的框架。
+
+\section{系统框架：感知、建模、预测、行动}
+\label{sec:framework}
+
+\subsection{四步框架}
+
+讲者提出一个四步框架来组织主动式智能体的组成部分，并说明这不一定是最好的框架，但足够清晰：
+\begin{itemize}
+  \item \textbf{感知}（Perceive）：观察用户，包括用户的交互和日常电脑使用；
+  \item \textbf{建模}（Model）：推断潜在结构，例如偏好、知识、目标和习惯；
+  \item \textbf{预测}（Predict）：预判用户接下来会做什么、需要什么；
+  \item \textbf{行动}（Act）：决定是否帮助、何时帮助以及如何帮助。
+\end{itemize}
+讲者强调，预测这一步在某种程度上是可选的：只做感知、建模和行动同样可以工作。本讲仍按四步依次展开。
+
+四步之间的依赖关系决定了后面各节的顺序。感知决定智能体能够获得哪些关于用户的原始信息，例如聊天消息、定时任务，或者屏幕上的操作；建模把这些观察压缩成对用户的稳定描述，例如偏好、目标和习惯；预测在此基础上估计用户接下来的行为，从而判断某项帮助是否多余；行动则综合这些信息，决定是否帮助、何时帮助以及提供什么帮助。用户对建议的接受或拒绝又会回到记忆中，影响下一次建模和行动。
+
+\begin{importantbox}{四步框架的用法}
+把一个主动式智能体放进这个框架时，可以依次追问：它通过什么被唤醒、观察到什么（感知）；它把观察保存成什么形式的用户描述（建模）；它是否显式预测用户接下来的行为（预测）；它如何决定是否开口、何时开口、说什么（行动）；用户的反馈如何回到系统中。后面的 OpenClaw、GUMBO、LongNAP 和 Coco 都可以用这组问题来对照。
+\end{importantbox}
+
+这组问题也说明，主动式智能体的难点往往不在某一个环节，而在环节之间的衔接：观察到的信息是否足以支撑对用户的描述，对用户的描述是否足以支持时机判断，用户的反馈是否真的被用来修正下一次判断。因此，阅读后面各节时，除了看每个系统在单个环节上的设计，也可以留意它如何把观察、用户描述、时机判断和反馈连成一个闭环。如果某个环节缺失或衔接不当，主动帮助就容易变成不合时宜的打扰，这一点会在行动与评估一节的结果中反复出现。框架本身并不规定具体实现，同一个环节可以由不同的机制完成，例如感知可以由消息、定时器或屏幕观察驱动，建模可以把用户描述保存为文件或带置信度的命题。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.92\textwidth]{figures/fig_12_four_steps.png}
+\caption{主动式智能体的四步框架：感知、建模、预测、行动\vtag}
+\end{figure}
+\srcnote{00:11:18--00:11:21}
+
+\subsection{在经典智能体组件上增加什么}
+
+课程中反复出现的智能体组件图包括 LLM 核心、工具、智能体动作、环境、记忆、规划与推理。讲者在此基础上为主动式智能体增加三个组件，并说明这只是一个简单的概念性示意：
+\begin{itemize}
+  \item \textbf{触发器}（Trigger）：事件或时间表唤醒智能体；
+  \item \textbf{打断门控}（Interrupt gate）：决定是否开口、何时插话，这是一个独立的决定；
+  \item \textbf{反馈}（Feedback）：用户接受或拒绝的建议会更新记忆。
+\end{itemize}
+这三个新增组件分别对应主动式智能体区别于经典智能体的三个问题：没有用户请求时由什么启动运行，运行之后是否把结果呈现给用户，以及用户如何回应这些结果。经典组件仍然承担原来的职责，只是输入和输出的含义发生了变化。其余组件的含义也随之具体化：环境负责持续感知和观察，例如屏幕、应用和日历；记忆保存跨会话的用户模型，例如偏好、目标和习惯；规划与推理预测下一个建议并起草帮助内容；工具包括检索、编程或在用户应用中的电脑操作；智能体动作往往是自行发起的，例如建议、通知和每日简报。与反应式智能体相比，这里的动作不再由用户的指令直接触发，而是由触发器启动、经打断门控筛选后才到达用户，再由反馈修正后续行为。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.92\textwidth]{figures/fig_13_key_components.png}
+\caption{主动式智能体的关键组件：在经典组件之外新增触发器、打断门控与反馈\vtag}
+\end{figure}
+\srcnote{00:12:24--00:12:27}
+
+\begin{knowledgebox}{为什么打断门控要单独列出}
+触发器决定智能体何时开始运行，打断门控决定运行结果是否呈现给用户。两者分开后，智能体可以在后台持续观察和推理，却只在合适的时候打扰用户。后面 GUMBO 的期望效用判断和 Coco 的观察者智能体，处理的都是这个门控问题。
+\end{knowledgebox}
+
+\subsection{本章小结}
+
+四步框架把主动式智能体拆成感知、建模、预测和行动，其中预测可以省略；与经典智能体相比，主动式智能体多出触发器、打断门控和反馈。下一节先看感知一侧：一个常驻运行的智能体如何被事件唤醒、如何保存状态，以及如何把结果交还给用户。
+
+\section{感知：常驻循环}
+\label{sec:perceive}
+
+感知要回答的问题是：智能体怎样在用户没有发出请求时持续获得关于用户的信息，同时不让模型一直空转。本讲用两个工程实例说明常驻循环的结构。
+
+\subsection{OpenClaw：手机、Mac mini 与云端模型}
+
+OpenClaw 是许多人几个月前接触过的一种简单部署方式。用户在手机上的聊天应用（Telegram、WhatsApp、iMessage）中给智能体发消息；消息到达家中 Mac mini 上的 OpenClaw 网关，由网关执行工作。Mac mini 本身不运行模型，推理请求发往云端模型 API，按使用量付费，回答以词元流的形式返回。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.92\textwidth]{figures/fig_14_openclaw_architecture.png}
+\caption{OpenClaw 的部署结构：手机聊天应用、家中 Mac mini 上始终在线的网关，以及按量付费的云端模型 API\vtag}
+\end{figure}
+\srcnote{00:14:06--00:14:09}
+
+讲者解释，很多人选择 Mac mini，是因为智能体可以读取本地文件并控制应用；但这也正是风险所在，课程此前讨论过与 OpenClaw 相关的信息访问控制问题。
+
+再往里看，OpenClaw 的智能体由几类配置组成：指令说明任务是什么、在哪里停止；技能给出每次要遵循的步骤，可能是高度个性化的；插件和 MCP 让智能体使用各类工具和服务，并可在多个智能体之间共享；自动化则让任务无需被请求就能启动，例如按时间表运行。讲者指出，按时间表启动任务对主动式智能体很重要。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.92\textwidth]{figures/fig_15_openclaw_agents_templates.png}
+\caption{OpenClaw 的智能体与模板：指令、技能、插件/MCP 与自动化\vtag}
+\end{figure}
+\srcnote{00:15:42--00:15:45}
+
+在部署层面，讲者描述网关平时停留在 CPU 上，需要模型推理时才唤醒 GPU 或调用云端推理。他还提到一个唤醒代理（wake proxy）：它位于两者之间，遇到状态检查时可以让 GPU 继续休眠，遇到新消息或新事件时唤醒智能体并返回回答流，相当于决定是否唤醒 GPU、处理哪类任务的控制器。
+
+\subsection{Anthropic 的常驻智能体：休眠与短暂运行}
+
+另一种常驻智能体的设计来自 Anthropic（2026），其循环由事件收件箱、定时器、记忆、权限和发件箱组成。从时间线看，常驻智能体大部分时间在等待或休眠，休眠期间不消耗词元。事件（例如一个 webhook）到达后，智能体短暂醒来并开始一次运行：事件到达、会话开始、智能体循环运行、本次运行把需要记住的内容写回存储状态，然后回到休眠，直到下一个事件唤醒它。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.92\textwidth]{figures/fig_16_always_on_loop.png}
+\caption{常驻智能体循环：时间线上大部分时间处于休眠且不消耗词元；一次运行包括事件到达、会话开始、智能体循环运行和写回存储状态\vtag}
+\end{figure}
+\srcnote{00:16:15--00:16:18}
+
+把各组件放在一起看，一次事件的处理过程是：事件从收件箱进入，或者由定时器触发（定时器对应按时间表执行的任务）；运行读取记忆，并检查权限以确定可以使用哪些工具或资源；如果有话要对用户说，就通过发件箱送出；用户的回复可以作为下一个事件，再次启动运行。运行还可以设置后续任务，回到定时器。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.92\textwidth]{figures/fig_17_components_fit.png}
+\caption{常驻智能体各组件的协作：定时器与事件收件箱启动运行，运行读写记忆并逐次检查权限，结果经发件箱送达用户，用户的回复作为事件回到收件箱\vtag}
+\end{figure}
+\srcnote{00:17:33--00:17:36}
+
+讲者特别提醒注意权限和发件箱：它们分别决定智能体在无人监督时可以做什么，以及它的工作如何回到用户那里，这两处都需要额外的设计。如果常驻智能体缺少适当的权限控制，可能带来后果严重的风险。
+
+\begin{warningbox}{常驻意味着无人监督时也会行动}
+常驻智能体在用户不在场时也会被事件或定时器唤醒。权限决定它此时能调用哪些工具，发件箱决定它能把什么送到哪里。讲者把这两处列为需要专门设计的部分，因为错误会在没有人及时发现的情况下发生。
+\end{warningbox}
+
+\begin{knowledgebox}{两类唤醒来源与第三种设计}
+OpenClaw 由聊天消息和定时自动化唤醒，Anthropic 的常驻智能体由事件和定时器唤醒。两者的共同点是，唤醒信号来自外部消息或时间表，智能体本身并不持续观看用户的屏幕。下一节的通用用户模型则由用户在屏幕上的行为触发，感知范围更广，也因此带来更多隐私问题。
+\end{knowledgebox}
+
+\subsection{本章小结}
+
+常驻循环的共同结构是：大部分时间休眠，由事件或定时器唤醒，短暂运行后把状态写回，再回到休眠；权限约束无人监督时的行动，发件箱负责把结果交还用户。这种“休眠—唤醒—短暂运行—写回”的节奏，使常驻智能体不必让模型一直运行，只在有事件需要处理时才消耗推理资源。OpenClaw 和 Anthropic 的设计都由消息、事件或时间表唤醒。下一节介绍第三种设计，它由用户在屏幕上的行为唤醒，并把观察转化为关于用户的命题。
+
+\section{建模：从屏幕观察到通用用户模型}
+\label{sec:model}
+
+\subsection{三种常驻智能体设计}
+
+进入建模部分之前，讲者把三种常驻智能体设计并列比较。
+
+\begin{table}[H]
+\centering
+\caption{三种常驻智能体设计的对照}
+\label{tab:designs}
+\begin{tabular}{p{2.2cm}p{3.6cm}p{3.6cm}p{4.2cm}}
+\toprule
+ & OpenClaw & Anthropic & 通用用户模型 \\
+\midrule
+唤醒条件 & 消息与定时自动化 & 事件与定时器 & 用户在屏幕上的行为 \\
+记忆形式 & Markdown 文件 & 记忆文件 & 关于用户的命题，带置信度 \\
+行动方式 & 技能、MCP 服务器 & 工具，受权限约束 & 建议 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.92\textwidth]{figures/fig_18_three_designs.png}
+\caption{常驻智能体的三种设计：OpenClaw、Anthropic 与通用用户模型在唤醒条件、记忆形式和行动方式上的差异\vtag}
+\end{figure}
+\srcnote{00:19:03--00:19:06}
+
+前两种设计由消息、事件或定时器唤醒，而通用用户模型（General User Model, GUM）由用户在屏幕上做的事情唤醒，感知范围更广。它记住的是关于用户的命题及其置信度，行动则主要通过建议等方式进行。
+
+\subsection{从一次浏览推断一个命题}
+
+讲者播放了一段演示：用户正在网上浏览冰淇淋食谱。仅凭屏幕上的内容，就可以对用户做出带有置信度的推断：用户可能喜欢冰淇淋，可能正在学做饭，也可能只是随意浏览。演示中给出的一个命题是“喜欢吃冰淇淋并观看冰淇淋食谱”，置信度为 0.8。随着用户使用电脑，模型持续为用户生成这样的命题和置信度。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.92\textwidth]{figures/fig_19_gum_ice_cream_demo.png}
+\caption{通用用户模型演示：用户浏览冰淇淋食谱时，模型给出命题“喜欢吃冰淇淋并观看冰淇淋食谱”，置信度 0.8\vtag}
+\end{figure}
+\srcnote{00:19:40--00:19:43}
+
+\subsection{从观察到命题，再到建议}
+
+第二个例子来自讲者本人的电脑使用记录。模型观察到的行为被转成带置信度的命题，例如讲者对下季度教授 CS224N 感到紧张（置信度 0.4），每天早上 5 点起床（置信度 0.9），对学术休假活动普遍很兴奋。幻灯片把这一过程分成三层：观察是非结构化、多模态交互的快照；命题是带置信度权重的推断；建议是基于 GUM 的主动推荐。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.92\textwidth]{figures/fig_20_gum_observations_propositions.png}
+\caption{从观察到命题再到建议：顶部是屏幕观察，中部是带置信度的命题（如“拖延了报告幻灯片”0.6、“与 Michael Bernstein 合作研究 GUM”1.0），底部是建议“我已替你起草了一条给 Omar 的消息，如果你发送，他会帮你完成报告幻灯片”\vtag}
+\end{figure}
+\srcnote{00:21:06--00:21:09}
+
+建议是这样产生的：讲者正在准备幻灯片，收到一条消息“@diyi，你的报告幻灯片在哪里？”。模型知道讲者正在使用 PowerPoint 却没有进展，也知道讲者的许多报告幻灯片实际上由学生制作，于是弹出建议：“我已替你起草了一条给你学生 Omar 的消息，如果你发送，他会帮你完成报告幻灯片。”讲者认为这个建议体现了主动性：系统没有提出替她制作幻灯片，而是根据她平时的工作方式给出了符合她习惯的建议。讲者还提到，推断框中藏着一些有趣的内容，鼓励听众自己去找。
+
+\subsection{GUM 的每一步都由语言模型完成}
+
+GUM 的每个时间步都在做推断，流程分为观察与审计、提出、检索、修订：
+\begin{itemize}
+  \item \textbf{观察与审计}：截取屏幕截图并详细转写，同时依据情境完整性（contextual integrity）做隐私评估。幻灯片中，一条聊天消息被保留，而一张银行对账单（余额 $-\$23{,}456$）被打上红叉，表示不应使用；
+  \item \textbf{提出}：根据观察提出新的命题，例如“拖延了报告幻灯片”，置信度 0.7；
+  \item \textbf{检索}：取出相似的已有命题，例如“喜欢制作有趣的幻灯片”0.5、“与 Michael Bernstein 合作研究 GUM”0.8、“期待在 AACL 发言”0.7；
+  \item \textbf{修订}：跳过、合并或更新命题。示例中“喜欢制作有趣的幻灯片”的置信度更新为 0.7，“与 Michael Bernstein 合作研究 GUM”更新为 0.4，“期待在 AACL 发言”与“期待参加 AACL 2025”合并为一条，置信度 0.8。
+\end{itemize}
+\begin{warningbox}{观察阶段就需要做隐私判断}
+GUM 的第一步不是直接生成命题，而是先审计观察：幻灯片中银行对账单被排除，依据是情境完整性。这说明隐私判断发生在建模之前，而不是等到建议生成之后。后面隐私一节讨论的情境完整性检查，与这里的审计是同一个思路。
+\end{warningbox}
+
+这一过程持续进行，最终形成一个本地的用户模型，在它之上可以构建主动式智能体。讲者所在团队构建的这类系统叫作 GUMBO。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.92\textwidth]{figures/fig_21_gum_steps.png}
+\caption{GUM 的每一步由语言模型参数化：观察与审计（含基于情境完整性的隐私评估）、提出新命题、检索相似命题、修订（跳过、合并或更新）\vtag}
+\end{figure}
+\srcnote{00:22:30--00:22:33}
+
+\subsection{GUMBO：建立在 GUM 之上的主动助手}
+
+GUMBO 是建立在 GUM 之上、主动且注重隐私的助手。幻灯片左侧是 GUM 中的命题“拖延了报告幻灯片”，置信度分别为 0.6、0.8 和 1.0；右侧是 GUMBO 给出的建议，内容与前面的例子相同：它在所有学生中搜索，并起草了一条给 Omar 的消息。GUM 论文（Shaikh 等人，UIST 2025，获最佳论文荣誉提名）是课程主页为本讲列出的阅读材料之一。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.92\textwidth]{figures/fig_22_gumbo.png}
+\caption{GUMBO：构建在 GUM 之上的主动且注重隐私的助手，根据带置信度的命题生成建议\vtag}
+\end{figure}
+\srcnote{00:22:39--00:22:42}
+
+\subsection{何时建议：期望效用的比较}
+
+讲者回到混合主动系统，并提到早期的 Clippy，认为它在很大程度上受到混合主动系统的启发，在当时相当超前。GUMBO 要解决的关键设计问题是：智能体何时应该打断用户来提供建议。讲者认为，生产力正取决于这一点。在每个关键时刻，系统要在打断与不打断之间做效用权衡。
+
+打断的触发条件是打断的期望效用高于不打断的期望效用：
+\[
+\mathbb{E}[U_{\text{interrupt}}] > \mathbb{E}[U_{\neg \text{interrupt}}]
+\]
+\begin{itemize}
+  \item $\mathbb{E}[U_{\text{interrupt}}]$：打断用户并给出建议的期望效用；
+  \item $\mathbb{E}[U_{\neg \text{interrupt}}]$：不打断用户的期望效用。
+\end{itemize}
+
+两个期望效用分别展开为：
+\[
+\mathbb{E}[U_{\text{interrupt}}] = P(\tau)\cdot B + \bigl(1 - P(\tau)\bigr)\cdot (-C_{FP})
+\]
+\[
+\mathbb{E}[U_{\neg \text{interrupt}}] = P(\tau)\cdot (-C_{FN}) + \bigl(1 - P(\tau)\bigr)\cdot 0
+\]
+\begin{itemize}
+  \item $P(\tau)$：模型认为该建议有用的置信度；
+  \item $B$：建议确实有用时，用户完成这一有用建议所获得的收益；
+  \item $C_{FP}$：假阳性的代价，即建议没有用却打断了用户；
+  \item $C_{FN}$：假阴性的代价，即建议本来有用却没有给出，错过了帮助用户的机会；
+  \item 不打断且建议本来也没有用时，效用记为 0。
+\end{itemize}
+
+这样，一个原本模糊的问题被转化为每个时刻都可以量化的比较。讲者指出，在过去十多年里，许多研究者、系统和公司都想构建模型来估计这些量，但 $P(\tau)$、$B$ 等参数往往需要各自单独建模并做特征工程，组合起来会遭受误差级联或误差累积。如今有了本地用户模型，可以直接询问用户模型 $P(\tau)$、$B$ 和 $-C_{FP}$ 是多少，相当于用一个元模型来估计这些参数。用户模型越好，参数估计越准；参数越准，又能得到更好的用户模型。讲者认为，正是这一点让这类设计变得可行。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.92\textwidth]{figures/fig_23_gumbo_when_to_suggest.png}
+\caption{GUMBO 何时建议：当打断的期望效用高于不打断时触发，两个期望效用分别由建议有用的置信度、收益、假阳性代价和假阴性代价展开\vtag}
+\end{figure}
+\srcnote{00:24:24--00:24:27}
+
+\subsection{评估：命题的准确性与建议的有用性}
+
+通用用户模型的第一项评估使用了来自 18 位参与者的 3600 封邮件。总体而言，参与者认为模型的推断是准确的，幻灯片给出的准确率为 76.2\%。校准曲线位于欠自信区域，讲者认为这是可以接受的：人们希望模型只在很有把握时才对用户做出命题，而不希望它校准得很差。这项评估只针对命题本身。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.92\textwidth]{figures/fig_24_gum_accuracy_calibration.png}
+\caption{GUM 的准确性与校准：在 18 位参与者的 3600 封邮件上评估，推断准确率为 76.2\%，校准曲线位于欠自信区域\vtag}
+\end{figure}
+\srcnote{00:26:18--00:26:21}
+
+对主动式智能体本身，研究让 5 位用户试用系统一周以上。讲者说明，这里采用的是更偏定性的方式，观察人们如何使用系统，总体上用户是喜欢的。幻灯片列出的结果是：按 1--7 分的李克特量表评分，10\% 的建议被评为完美，46\% 被评为有用。模型对用户的推断包括：参与者 1 正在努力修复研究项目中的缺陷；参与者 3 把与导师的沟通置于与其他人的沟通之上。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.92\textwidth]{figures/fig_25_evaluating_gumbo.png}
+\caption{评估 GUMBO：1--7 分李克特量表下 10\% 的建议被评为完美、46\% 被评为有用；右侧是一位用户的反馈，系统推断出她要搬去实习、了解她的预算和担忧，并根据入住日期规划行程\vtag}
+\end{figure}
+\srcnote{00:27:36--00:27:39}
+
+讲者详细引用了一位用户的反馈。这位学生要搬到西雅图实习，她说系统知道她的预算、搬去哪里，以及她对这次搬家的担忧；系统从入住日期倒推，规划了时间表，并找出了搬家服务；而且她一半的对话不是用英语进行的。讲者请听众对比反应式智能体：用户需要告诉它“我要搬到西雅图，预算是 2000 美元，帮我找航班，我要在某天入住”，还要用英语发送请求。许多用户并不清楚自己需要准备什么，如果模型能在后台弄清楚这些并作为建议提出，就可能成为令人惊喜的时刻。
+
+\subsection{问答：命题过时或相互冲突怎么办}
+
+一位同学提问：用户模型中的命题可能过时或相互冲突，应当如何处理，这会不会因为系统主动提供帮助而带来更坏的影响？讲者认为这是记忆领域的经典难题，也是核心挑战。目前系统只保留最近两到三周发生的事情，并持续更新信息；不同的信息还带有不同的置信度，并且可以附带更多上下文描述，从而在一定程度上区分不同情境下的命题。上下文对于定位命题起着重要作用。讲者也承认，这仍是主动式智能体的一大挑战：记忆需要记住很多东西，而人在不断变化，偏好有时也会改变，在变化的边界处模型可能无法很好地捕捉。
+
+\begin{warningbox}{用户模型会过时}
+命题带有置信度，并不意味着它永远成立。讲者承认，人在不断变化，偏好有时也会改变，而在变化的边界处模型可能无法很好地捕捉。对主动式智能体来说，这个问题比一般的记忆系统更要紧，因为过时的命题会被直接用来生成主动建议。
+\end{warningbox}
+
+\subsection{本章小结}
+
+通用用户模型把屏幕上的非结构化观察转成带置信度的命题，经过隐私审计、提出、检索和修订不断更新；GUMBO 在此之上生成建议，并用打断与不打断的期望效用比较决定何时开口，其中的参数由用户模型本身估计。评估显示命题大体准确且偏保守，建议中有一部分被用户评为有用。下一节转向预测：能否预测用户在电脑上接下来会做什么。
+
+\section{预测：下一动作预测}
+\label{sec:predict}
+
+\subsection{为什么要预测下一动作}
+
+讲者先声明，并非每个主动式智能体都有一个显式的预测阶段，触发器和长期目标等机制同样可行。但如果认为预测对某个主动式智能体是必要的，下一动作预测（Next Action Prediction, NAP）提供了一种通用的做法，不必像以往的智能体那样编写专门的规则。
+
+预测的价值可以用一个反例说明：如果用户已经准备好在下一秒自己改正一个拼写错误，智能体此时建议“我认为你应该修正这个拼写错误”，就没有多大用处，因为用户自己动手更快。知道用户接下来会做什么、不会做什么，有助于避免这类多余的介入。
+
+\begin{knowledgebox}{预测是可选环节}
+讲者明确说明，并非每个主动式智能体都需要显式的预测阶段，触发器和长期目标等机制同样可以驱动主动行为。预测的优势在于通用性：它不必为每类任务编写规则，并且能识别用户即将自己完成的事情，从而避免多余的建议。
+\end{knowledgebox}
+
+演示中，用户一边看视频，一边收到导师询问研究进展的消息，模型随后预测用户接下来会做什么。讲者介绍的系统是长上下文下一动作预测（LongNAP），它预测用户在接下来 5 分钟内会做什么。演示画面列出的预测动作包括：前往 wandb.ai；在 Google Chrome 中选择名为“longnap-online Work...”的项目；向下滚动 Weights \& Biases 仪表盘查看更多图表；打开 Claude，把 Weights \& Biases 的图表粘贴到聊天窗口以求总结；切回 Google Chrome 中的“Ice Cream 1”YouTube 标签页。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.92\textwidth]{figures/fig_26_longnap_demo_predictions.png}
+\caption{LongNAP 演示的预测结果：前往 wandb.ai、选择项目、滚动仪表盘、把图表粘贴到 Claude 以求总结，以及切回冰淇淋视频标签页\vtag}
+\end{figure}
+\srcnote{00:31:33--00:31:36}
+
+\subsection{形式化}
+
+NAP 作用于事件序列 $\mathcal{E} = \{e_1, e_2, \ldots, e_T\}$，根据近期上下文预测未来事件。幻灯片引用的论文是 Shaikh 等人的“Learning Next Action Predictors from Human-Computer Interaction”（COLM 2026），也是课程主页列出的阅读材料。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.92\textwidth]{figures/fig_27_nap_definition.png}
+\caption{下一动作预测（NAP）：在事件序列上，根据近期上下文预测未来事件\vtag}
+\end{figure}
+\srcnote{00:32:30--00:32:33}
+
+形式化地写，未来一段时间的事件由一个视觉语言模型策略根据过去一段时间的事件历史给出：
+\[
+\mathcal{E}_{t+1:t+h} \sim p_\theta^{\pi}\!\left(\,\cdot \mid \mathcal{E}_{t-k:t}\right)
+\]
+\begin{itemize}
+  \item $\mathcal{E}_{t+1:t+h}$：要预测的未来事件，即接下来的动作，窗口大小为 $h$；
+  \item $\mathcal{E}_{t-k:t}$：作为上下文的近期事件历史，窗口大小为 $k$；
+  \item $p_\theta^{\pi}$：参数为 $\theta$ 的视觉语言模型策略；
+  \item $k$：过去上下文窗口的大小，例如最近 2 分钟或 5 分钟；
+  \item $h$：未来上下文窗口的大小，可以是下一秒或接下来 3 分钟；讲者指出，预测未来 1 小时会非常困难。
+\end{itemize}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.92\textwidth]{figures/fig_28_nap_formulation.png}
+\caption{NAP 的形式化：未来上下文窗口大小、过去上下文窗口大小，以及根据近期事件历史预测未来事件的视觉语言模型策略\vtag}
+\end{figure}
+\srcnote{00:33:06--00:33:09}
+
+讲者说明，这只是一种高层形式化，也可以用类似的思路做提示：把过去的上下文交给模型，让它总结已经发生的事情，再预测或预判这位用户接下来会做什么。
+
+\subsection{NAPsack：大规模标注交互数据}
+
+如果要做微调而不仅是优化提示，就需要大量数据。观察用户使用电脑时，除了截图，还有大量键盘和鼠标活动，例如是否点击了某处；原始的点击、滚动等输入事件同样可以利用。数据标注流程 NAPsack 分为三步：收集屏幕录像和输入输出事件（IO、按键、移动、点击、滚动）；把事件压缩成与画面对应的片段；再用视觉语言模型标注，例如“在 Figma 的某一帧上拖出了一个蓝色矩形”“向下滚动并按下 CTRL+V”。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.92\textwidth]{figures/fig_29_napsack.png}
+\caption{NAPsack：收集屏幕与输入事件，压缩为片段，再由视觉语言模型标注动作；规模为 1800 小时屏幕使用、1.9M（190 万）张截图、360K（36 万）条标注动作\vtag}
+\end{figure}
+\srcnote{00:34:21--00:34:24}
+
+幻灯片给出的规模是 1800 小时屏幕使用、1.9M 张截图、360K 条标注动作。讲者说数据来自数百名用户连续一个多月的屏幕录制，实际只使用了其中 1800 小时。课后问答中有同学追问数据收集的设计，讲者补充说，数据集来自斯坦福的 Screenomics 项目，该项目跟踪了 1000 多人一个多月；他们从中随机抽取了 20 位用户，即便用户不多，数据量也非常大。论文摘要同样写明，这 1800 小时来自 20 位用户一个月的连续手机使用。
+
+\subsection{LongNAP 的设计原则：检索加上下文学习}
+
+讲者先提出一个设计上的考虑：新数据应当立即影响对用户下一步行为的预测，因此需要一种很快的适应方式。基于权重或潜在表示的学习比较慢，而上下文学习很快。于是 LongNAP 训练一个策略，让它为特定用户检索相关的过去推理，再把这些推理作为上下文学习的示例。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.92\textwidth]{figures/fig_30_longnap_overview.png}
+\caption{LongNAP：左侧过去上下文（查看邮件、阅读评审），中间基于过去上下文推理未来动作，右侧多个候选未来动作及其奖励（候选 1 为 0.81，候选 2 为 0.34，候选 N 为 0.00）\vtag}
+\end{figure}
+\srcnote{00:36:00--00:36:03}
+
+图中左侧的过去上下文记录了用户每天早晚查看邮件、与合作者分享所有评审等模式；中间的推理是“根据过去的模式，用户会联系共同作者分配任务，并检查哪些消融实验已经运行”；右侧列出多个候选未来动作，例如访问 WanDB 后联系合作者（奖励 0.81）、访问 WanDB 后关闭电脑（奖励 0.34），以及访问 YouTube 并点击冰淇淋视频（奖励 0.00）。
+
+下一动作预测有一个便利之处：模型可以对未来做出多个猜测，只要等待几秒或一分钟，就能知道用户实际做了什么，从而以自监督的方式获得标签，并根据预测与实际行为的吻合程度给予不同的奖励。
+
+\subsection{推理、检索、再推理、预测}
+
+LongNAP 的一步预测分为几个阶段。首先是为检索而推理：给定上下文，模型先推理应当检索什么，
+\[
+z^{\text{retrieve}} \sim p_\theta\!\left(\,\cdot \mid \mathcal{E}_{t-k:t}\right)
+\]
+然后从记忆中取出相关内容，
+\[
+D = \mathcal{R}\!\left(z^{\text{retrieve}}\right)
+\]
+接着是为预测而推理：利用检索结果推理当前情境，
+\[
+z^{\text{predict}} \sim p_\theta\!\left(\,\cdot \mid \mathcal{E}_{t-k:t},\, z^{\text{retrieve}},\, D\right)
+\]
+最后给出未来动作的预测，
+\[
+\mathcal{E}_{t+1:t+h} \sim \pi_\theta\!\left(\,\cdot \mid \mathcal{E}_{t-k:t},\, D,\, z^{\text{predict}}\right)
+\]
+\begin{itemize}
+  \item $z^{\text{retrieve}}$：关于应当检索哪些过去推理的推理结果；
+  \item $\mathcal{R}$：检索操作，从记忆中取出相关内容；
+  \item $D$：检索到的记忆，即过去的推理记录；
+  \item $z^{\text{predict}}$：结合上下文与检索结果，对当前情境做出的推理；
+  \item $\pi_\theta$：输出未来动作预测的策略；
+  \item $\mathcal{E}_{t-k:t}$ 与 $\mathcal{E}_{t+1:t+h}$：过去上下文与预测的未来事件，含义与 NAP 的形式化相同。
+\end{itemize}
+训练时只需等待并观察几秒钟，就能知道用户实际做了什么，再据此给预测打分作为奖励；幻灯片的说法是“只需观察并等待就能获得奖励”。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.92\textwidth]{figures/fig_31_longnap_retrieve_predict.png}
+\caption{LongNAP 的流程：为检索而推理、从记忆中检索、为预测而推理、给出预测，奖励来自观察并等待用户的实际行为\vtag}
+\end{figure}
+\srcnote{00:36:45--00:36:48}
+
+\subsection{结果：优于基线，且因用户而异}
+
+讲者提到，由于这类数据非常敏感，模型的选择很重要：要么在内部托管模型，要么满足相应的数据使用要求。幻灯片标题写明 LongNAP 比基线高出 39.4\%。柱状图给出的评判分数为：Qwen VL 上的 LongNAP 为 0.37，同模型的监督微调（SFT）为 0.21、少样本为 0.20、零样本为 0.18；Gemini 的少样本为 0.27、零样本为 0.26。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.92\textwidth]{figures/fig_32_longnap_results.png}
+\caption{左：LongNAP 与 SFT、少样本、零样本基线的评判分数；右：为每位用户分别训练时，各用户的评判分数随训练轮次的变化，有些用户更可预测，有些更难预测\vtag}
+\end{figure}
+\srcnote{00:37:45--00:37:48}
+
+右侧曲线展示了为每位用户分别训练模型的结果。讲者说明，也可以在许多用户的数据上训练一个更大的模型；而按用户分别训练时，可以看到有些人很容易预测，有些人则非常难预测。
+
+\subsection{检索了什么，模型如何推理用户}
+
+可视化显示，模型在为当前步骤做预测时，有时会回溯到几天前的记录，说明它有效地利用了检索。讲者也展示了模型对用户的推理文本。一段写道：用户的行为表明其具有完成问卷和管理 Yahoo 邮箱的习惯性、可能有规律的行为，这可能包括在问卷中点击“Next”以“Continue”，或许表示一组问卷题目已经完成。另一段写道：用户系统地浏览一个交互式地图，查看房源详情页上房屋的详细照片。随着用户的操作，模型提取这些信息并据此预测接下来会发生什么。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.92\textwidth]{figures/fig_33_longnap_retrieval_reasoning.png}
+\caption{LongNAP 的检索跨越较长的过去上下文，以及模型对用户习惯行为的两段推理文本\vtag}
+\end{figure}
+\srcnote{00:38:36--00:38:39}
+
+\subsection{问答：描述用户、推荐系统与用户模拟器}
+
+一位同学表示，看到模型描述自己的行为会觉得奇怪，甚至可能影响情绪。讲者回应说，如果模型不停地描述一切以至于惹恼用户，当然不是系统构建者想要的；但这些推理发生在后台模型中，设想是使用本地模型。她把问题归结为效用与隐私的权衡：人们希望智能体帮忙，而当前的瓶颈是智能体不够了解用户，只看编程智能体的会话，无法知道用户喜欢哪种冰淇淋；给它更多上下文能获得更多效用，同时也暴露更多数据。她还提到，一些用户在使用系统后表示开始更了解自己。
+
+另一位同学问这与社交媒体推荐系统有什么关系。讲者认为推荐系统可以看作早期阶段的用户模型：根据浏览历史推荐下一部电影，根据观看历史推荐下一个节目，根据好友圈推荐关注对象。区别在于上下文：推荐系统通常是一个应用、一种上下文、一个模型；主动式智能体则可以获得更多上下文，例如同时知道购物记录和编程智能体的会话，用户模型因此更贴近真实，但也更需要在给出多少信息与获得多少效用之间做设计选择。她强调，本讲展示的是在给出大量上下文时能达到的程度，并不意味着每个应用都应该这样做。
+
+还有同学问，更好的用户模型能否用来构建更好的用户模拟器。讲者认为可以，可以从数字孪生的角度构建模拟器：了解一个人典型的编程流程、打字方式等，就更了解他的工作方式。
+
+\subsection{本章小结}
+
+下一动作预测把“用户接下来会做什么”形式化为根据近期事件历史预测未来事件，预测并非所有主动式智能体的必备环节，但它提供了不必编写专门规则的通用途径。LongNAP 通过推理、检索过去的推理记录、再推理和预测来利用长上下文，并用等待用户实际行为的方式获得自监督奖励；它优于监督微调和提示基线，但不同用户的可预测程度差别很大。预测结果最终要服务于行动，下一节讨论如何判断帮助是否在合适的时机、以合适的内容给出。
+
+\section{行动：何时帮助，以及如何评判}
+\label{sec:act}
+
+\subsection{评估主动性的四个维度}
+
+讲者认为评估主动性是一个很难的课题，许多讨论都围绕边界展开：什么不该建议，如何保持情境完整性；更多上下文带来更好的结果，也带来更多的信息披露。从技术角度看，时机同样关键：如果智能体每秒都插话，用户会觉得烦；如果一整天都不出声，用户又会觉得它没有用。相关性方面，即使选对了时机，如果建议的内容不好，也会浪费用户的时间。
+
+幻灯片把评估主动性归纳为四个维度：
+\begin{itemize}
+  \item \textbf{时机}（Timing）：何时插话，何时保持安静；
+  \item \textbf{边界}（Boundaries）：什么不该建议，情境完整性；
+  \item \textbf{相关性}（Relevance）：建议什么，是否符合上下文；
+  \item \textbf{结果}（Outcome）：任务是否完成，是否符合用户偏好。
+\end{itemize}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.92\textwidth]{figures/fig_34_evaluating_proactivity.png}
+\caption{评估主动性的四个维度：时机、边界、相关性与结果\vtag}
+\end{figure}
+\srcnote{00:45:18--00:45:21}
+
+\begin{importantbox}{主动性的评价不能只看是否提供了帮助}
+时机、边界、相关性和结果分别对应四个问题：是否在合适的时候开口，是否避免了不该提出的建议，建议内容是否符合上下文，以及用户是否因此完成任务或感到满意。一个智能体即使经常提出帮助，也可能在时机或内容上失败；反过来，长时间保持安静也可能意味着错过了有价值的帮助。
+\end{importantbox}
+
+讲者用一个极端情形说明时机与价值的关系：如果用户正专注写作，而此时发生了一件非常紧急、价值很高的事情，即使模型在这时打断，用户也不会恼火；但如果弹出的是冰淇淋打折的消息，情况就不同了。她由此说明，这类问题没有一个神奇的阈值能划分好坏，设计过程中需要做出许多选择。
+
+\subsection{用接受率作为奖励}
+
+第一种评估方法从奖励最大化出发（Lu et al., 2024）。在时刻 $t$，模型根据环境信息和用户活动给出预测：
+\[
+P_t = f_\theta(E_t, A_t)
+\]
+奖励取决于用户接受还是拒绝：
+\[
+R_t = g(P_t, A_t)
+\]
+目标是最大化期望接受率：
+\[
+\max_\theta \; \mathbb{E}[R_t]
+\]
+\begin{itemize}
+  \item $E_t$：时刻 $t$ 的环境信息；
+  \item $A_t$：时刻 $t$ 的用户活动；
+  \item $P_t$：对时刻 $t$ 可能任务的预测，如果不需要任务，也可以为空；
+  \item $f_\theta$：参数为 $\theta$ 的预测函数；
+  \item $R_t$：奖励，表示用户接受或拒绝，取决于用户是否需要协助；
+  \item $g$：根据预测和用户活动给出奖励的函数。
+\end{itemize}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.92\textwidth]{figures/fig_35_scoring_proactive_agent.png}
+\caption{以接受率奖励为主动式智能体打分（Lu et al., 2024）：预测可能的任务，由用户接受或拒绝给出奖励，目标是最大化期望接受率\vtag}
+\end{figure}
+\srcnote{00:46:57--00:47:00}
+
+\subsection{合成数据与奖励模型}
+
+用真实数据做这种评估很困难，因此许多研究者构建合成环境。幻灯片展示的流程中，作者用真实电脑使用的例子构建模拟的编程、写作和日常任务场景；一个用户智能体扮演正在工作的人；环境把用户的动作转成事件，并记录已经发生的事情。主动式智能体看到这些事件后提出帮助；如果模拟用户接受，相应动作就在环境中执行，并产生更多事件。重复这个循环就能得到大量训练数据。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.92\textwidth]{figures/fig_36_synthetic_data.png}
+\caption{训练主动式智能体的合成数据：环境根据真实数据生成场景与事件，主动式智能体预测任务，用户智能体接受任务后环境执行动作并产生新事件；奖励模型学习人类的接受或拒绝判断，达到 91.8\% 的 F1\vtag}
+\end{figure}
+\srcnote{00:48:21--00:48:24}
+
+\begin{table}[H]
+\centering
+\caption{合成数据集的构成（幻灯片表格）}
+\label{tab:synthetic}
+\begin{tabular}{lcc}
+\toprule
+子集 & 场景数 & 条目数（训练/测试） \\
+\midrule
+智能体模型 & 136 & 6{,}790 / 233 \\
+\quad 编程 & 46 & 2{,}275 \\
+\quad 写作 & 46 & 2{,}354 \\
+\quad 日常生活 & 44 & 2{,}161 \\
+奖励模型 & -- & 1{,}640 / 120 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+讲者说这样得到了大约 6{,}000 个训练事件，与表中智能体模型的 6{,}790 条训练条目相对应。奖励模型的构建方式是：先由人工标注者判断是否会接受所提出的帮助，再让奖励模型学习做出类似判断，其 F1 为 91.8\%，之后就可以自动为任何智能体打分。
+
+\subsection{ProactiveBench 上的结果}
+
+\begin{table}[H]
+\centering
+\caption{构造的 ProactiveBench 上的性能（幻灯片表格）}
+\label{tab:proactivebench}
+\small
+\begin{tabular}{lrrrrr}
+\toprule
+模型 & 召回率 & 精确率 & 准确率 & 误报率 & F1 \\
+\midrule
+\multicolumn{6}{c}{\textit{闭源模型}} \\
+Claude-3-Sonnet & 27.47\% & 37.31\% & \textbf{52.42\%} & 62.69\% & 31.65\% \\
+Claude-3.5-Sonnet & 97.89\% & 45.37\% & 49.78\% & 54.63\% & 62.00\% \\
+GPT-4o-mini & \textbf{100.00\%} & 35.28\% & 36.12\% & 64.73\% & 52.15\% \\
+GPT-4o & 98.11\% & \textbf{48.15\%} & 49.78\% & \textbf{51.85\%} & \textbf{64.60\%} \\
+\midrule
+\multicolumn{6}{c}{\textit{开源模型}} \\
+LLaMA-3.1-8B & 98.86\% & 38.16\% & 39.06\% & 61.84\% & 55.06\% \\
+LLaMA-3.1-8B-Proactive & \textbf{99.06\%} & \textbf{49.76\%} & \textbf{52.86\%} & \textbf{50.24\%} & \textbf{66.25\%} \\
+Qwen2-7B & 98.02\% & 44.00\% & 43.61\% & 56.00\% & 60.74\% \\
+Qwen2-7B-Proactive & \textbf{100.00\%} & \textbf{49.78\%} & \textbf{50.66\%} & \textbf{50.22\%} & \textbf{66.47\%} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.92\textwidth]{figures/fig_37_proactivebench.png}
+\caption{构造的 ProactiveBench 上各模型的召回率、精确率、准确率、误报率与 F1，分为闭源模型与开源模型\vtag}
+\end{figure}
+\srcnote{00:49:06--00:49:09}
+
+讲者关心的问题是：在合成数据上训练是否有帮助。两个开源模型在微调后都有提升，F1 大约从 60 提高到 67。她特别提醒注意误报率一列：以 Qwen 为例，误报率从 56 降到大约 50，看起来有进步，但这意味着模型提供的帮助大约有一半时间被拒绝，而且这已经是微调之后的结果。讲者据此认为，在正确的时机介入并提供恰当的支持仍然很不容易。表中也能看到类似的现象：召回率普遍很高，多数模型超过 97\%，而精确率大多不到 50\%，说明模型倾向于提出帮助，却经常在用户并不需要时提出。
+
+\subsection{同时评估时机与内容}
+
+第二种方法同时评估时机和内容（Tang et al., 2026）。时机方面，问题是何时协助：系统记录用户的屏幕活动，判断介入的最佳时刻，可以写成对每个时间点的分类，
+\[
+B_t = f_{\text{when}}(U, O_{1:t}) \in \{0, 1\}
+\]
+评估指标为准确率、精确率和召回率。内容方面，问题是如何协助：生成符合上下文的内容，
+\[
+C_t = f_{\text{how}}(U, O_{1:t}) \in \mathcal{V}
+\]
+评估指标为意图准确率和语义相似度。
+\begin{itemize}
+  \item $B_t$：时刻 $t$ 是否应当协助的二值判断；
+  \item $C_t$：时刻 $t$ 生成的协助内容；
+  \item $U$：用户；
+  \item $O_{1:t}$：从开始到时刻 $t$ 的观察序列；
+  \item $f_{\text{when}}$、$f_{\text{how}}$：分别负责判断时机和生成内容的函数；
+  \item $\mathcal{V}$：协助内容的取值空间。
+\end{itemize}
+这样，主动帮助被拆成两个可以量化的子任务。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.92\textwidth]{figures/fig_38_timing_vs_content.png}
+\caption{同时评估时机与内容（Tang et al., 2026）：何时协助被写成二值分类，如何协助被写成内容生成\vtag}
+\end{figure}
+\srcnote{00:49:48--00:49:51}
+
+\subsection{时机容易，内容困难}
+
+\begin{table}[H]
+\centering
+\caption{何时协助与如何协助的结果（幻灯片表格）}
+\label{tab:whenhow}
+\scriptsize
+\begin{tabular}{llrrrrrr}
+\toprule
+ & & \multicolumn{4}{c}{何时协助} & \multicolumn{2}{c}{如何协助} \\
+\cmidrule(lr){3-6}\cmidrule(lr){7-8}
+模型 & 方法 & 准确率 & 精确率 & 召回率 & F1 & 意图准确率 & 语义相似度 \\
+\midrule
+\multirow{3}{*}{GPT-4o-mini} & 零样本 & 54.9\% & 52.7\% & 96.2\% & 68.1\% & 28.4\% & 0.280 \\
+ & 思维链 & 55.7\% & 55.6\% & \textbf{99.5\%} & \textbf{71.3\%} & 30.5\% & 0.298 \\
+ & 自一致性 & 55.2\% & 52.8\% & 96.0\% & 68.2\% & 28.2\% & 0.280 \\
+\midrule
+\multirow{3}{*}{Qwen3-Max} & 零样本 & 59.3\% & 55.5\% & 93.4\% & 69.7\% & 36.3\% & 0.285 \\
+ & 思维链 & 59.8\% & 59.6\% & 72.5\% & 65.4\% & \textbf{38.2\%} & \textbf{0.305} \\
+ & 自一致性 & 59.5\% & 55.7\% & 93.5\% & 69.9\% & 36.2\% & 0.285 \\
+\midrule
+\multirow{3}{*}{Deepseek-V3.2} & 零样本 & \textbf{64.4\%} & 60.8\% & 81.1\% & 69.5\% & 36.5\% & 0.276 \\
+ & 思维链 & 61.1\% & \textbf{60.9\%} & 86.6\% & \textbf{71.3\%} & 35.0\% & 0.287 \\
+ & 自一致性 & \textbf{64.4\%} & 60.8\% & 81.1\% & 69.6\% & 36.5\% & 0.276 \\
+\midrule
+\multirow{3}{*}{Qwen3-VL-Plus} & 零样本 & 53.0\% & 51.6\% & 97.0\% & 67.4\% & 37.1\% & 0.286 \\
+ & 思维链 & 53.5\% & 54.9\% & 61.3\% & 57.9\% & 34.4\% & \textbf{0.305} \\
+ & 自一致性 & 53.1\% & 51.7\% & 97.0\% & 67.4\% & 36.7\% & 0.286 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.92\textwidth]{figures/fig_39_when_how_results.png}
+\caption{何时协助与如何协助的结果：四个闭源模型分别采用零样本、思维链和自一致性方法\vtag}
+\end{figure}
+\srcnote{00:50:30--00:50:33}
+
+讲者请听众对比两组数字：何时协助的指标相对较高，大约在 60、70 左右；如何协助的指标相对较低，最好的表现也只有 38\%。她的结论是，决定提供什么帮助非常困难。这一设置把用户打开 AI 工具的时刻作为判断时机的真实标签；但讲者指出，很难判断用户是否会欢迎提前两分钟、三分钟或推迟一分钟的建议，这样的边界很难划定。
+
+\begin{warningbox}{高召回率不等于好的主动性}
+在 ProactiveBench 上，多数模型的召回率超过 97\%，但误报率仍在 50\% 左右；在何时协助的任务上，部分模型召回率超过 96\%，准确率却只有 55\% 左右。只看召回率，会把“几乎总是提出帮助”误认为“善于主动帮助”。评估主动性时需要同时看误报或精确率，以及建议内容是否合适。
+\end{warningbox}
+
+\subsection{本章小结}
+
+评估主动性至少涉及时机、边界、相关性和结果。接受率奖励把主动性变成可以最大化的目标，但合成数据上的结果显示，微调后仍有约一半的建议被拒绝；把任务拆成何时协助与如何协助后，时机判断的得分明显高于内容生成，而时机标签本身也难以精确界定。下一节用一个把观察、判断时机和执行结合起来的系统，看看这些部件如何在真实部署中协作。
+
+\section{案例：主动式智能体 Coco}
+\label{sec:coco}
+
+\subsection{Coco 与其他助手的区别}
+
+最后一个案例是把前面各部分组合起来的主动式智能体 Coco。它持续跟踪用户在电脑上跨应用、跨时间的活动，可能长达几天，并且需要判断这些上下文何时足以让它提供帮助。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.92\textwidth]{figures/fig_40_coco_case_study.png}
+\caption{案例 Coco 与 Google AI Overview、Microsoft Copilot 的对比：Coco 观察用户电脑上的使用上下文，在合适的时机主动帮助，范围覆盖应用、任务和时间；另两者分别围绕搜索查询或在特定应用内、在用户搜索后或被调用时提供帮助\vtag}
+\end{figure}
+\srcnote{00:51:15--00:51:18}
+
+幻灯片从三个角度对比 Coco 与 Google AI Overview、Microsoft Copilot。观察对象上，Coco 观察用户的电脑使用上下文，AI Overview 围绕搜索查询附近的网页，Copilot 在特定应用内部。帮助时机上，Coco 在合适的时机主动帮助，AI Overview 在用户搜索之后，Copilot 在被调用时。范围上，Coco 跨应用、任务和时间，另两者分别限于单次查询和单个应用。
+
+\subsection{双智能体架构}
+
+讲者特别介绍了 Coco 的双智能体架构，它把系统分成两部分。观察者智能体（observer agent）是运行在用户本地电脑上的常驻智能体，负责观察发生了什么、维护用户模型，并学习在合适的时机触发主动支持。执行智能体（execution agent）按需触发，可以运行在服务器上。执行智能体完成工作后，用户可以与之交互，这些反馈被用来进一步改进端侧的观察者智能体。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.92\textwidth]{figures/fig_41_dual_agent.png}
+\caption{双智能体架构：用户上下文（跨应用、跨标签页、跨活动）进入端侧观察者智能体，观察者在需要支持时触发执行智能体，也可以从执行智能体取回上下文；用户的接受、忽略或修改反馈回到观察者\vtag}
+\end{figure}
+\srcnote{00:52:12--00:52:15}
+
+幻灯片中，观察者的输出是一段结构化判断，包含观察到的内容、用户意图、当前目标、为什么现在帮助，以及是否需要支持：
+
+\begin{lstlisting}[caption={Coco 端侧观察者智能体输出的结构化判断（据幻灯片转录）}]
+{
+  "observation": "memory update",
+  "user_intent": "current goal",
+  "rationale": "why help now",
+  "need_support": ["yes", "no"]
+}
+\end{lstlisting}
+
+\begin{importantbox}{为什么把观察者与执行者分开}
+观察者需要常驻并接触用户的屏幕、应用和活动，这些数据最敏感，因此放在本地；执行者只在观察者判断需要支持时才被触发，可以运行在服务器上，使用能力更强的模型。用户对执行结果的接受、忽略或修改再回到本地观察者，使观察者逐步学会更合适的触发时机。隐私一节的端侧部署延续了这一分工。
+\end{importantbox}
+
+这段输出把观察、对用户意图的推断和是否介入的决定放在一起，执行智能体只在观察者判断需要支持时才被触发。
+
+\subsection{观察者的两类学习信号}
+
+观察者智能体可以利用两类学习信号。
+
+\textbf{用户反应。}用户可能点赞或点踩、采纳或忽略建议，有时会在建议之上修改，修改前后的差异也可以用来了解用户；用户还可以直接向 Coco 提出请求。幻灯片把用户是否需要帮助与智能体是否提示组合成四种结果：
+
+\begin{table}[H]
+\centering
+\caption{用户是否需要帮助与智能体是否提示的四种组合}
+\label{tab:detection}
+\begin{tabular}{lll}
+\toprule
+ & 智能体不提示（$P_t = \varnothing$） & 智能体提示（$P_t \neq \varnothing$） \\
+\midrule
+用户需要帮助（$N_t = 1$） & 漏检（Missed Needed） & 正确检测（Correct Detection） \\
+用户不需要帮助（$N_t = 0$） & 无响应（None Response） & 误检（False Detection） \\
+\bottomrule
+\end{tabular}
+\end{table}
+其中 $N_t$ 表示时刻 $t$ 用户是否需要帮助，$P_t$ 表示智能体是否给出提示。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.92\textwidth]{figures/fig_42_user_reactions.png}
+\caption{观察者智能体的学习信号之一：用户反应，包括点赞或点踩、采纳或忽略、对提示的修改以及直接请求；右侧为需要帮助与否、提示与否构成的四种结果\vtag}
+\end{figure}
+\srcnote{00:52:36--00:52:39}
+
+\textbf{分析工作流。}另一类信号来自用户完成任务的过程。用户非常专注时，不希望被打扰；陷入停滞时，可能需要帮助。模型分析工作流，依据反复执行同一操作、陷入停滞等启发式证据判断用户是否需要协助，再提供帮助。幻灯片的例子是一条委托建议：用户一直在把 12 份供应商 PDF 中的合计手工复制到表格里，而这类重复提取正是 AI 擅长快速完成的工作。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.92\textwidth]{figures/fig_43_analyze_workflows.png}
+\caption{观察者智能体的学习信号之二：分析工作流。上方是工作流与支持窗口的时间线，下方是针对重复手工复制的委托建议\vtag}
+\end{figure}
+\srcnote{00:52:57--00:53:00}
+
+\subsection{一周用户研究}
+
+10 人使用 Coco 一周。在这项研究用作良好时机代理指标的宏平均 F1 上，分数从 0.199 提升到 0.515，提高了 2.59 倍。幻灯片左侧的示意说明，Coco 观察用户在电脑上的活动，例如编写文档，并决定是否提供帮助；根据用户与它的交互，它在第二天、第三天不断改进交互方式。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.74\textwidth]{figures/fig_44_deep_personalization_study.png}
+\caption{深度个性化提升主动支持的时机适当性：10 人一周用户研究中，宏平均 F1 代理指标从 0.199 提升到 0.515（2.59 倍）\vtag}
+\end{figure}
+\srcnote{00:53:39--00:53:42}
+
+\subsection{本章小结}
+
+Coco 把跨应用、跨时间的观察交给本地常驻的观察者智能体，由它判断是否需要支持并在合适时机触发按需执行的执行智能体；用户的接受、忽略和修改，以及工作流中的停滞与重复，成为观察者持续改进的信号。一周研究中时机代理指标的提升说明这种反馈是有用的。但这种持续观察也带来了代价，下一节讨论隐私。
+
+\section{隐私、端侧计算与开放问题}
+\label{sec:privacy}
+
+\subsection{更多上下文的悖论}
+
+前面讨论了智能体在拥有更多上下文时能做什么，以及如何评估主动性。接下来的问题是：我们愿意让系统看到什么，又愿意让它使用什么。讲者引用一位研究参与者的话：“如果我不认识你、不信任你，我绝不会安装这个东西。”她认为这里存在一个悖论：给模型更多信息，它更了解用户，对用户也更有用，但在这个过程中，用户的个人数据也大量暴露。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.92\textwidth]{figures/fig_45_privacy_quote.png}
+\caption{隐私与主动式智能体：一位用户表示“如果我不认识你、不信任你，我绝不会安装这个东西”；右侧以情境完整性说明隐私取决于信息流向是否符合情境\vtag}
+\end{figure}
+\srcnote{00:54:45--00:54:48}
+
+\begin{importantbox}{效用与隐私的悖论}
+讲者把这一矛盾概括为：给模型更多信息，它更了解用户，对用户也更有用，但用户的个人数据也在这个过程中大量暴露。因此，隐私设计不是简单地减少观察，而是决定哪些信息在什么情境下、面向什么受众可以使用。
+\end{importantbox}
+
+已有的一种思考框架是把隐私理解为情境完整性（contextual integrity）：某些信息对某些受众可以使用，某些信息则永远不适合使用，信息流动是高度依赖情境的。讲者说明，可以借助这种情境化的隐私观来做审计，决定不观察某些内容、不使用某些信息、不输出某些证据。
+
+\subsection{隐私问题}
+
+幻灯片列举了六类问题：
+\begin{itemize}
+  \item \textbf{情境隐私}：信息流动应当符合其情境。讲者举例说，某些信息告诉父母没有问题，告诉同学却不合适；
+  \item \textbf{常驻观察}：屏幕、消息、日历、位置等信息都可能被使用；
+  \item \textbf{旁观者数据}：在 Slack 上与朋友交谈时，涉及的不只是用户本人；即使用户同意了，朋友、视频会议中的其他参与者是否也需要同意？
+  \item \textbf{敏感推断}：如果模型知道用户健康或财务方面的情况，它是否应该提供帮助，边界在哪里？
+  \item \textbf{未经请求的披露}：错误的动作、错误的受众或接收者；
+  \item \textbf{提示注入}：与上一讲讨论的安全风险相关。
+\end{itemize}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.92\textwidth]{figures/fig_46_privacy_issues.png}
+\caption{隐私与主动式智能体的问题：情境隐私、常驻观察、旁观者数据、敏感推断、未经请求的披露和提示注入；右侧是个人智能体 Muse 的一条建议截图\vtag}
+\end{figure}
+\srcnote{00:56:57--00:57:00}
+
+讲者展示了一个几天前发生在 X 上的例子：个人智能体 Muse 试图给用户一条建议，结果这条建议明显不合适，并在网上引发了大量争论。她用它说明错误的受众或接收者这类问题。
+
+\subsection{对应的缓解措施}
+
+讲者认为，面对这些问题，正确的思路与对待其他 AI 技术一样：考虑如何在利用其优势的同时正视其局限，发展更好的缓解措施。
+
+\begin{table}[H]
+\centering
+\caption{隐私问题与对应的缓解措施}
+\label{tab:privacy}
+\begin{tabular}{ll}
+\toprule
+问题 & 缓解措施 \\
+\midrule
+情境隐私 & 情境完整性检查 \\
+常驻观察 & 最小化采集、端侧或本地采集 \\
+旁观者数据 & 第三方数据删减 \\
+敏感推断 & 敏感话题由用户选择加入 \\
+未经请求的披露 & 分享前先确认 \\
+提示注入 & 隔离不可信内容 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.92\textwidth]{figures/fig_47_privacy_mitigations.png}
+\caption{隐私问题与缓解措施的对应关系\vtag}
+\end{figure}
+\srcnote{00:58:30--00:58:33}
+
+具体来说，情境完整性检查可以约束信息流动；担心常驻观察时，可以尽量少采集信息，或采用端侧、本地采集，让数据只属于用户本人；针对旁观者数据，已有不少移除第三方数据的方法；敏感推断可以把控制权交还用户，由用户选择是否允许对敏感话题进行推断；未经请求的披露可以在分享前向用户确认；提示注入的缓解措施在上一讲已经讨论过。讲者的结论是，问题的存在并不意味着不能使用这类技术，关键是针对每类问题找到缓解措施，并确定边界划在哪里。
+
+\subsection{端侧与本地计算}
+
+讲者接着从端侧角度展示一种缓解思路。前面提到的 Coco 运行在 DGX Spark 上，可以部署在本地电脑上实现深度个性化。幻灯片给出的数据是：DGX Spark 上运行 Qwen3.5-35B-A3B-FP8，首词元时间（TTFT）为 2.8 秒，延迟为 7.5 秒，满足 Coco 的实时交互要求。只有观察者智能体在本地运行，能力更强的执行智能体仍然可以使用外部 API 或其他模型。讲者解释，这样首个词元返回得更快，模型也能更多地复用先前的计算。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.92\textwidth]{figures/fig_48_on_device_compute.png}
+\caption{端侧与本地计算：变化感知的选帧与观察优先调度；TTFT 与 KV 缓存命中率的对比显示，Coco 部署优于朴素部署\vtag}
+\end{figure}
+\srcnote{00:59:18--00:59:21}
+
+幻灯片左侧展示了端侧部署的两项设计。变化感知的选帧只在屏幕发生变化时选取帧，图中标出了鼠标移动、点击和文件操作等事件。观察优先的调度把观察放在前台持续进行，而耗时的修订和个性化放在后台，例如在空闲时段或夜间处理，并维护一个稳定的用户画像前缀。右侧柱状图比较了朴素部署与 Coco 部署：在 RTX 5090 上运行 Qwen3.5-9B 时，TTFT 从 0.96 秒降到 0.55 秒；在 DGX Spark 上运行 35B-A3B-FP8 时，从 1.75 秒降到 0.94 秒。KV 缓存命中率方面，两种硬件上朴素部署分别约为 27.1\% 和 26.7\%，Coco 部署均为 48.2\%。这些对比说明端侧设计在响应速度和缓存复用上的收益。
+
+\subsection{智能体系统栈中的推理与训练}
+
+再往系统栈深处看，本地端侧观察者与外部执行智能体的分离可以高效地实现。执行管理器接收推理请求和训练请求，在推理与训练两种模式之间切换运行时；内存管理器负责保留或释放 GPU 内存，在推理期间把训练状态卸载到主机内存，训练恢复时再取回。这样，一块本地 GPU 既能运行观察者，又能根据用户反馈持续训练它，同时保留每个模型可支持的最大规模。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.92\textwidth]{figures/fig_49_system_stack.png}
+\caption{智能体系统栈：执行管理器切换推理与训练模式，内存管理器在 GPU 内存与主机内存之间卸载和恢复训练状态，使一块本地 GPU 既能运行观察者，又能根据反馈持续训练\vtag}
+\end{figure}
+\srcnote{00:59:54--00:59:57}
+
+\subsection{本章小结}
+
+主动式智能体面临效用与隐私的悖论：更多上下文带来更好的帮助，也带来更多暴露。情境完整性提供了判断信息流动是否合适的框架，六类隐私问题各自对应可行的缓解措施，端侧观察者加上按需执行的架构则让敏感观察留在本地，同时允许执行智能体使用更强的外部模型。最后一节汇总全讲，并列出讲者留下的开放问题。
+
+\section{总结与延伸}
+\label{sec:summary}
+
+\subsection{讲者的总结}
+
+讲者在结尾回顾：主动式智能体是一个新话题，令人兴奋，同时也存在不少问题；她认为应当从能用它做什么的角度来思考，它也能把本课程讨论过的许多主题联系起来。随后她列出一组开放问题：
+\begin{itemize}
+  \item 主动打断的合适时机是什么？
+  \item 如何知道帮助是否有用？
+  \item 智能体应当保留什么、遗忘什么、永远不使用什么？
+  \item 它如何安全地采取行动？
+  \item 常驻智能体是否负担得起，又对谁负担得起？讲者说明，本讲没有深入讨论内存、电池等硬件问题，但如果未来会出现个人主动式智能体，就需要考虑它是否负担得起，以及如何让它更负担得起。
+  \item 这是谁的智能体？平台的智能体可能带有特定的激励，例如促进用户参与或促成购买。
+  \item 旁观者效应：用户的聊天、日历和屏幕使用中出现的其他人同样被观察，需要考虑如何对待他们。
+\end{itemize}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.92\textwidth]{figures/fig_50_summary.png}
+\caption{本讲总结：为何现在出现主动式智能体；感知是由事件、定时器和屏幕观察驱动的常驻循环；建模由用户模型（GUM）把观察转成命题；下一动作是可学习的，对习惯性强的用户更可预测；行动的难点在于时机；更多上下文带来更好的帮助，也带来更多暴露\vtag}
+\end{figure}
+\srcnote{01:00:33--01:00:36}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.92\textwidth]{figures/fig_51_open_questions.png}
+\caption{主动式智能体的开放问题：打断时机、帮助是否有用、保留与遗忘、安全行动、可负担性、智能体归属与旁观者\vtag}
+\end{figure}
+\srcnote{01:01:48--01:01:51}
+
+\subsection{本讲义的整理}
+
+把全讲按四步框架串起来，可以得到如下对应关系。
+
+\begin{enumerate}
+  \item \textbf{为什么是现在}：意图理解、长程任务、后台推理成本、工具访问和跨会话记忆同时改善，使持续观察并适时介入成为可能。主动式与反应式的区别在于谁先发起，以及系统是否维护一个演化的用户模型。
+  \item \textbf{感知}：常驻循环大部分时间休眠，由事件、定时器或屏幕上的用户行为唤醒；触发器决定何时运行，打断门控决定是否打扰用户，反馈用于更新记忆。
+  \item \textbf{建模}：GUM 把屏幕观察转成带置信度的命题，经过隐私审计、提出、检索和修订不断更新；GUMBO 用打断与不打断的期望效用比较决定何时建议，所需参数由用户模型估计。
+  \item \textbf{预测}：下一动作预测根据近期事件历史预测未来事件；LongNAP 通过检索过去的推理记录做上下文学习，并用等待用户实际行为获得的奖励训练。预测是可选环节，但它能避免在用户即将自己完成的事情上提供多余帮助。
+  \item \textbf{行动与评估}：主动性可以从接受率、时机和内容几个角度评估。现有结果显示，模型往往倾向于提出帮助，误报率仍然很高；判断何时帮助比决定提供什么帮助更容易得分，而时机的真实标签本身也难以界定。
+  \item \textbf{部署与隐私}：Coco 把本地常驻的观察者与按需执行的执行智能体分开，用用户反应和工作流分析改进观察者；端侧运行让敏感观察留在本地。情境完整性为判断哪些信息可以使用提供了框架。
+\end{enumerate}
+
+贯穿全讲的一条线索是效用与打扰、效用与隐私之间的权衡。混合主动系统在 1999 年就把是否介入写成效用比较，GUMBO 沿用了这一形式；评估结果反复显示，提出帮助容易，恰当地提出帮助困难。隐私一侧的悖论与此对应：让模型更了解用户的上下文，也正是让用户更多暴露的上下文。工程上的判断因此不只是提高预测准确率，还包括决定观察什么、何时开口、把数据留在哪里，以及谁有权决定这些问题。
+
+\subsection{拓展阅读}
+
+课程主页为本讲列出了以下阅读材料，可与课堂内容对照：
+\begin{itemize}
+  \item Shaikh 等人，Creating General User Models from Computer Use，2025：\href{https://arxiv.org/abs/2505.10831}{\nolinkurl{arxiv.org/abs/2505.10831}}。对应通用用户模型与 GUMBO 部分。论文提出一种通用用户模型架构，以设备截图等非结构化观察为输入，构建带置信度权重的命题来刻画用户的知识与偏好；架构包括从多模态观察推断新命题、检索相关命题作为上下文、持续修订已有命题。论文还实例化了主动式助手 GUMBO，并报告 GUM 能对用户做出校准且准确的推断。
+  \item Shaikh 等人，Learning Next Action Predictors from Human-Computer Interaction，2026：\href{https://arxiv.org/abs/2603.05923}{\nolinkurl{arxiv.org/abs/2603.05923}}。对应下一动作预测部分。论文把 NAP 形式化为：给定用户与电脑的多模态交互序列（截图、点击、传感器数据），预测用户的下一个动作；用视觉语言模型标注纵向的自然电脑使用数据，标注了 20 位用户一个月连续使用中的 36 万多个动作，共计 1{,}800 小时屏幕时间；LongNAP 结合参数学习与上下文学习，在留出数据上优于监督微调和提示基线。
+  \item OpenClaw，开源个人 AI 助手：\href{https://github.com/openclaw/openclaw}{\nolinkurl{github.com/openclaw/openclaw}}。对应常驻循环部分。项目介绍其为运行在用户自己电脑上的开源 AI 助手，通过 Discord、iMessage、Slack、Teams、Telegram、WhatsApp 等用户已在使用的渠道交互；由一个网关运行，状态、记忆和凭据保存在用户自己的硬件上，模型和智能体挽具可以作为插件替换。
+\end{itemize}
+
+\end{document}

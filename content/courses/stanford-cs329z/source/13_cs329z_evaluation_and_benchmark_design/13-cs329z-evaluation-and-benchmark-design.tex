@@ -1,0 +1,1212 @@
+\documentclass[a4paper]{article}
+
+% CJK support: prefer ctex, fallback to XeTeX native line breaking
+\IfFileExists{ctex.sty}{
+  \usepackage[fontset=fandol]{ctex}
+}{
+  % Fallback for minimal TeX installs (e.g. MacTeX Basic, TeX Live scheme-basic)
+  % without ctex/xeCJK. Uses XeTeX's built-in CJK line breaking.
+  \usepackage{fontspec}
+  \XeTeXlinebreaklocale "zh"
+  \XeTeXlinebreakskip = 0pt plus 1pt
+  \IfFontExistsTF{Songti SC}{\setmainfont{Songti SC}}{%
+    \IfFontExistsTF{Noto Serif CJK SC}{\setmainfont{Noto Serif CJK SC}}{}%
+  }
+  \IfFontExistsTF{Heiti SC}{\setsansfont{Heiti SC}}{%
+    \IfFontExistsTF{Noto Sans CJK SC}{\setsansfont{Noto Sans CJK SC}}{}%
+  }
+}
+
+% Basic packages
+\usepackage{amsmath, amssymb}
+\usepackage{graphicx}
+\usepackage[margin=2.5cm]{geometry}
+\emergencystretch=3em
+\usepackage[most]{tcolorbox}
+\usepackage{etoolbox}
+\usepackage{listings}
+\usepackage{hyperref}
+\usepackage{booktabs}
+\usepackage{multirow}
+\usepackage{array}
+\usepackage{subcaption}
+\usepackage{float}
+\usepackage{tikz}
+\IfFileExists{pgfplots.sty}{
+    \usepackage{pgfplots}
+    \pgfplotsset{compat=1.18}
+}{}
+
+% ===== Highlight boxes =====
+\newtcolorbox{knowledgebox}[1]{
+    enhanced, colback=blue!5!white, colframe=blue!75!black, colbacktitle=blue!75!black,
+    coltitle=white, fonttitle=\bfseries, title={#1}, attach boxed title to top left={yshift=-2mm, xshift=2mm},
+    boxrule=1pt, sharp corners
+}
+
+\newtcolorbox{importantbox}[1]{
+    enhanced, colback=yellow!10!white, colframe=yellow!80!black, colbacktitle=yellow!80!black,
+    coltitle=black, fonttitle=\bfseries, title={#1}, sharp corners
+}
+
+\newtcolorbox{warningbox}[1]{
+    enhanced, colback=red!5!white, colframe=red!75!black, colbacktitle=red!75!black,
+    coltitle=white, fonttitle=\bfseries, title={#1}, sharp corners
+}
+
+\newtcolorbox{practicebox}[1]{
+    enhanced, colback=black!3!white, colframe=black!75, colbacktitle=black!75,
+    coltitle=white, fonttitle=\bfseries, title={#1}, sharp corners
+}
+
+% ===== Code listings =====
+\lstset{
+    basicstyle=\ttfamily\small,
+    keywordstyle=\color{blue},
+    stringstyle=\color{red!60!black},
+    commentstyle=\color{green!60!black},
+    breaklines=true,
+    frame=single,
+    numbers=left,
+    numberstyle=\tiny\color{gray},
+    captionpos=b,
+    extendedchars=false
+}
+
+% ===== Figure provenance and unit macros =====
+% \vtag goes inside \caption{...}; \srcnote{MM:SS--MM:SS} follows the figure environment.
+\newcommand{\vtag}{\protect\footnotemark}
+\newcommand{\srcnote}[1]{\footnotetext{视频画面时间区间：#1。若为裁剪图，时间区间仍对应原视频画面。}}
+% Units work in text and math mode; never hand-write $^\circ$ or \AA inside \mathrm.
+\newcommand{\degC}{\ensuremath{^{\circ}\mathrm{C}}}
+\newcommand{\um}{\ensuremath{\mu\mathrm{m}}}
+\newcommand{\nm}{\ensuremath{\mathrm{nm}}}
+\newcommand{\angstrom}{\ensuremath{\text{\AA}}}
+
+% ===== Front-page metadata =====
+% Fill these in when generating notes.
+\newcommand{\notetitle}{Stanford CS329Z 第 13 讲：\\[4pt] 评估基础与基准设计（怎样评估 AI 智能体）}
+\newcommand{\notesubtitle}{Engineering AI Agents · John Yang}
+\newcommand{\noteauthors}{lecture-to-notes}
+\newcommand{\notedate}{2026年12月27日}
+\newcommand{\videochannel}{Stanford Online}
+\newcommand{\videopublishdate}{2026 年秋季学期}
+\newcommand{\videoduration}{01:21:11}
+\newcommand{\videourl}{https://www.youtube.com/watch?v=_iVIugwpiUI}
+\newcommand{\videocoverpath}{cover.jpg}
+
+\begin{document}
+
+\begin{titlepage}
+\centering
+{\Large 课程笔记\par}
+\vspace{1.2cm}
+{\huge\bfseries \notetitle\par}
+\ifdefempty{\notesubtitle}{}{
+\vspace{0.3cm}
+{\large \notesubtitle\par}
+}
+\vspace{0.5cm}
+{\large \noteauthors\par}
+\vspace{0.3cm}
+{\large \notedate\par}
+\vspace{1.0cm}
+\includegraphics[width=0.82\textwidth,height=0.40\textheight,keepaspectratio]{\videocoverpath}\par
+\vfill
+\begin{tcolorbox}[width=0.9\textwidth, colback=black!2!white, colframe=black!60, sharp corners]
+\textbf{视频作者/频道}：\videochannel\par
+\textbf{发布日期}：\videopublishdate\par
+\textbf{视频时长}：\videoduration\par
+
+\textbf{视频链接}：\href{\videourl}{\nolinkurl{\videourl}}\par
+\textbf{官方讲义}：\href{https://web.stanford.edu/class/cs329z/slides/lecture13.pdf}{\nolinkurl{web.stanford.edu/class/cs329z/slides/lecture13.pdf}}\par
+\textbf{课程主页}：\href{https://cs329z.stanford.edu/}{\nolinkurl{cs329z.stanford.edu}}
+\end{tcolorbox}
+\end{titlepage}
+
+\tableofcontents
+\newpage
+
+% =====================================================================
+\section{导论：怎样知道智能体系统真的变好了}
+\label{sec:intro}
+
+前两讲讨论了智能体数据：可以在轨迹上做监督微调，也可以在环境中做强化学习，两者都能提升模型表现。本讲由 John Yang 主讲，转向下一个问题：怎样量化和刻画“模型表现变好了”这件事？贯穿全讲的概念是基准（benchmark）。基准并不是语言建模独有的概念，它在机器学习的各个方向都有很长的历史；本讲会进一步考察，什么样的基准才算智能体基准，以及怎样的基准可以称为“好”。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.92\textwidth]{figures/fig_01_roadmap.jpg}
+\caption{本讲路线图：什么是基准、基准为何重要、智能体基准、什么让基准变好，以及什么让分数可信。\vtag}
+\end{figure}
+\srcnote{00:01:24--00:01:36}
+
+幻灯片把本讲分为五部分：什么是基准（约 25 分钟）、基准为何重要（约 5 分钟）、智能体基准（约 25 分钟）、什么让基准变好（约 15 分钟）、什么让分数可信（约 10 分钟）。实际授课中，讲者在“好基准”的检查清单之后就结束了课程，最后一部分“什么让分数可信”没有在课堂上展开。本讲义按官方幻灯片补全这一部分，并在相应位置注明。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.92\textwidth]{figures/fig_02_how_do_we_know.jpg}
+\caption{回顾课程主线：前半部分讨论怎样构建基于语言模型的智能体系统（框架与智能体设计、记忆与多智能体系统），随后讨论怎样训练出更强的智能体能力（优化、智能体数据）；由此引出问题：怎样知道这些改进是否有效？\vtag}
+\end{figure}
+\srcnote{00:02:12--00:02:24}
+
+课程前半部分介绍了许多构建智能体系统的方法，例如 ReAct 模式、记忆机制，以及用 DSPy 等工具优化语言模型周围的系统；之后又讨论了怎样优化系统本身和底层的语言模型。本讲要回答的是：相对于什么来优化？怎样知道这些方法是否有效？讲者指出，连“有效”这个词本身也需要说明：是在哪类任务上表现更好？用什么方式测量？测量的是一种能力，还是一种行为？例如，模型在 GitHub 任务上表现更好，但它是以我们期望的方式解决的，还是靠奖励篡改（reward hacking）通过的？在讲者看来，刻画和量化“有效”与“进步”的含义，正是基准试图回答的更大问题。
+
+\subsection{本章小结}
+
+课程此前回答了怎样构建和训练智能体系统，本讲回答怎样判断这些改进是否有效。“有效”既包括在某类任务上的表现，也包括模型是否以期望的方式完成任务。基准是回答这个问题的主要工具。接下来先回到语言模型评估的起点，看基准是怎样从训练目标一步步发展出来的。
+
+% =====================================================================
+\section{什么是基准：从训练损失到四类评估}
+\label{sec:what}
+
+要理解基准，先要看语言模型最早是怎样被评估的。这一节从预训练的训练目标出发，经过自然语言理解任务和任务集合，最后到达考试、对话、安全与智能体四类基准。
+
+\subsection{训练目标：下一词元预测与交叉熵损失}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.92\textwidth]{figures/fig_03_lm_objective.jpg}
+\caption{语言模型的建模与训练目标：左侧把序列概率分解为逐个词元的条件概率之积，右侧是交叉熵损失。\vtag}
+\end{figure}
+\srcnote{00:03:30--00:03:42}
+
+讲者回顾了第 2 讲“面向构建者的语言模型”中的内容。训练语言模型属于优化某个目标函数、最小化某个损失的范畴：给定一串词元，模型要预测下一个词元的概率，并把预测分布在所有候选词元上归一化。幻灯片把这一点写成序列概率的分解：
+\[
+P(x_{1:T}) = \prod_{t=1}^{T} P(x_t \mid x_{<t})
+\]
+\begin{itemize}
+  \item $x_{1:T}$：长度为 $T$ 的词元序列 $x_1, x_2, \ldots, x_T$；
+  \item $P(x_{1:T})$：整个序列的概率；
+  \item $P(x_t \mid x_{<t})$：在前面所有词元 $x_{<t}$ 已知的条件下，当前位置词元 $x_t$ 的概率。
+\end{itemize}
+
+训练时使用的交叉熵损失衡量模型给正确词元分配的概率有多高：
+\[
+L = -\sum_{i=1}^{|V|} y_i \log(p_i)
+\]
+\begin{itemize}
+  \item $L$：交叉熵损失；
+  \item $|V|$：词表大小，求和遍历词表中的每个候选词元；
+  \item $y_i$：第 $i$ 个候选词元是否为正确答案，是则为 1，否则为 0；
+  \item $p_i$：模型给第 $i$ 个候选词元分配的概率。
+\end{itemize}
+
+讲者说明，本讲不会深入讨论这两个公式，它们只是用来回顾“训练让模型变好”意味着什么。对预训练而言，模型变好首先指它越来越擅长预测下一个词元。这是一个很强的目标，能让模型从大量文本中学到语言的结构；但从实际使用的角度看，预测下一个词元并不直接对应人们熟悉的日常任务。
+
+\subsection{从训练损失到自然语言任务}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.92\textwidth]{figures/fig_04_nl_tasks.jpg}
+\caption{从训练目标走向真实的自然语言任务：词性标注、命名实体识别、垃圾邮件分类、词义消歧等任务早已被语言学家研究，早期语言模型出现后，其中一些被改造为评估基准。\vtag}
+\end{figure}
+\srcnote{00:04:51--00:05:03}
+
+可以只盯着训练，直到损失无法再降低。但讲者接着问：语言模型能不能完成真实世界中的自然语言任务？在语言模型出现之前，语言学和自然语言理解领域已经研究了许多较简单的任务，例如词性标注、命名实体识别，以及判断一封邮件是否为垃圾邮件、根据上下文判断“bat”指动物还是球棒这样的词义消歧。这些任务本身就构成了很早期的基准：它们在下一词元预测之外，追问模型能否理解语言、语法、意图并做出推断。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.92\textwidth]{figures/fig_05_squad.jpg}
+\caption{SQuAD 阅读理解：给出一段维基百科上下文，模型根据段落回答问题，例如“金门大桥是哪一年开通的？”。这类评估可以写成 response = LM(prompt)。\vtag}
+\end{figure}
+\srcnote{00:06:03--00:06:15}
+
+斯坦福问答数据集 SQuAD 是一个具体例子。模型得到一段来自维基百科的上下文和一个开放式问题，例如“金门大桥是哪一年开通的？”，答案就在段落中。讲者把它称为早期基准的一种简单形式。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.92\textwidth]{figures/fig_06_multinli.jpg}
+\caption{MultiNLI：判断前提与假设之间是蕴含、矛盾还是中立，属于三分类的自然语言推理任务。\vtag}
+\end{figure}
+\srcnote{00:06:12--00:06:24}
+
+另一个例子是句子分类，例如 MultiNLI 这样的自然语言推理任务：给定前提和假设，判断两者是蕴含、矛盾还是中立。讲者回顾，在 GPT、BERT 等早期模型出现之前，常见做法是为不同的语言理解问题分别建立基准，研究者通常为某一个或一小部分基准定制解决方案，例如针对自然语言归纳或笑话理解的特定方法。
+
+\subsection{T5：把任务统一为“提示进，回答出”}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.92\textwidth]{figures/fig_07_t5_text_to_text.jpg}
+\caption{T5 把翻译、问答、分类等多种任务统一成文本到文本的形式：模型接收带任务前缀的输入文本，生成输出文本。\vtag}
+\end{figure}
+\srcnote{00:07:54--00:08:06}
+
+讲者把 T5 称为语言理解研究中的一个重要转折。面对种类繁多的语言理解任务，T5 的作者提出，可以把它们都改写成同一种简单形式：给定提示，语言模型生成回答。幻灯片把这种评估形式写成：
+\[
+\text{response} = \mathrm{LM}(\text{prompt})
+\]
+\begin{itemize}
+  \item $\text{prompt}$：交给模型的输入，例如问题、指令或请求；
+  \item $\mathrm{LM}$：语言模型；
+  \item $\text{response}$：模型生成的回答，例如文本、答案选项或类别。
+\end{itemize}
+
+今天看来这似乎理所当然，但在当时，不同任务往往需要不同结构的系统。统一之后，不必再为不同的语言理解任务分别构建专用模型，一个模型就能处理所有任务。讲者指出，这一转变也很快影响了此后语言模型基准的构建方式。
+
+\subsection{大规模任务集合}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.92\textwidth]{figures/fig_08_task_collections.jpg}
+\caption{大规模任务集合把许多自然语言任务打包在一起，用于全面评估语言模型，例如 BIG-bench、SuperGLUE、MMLU、HELM 等。\vtag}
+\end{figure}
+\srcnote{00:09:12--00:09:24}
+
+早期的数据集比较分散：蕴含任务有一批数据，自然语言推理有另一批，词性标注又有一批。随后出现了把许多任务放进同一个集合的做法，例如 MMLU、GLUE 与 SuperGLUE、SQuAD，以及后来的 HELM。这样做的好处是，只需让模型在一个大型基准上运行，就能得到它在许多领域上语言能力的整体画像。讲者提到，这类集合对预训练模型来说是很好的测试套件；他也预告，把多种任务汇集起来的思路后来在智能体基准中再次出现。
+
+\subsection{四类基准：考试、对话、安全与智能体}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.92\textwidth]{figures/fig_09_four_benchmark_types.jpg}
+\caption{随着语言模型能力增强，评估提出了更难的问题，形成四类基准：考试基准、对话基准、安全基准与智能体基准。\vtag}
+\end{figure}
+\srcnote{00:10:33--00:10:45}
+
+随着语言模型能力增强，后续评估提出了更难的任务。幻灯片把它们归纳为四类：
+\begin{itemize}
+  \item \textbf{考试基准}：语言模型能否在人类通常参加的考试中取得好成绩，例如 SAT、AMC 12、AIME、GRE、APhO 和律师资格考试？
+  \item \textbf{对话基准}：语言模型能否很好地回答开放式问题，或者在多轮中保持良好的对话？
+  \item \textbf{安全基准}：语言模型的行为是否安全？它是否拒绝恶意意图的请求，是否遵守用户设定的约束？
+  \item \textbf{智能体基准}：语言模型能否在多轮交互中，通过与数字或真实环境互动来完成任务？
+\end{itemize}
+
+讲者说明，随着指令微调早期被用于对话，对话基准随之出现；安全与对齐则关系到模型是否会做危险的事，例如教人制造生物武器或实施恶意的网络攻击。本讲的重点是智能体基准，但讲者认为回顾前三类仍然有价值：一方面有助于建立整体认识，另一方面，考试类基准中的一些做法后来也被吸收进了智能体基准。
+
+\subsection{本章小结}
+
+语言模型最早的评估来自训练目标本身，即下一词元预测与交叉熵损失，但这并不直接对应日常任务。语言学中已有的自然语言任务被改造为早期基准，T5 又把各种任务统一为“提示进、回答出”的形式，此后出现了汇集大量任务的集合。随着模型变强，评估分化为考试、对话、安全与智能体四类。下一节逐一回顾前三类，看它们各自测量什么、怎样打分。
+
+% =====================================================================
+\section{考试、对话与安全基准}
+\label{sec:nonagent}
+
+这一节回顾三类非智能体的语言模型基准。它们的共同点是模型通常只给出一次回答或一段对话，不需要在环境中多步行动；它们的差异在于测量的对象：考试基准偏向能力，安全基准偏向行为，对话基准介于两者之间并引入了相对评分。
+
+\subsection{考试基准：从教科书题目到专家出题}
+
+考试基准就像给语言模型准备的 SAT、律师资格考试或 GRE。讲者介绍，Dan Hendrycks 在这一领域做了大量工作。2020 到 2022 年间，创建考试类基准相对容易，因为可以从网上的教科书中获得大量题目。许多论文的动机是：不只测试模型的数学能力，而是收集一批小学数学题，组成类似 MATH 500 的基准；模型在上面表现很好之后，再收集 AMC 8、AMC 12 的题目做成更难的基准，难度继续上升。讲者认为，在 2021 年，只要留意领域中的空白，就可以收集题目、整理成语言模型能够作答的格式，然后发布一个基准。这类论文通常还会同时提出一个系统，要么训练语言模型，要么优化模型周围的系统。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.92\textwidth]{figures/fig_10_mmlu.jpg}
+\caption{MMLU（Hendrycks 等，2020）：覆盖 57 个领域的多项选择知识题。\vtag}
+\end{figure}
+\srcnote{00:12:54--00:13:06}
+
+MMLU（大规模多任务语言理解）由覆盖 57 个领域的多项选择知识题组成。讲者特别指出题目是多项选择：模型不是面对开放式作答，而是从给出的选项中挑选。这会影响任务难度。如果有四个选项，随机猜测时模型最差的表现约为 25\%；如果改成开放式作答，基准就会更难。讲者提到，数学基准也经历了类似的演变。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.92\textwidth]{figures/fig_11_mmlu_pro.jpg}
+\caption{MMLU-Pro（Wang 等，2024）：选项从 4 个增加到 10 个，并去掉了噪声题目。左侧柱状图显示多个模型在 MMLU-Pro 上的准确率低于 MMLU；中间的分布图显示 MMLU 上的分数更集中在高分段；右侧比较思维链（CoT）与直接作答（Direct Answer）。\vtag}
+\end{figure}
+\srcnote{00:15:00--00:15:12}
+
+MMLU-Pro 把选项从 4 个增加到 10 个，并去掉了噪声题目。幻灯片右侧的证据显示，对多个现有模型来说，MMLU-Pro 比 MMLU 更难，准确率有所下降。讲者借这张图引出一个与智能体基准密切相关的问题：思维链与直接作答的差别。图中比较了两种设置：一种给模型一定的思考词元预算，例如 1{,}000 个思考词元，让它可以在草稿中推理、记录中间步骤，这就是思维链；另一种要求模型不写长推理过程，直接给出答案。对图中的一些模型，思维链带来了略好的表现。
+
+\begin{knowledgebox}{基准作者不仅要定义任务，还要说明怎样运行}
+讲者认为，MMLU-Pro 图中思维链与直接作答的对比，重点不在两者的具体差距，而在于它提醒基准作者：除了构造任务，还要给出合理、站得住脚的运行说明，告诉别人应当怎样运行这个基准。只有这样，所有参与比较的系统才处在同一起跑线上。这一想法在后面的评估协议中会再次出现。
+\end{knowledgebox}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.92\textwidth]{figures/fig_12_gpqa.jpg}
+\caption{GPQA（Rein 等，2023）：由博士生编写的研究生级别难题，需要相应领域的专业知识才能解答。\vtag}
+\end{figure}
+\srcnote{00:16:15--00:16:27}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.92\textwidth]{figures/fig_13_hle.jpg}
+\caption{Humanity's Last Exam（Phan 等，2025）：更难的考试基准，同时包含选择题与简答题。\vtag}
+\end{figure}
+\srcnote{00:16:42--00:16:54}
+
+此后的考试基准越来越难：从小学、高中、大学本科，到只有博士生才能回答的题目。GPQA 由 David Rein 等 NYU 的研究者提出，题目由博士生编写，需要相应程度的专业知识才能解答。Humanity's Last Exam 则更难，同时包含选择题和简答题。讲者指出，随着任务变难，网上现成的题目越来越少，不再有现成的难题库；因此 GPQA 和 Humanity's Last Exam 都需要更有针对性地获取题目。在这条考试基准的发展线上，可以看到题目来源从网上大规模收集，转向寻找人类专家和标注者来编写题目。
+
+\subsection{对话基准：胜率、Elo 与模型裁判}
+
+考试很重要，但并不能覆盖语言模型的全部用途。GPT-3 和 ChatGPT 出现前后，许多人开始研究指令跟随：给定一个开放式问题或命令，语言模型能否通过对话界面恰当地满足请求？讲者介绍了两个对话基准。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.92\textwidth]{figures/fig_14_chatbot_arena.jpg}
+\caption{Chatbot Arena（Chiang 等，2024）：把 AlpacaEval 的设置扩展到真实用户提出的提示。用户在盲评中比较模型 A 与模型 B 的回答，右侧热力图给出模型两两对战的胜率。\vtag}
+\end{figure}
+\srcnote{00:19:03--00:19:15}
+
+讲者先讲了 Chatbot Arena。它来自 UC Berkeley 的 SkyLab 和 Ion Stoica 的团队，是后来名为 LLM Arena 或 Arena 的公司所依托的研究。设置很直接：用户提出一个请求，例如“我想做一份配山羊奶酪的甜菜沙拉……”；在盲评中，模型 A 和模型 B 分别给出回答，标注者投票判断 A 更好、B 更好、两者差不多，还是两者都很差。
+
+幻灯片右侧的热力图显示的是胜率，横轴和纵轴都是模型。讲者以其中一个格子为例：GPT-4 Turbo 与 Mistral 7B Instruct 对战时，GPT-4 Turbo 的回答有 90\% 的时候获胜，反过来 7B 模型对 GPT-4 Turbo 只赢 10\% 的时候。胜率很容易进一步换算成 Elo 评分。与考试基准不同，这里没有标准答案：考试基准在固定的题目上判断对错，而对话基准只判断一个回答是否比对手更好。讲者指出，这也是智能体基准中会见到的一种指标计算方式。
+
+\begin{knowledgebox}{为什么 Elo 式的竞争性基准更不容易饱和}
+讲者认为，Elo 的一个优点是更难饱和，这也是 Arena 至今仍被许多前沿实验室用来报告成绩的原因之一。一旦模型在 MATH 500 或小学数学这类静态基准上表现很好，这个基准就不再是有用的衡量工具，而会退居为回归测试：只用来确认模型没有在本应通过的基准上退步。在 Elo 设置中，模型的表现取决于最强的对手；随着更强的语言模型不断出现，竞争式基准比静态基准更不容易饱和。
+\end{knowledgebox}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.92\textwidth]{figures/fig_15_alpacaeval.jpg}
+\caption{AlpacaEval：对话类评估以胜率或 Elo 为主要指标。左侧是 AlpacaFarm 评估数据中的指令示例，以及自动评估与 Chat Arena 人类偏好的 Spearman 相关性；右侧是 AlpacaEval 排行榜，列出各模型的长度控制胜率与胜率。\vtag}
+\end{figure}
+\srcnote{00:21:42--00:21:54}
+
+AlpacaEval 来自 Stanford 的 Tatsunori Hashimoto 团队，包括 Yann Dubois、Rohan Taori 等人。他们最初训练了一个名为 Alpaca 的模型，随后在指令跟随研究兴起时创建了 AlpacaEval。讲者指出，人工标注的难点在于需要付费请人，并且依赖人来提供信号。AlpacaFarm 的主要贡献是编写评分细则（rubric），既包括针对单个问题的细则，也包括针对一般回答的通用细则。讲者把 Anthropic 的 Constitutional AI 中那些与具体任务无关、规定语言模型应当如何表现的原则，类比为一种用于评分的细则。
+
+有了细则，就可以不用人工：由自动标注模型（讲者提到 GPT-4o 或 GPT-4 Preview）代替人，在两个回答之间做出选择。讲者说，这一想法在概念上很简单；论文通过自助法（bootstrap）和置信区间等分析，论证这个裁判是可靠的、可复现的、波动不大，并且与人类判断一致。他预告，下一讲会更深入地讨论语言模型作为裁判（LLM-as-a-Judge）的数学原理和相关论证。
+
+\subsection{安全基准：测量行为而非能力}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.92\textwidth]{figures/fig_16_harmbench.jpg}
+\caption{HarmBench（Mazeika 等，2024）：衡量红队攻击能够多频繁地诱发模型给出有害回复。\vtag}
+\end{figure}
+\srcnote{00:22:57--00:23:09}
+
+由于时间有些落后，讲者只用较短篇幅介绍安全基准。安全基准关心的是：当有人向模型提出被认定为不良的请求时，模型不应按请求作答。幻灯片上的例子是雇凶杀人一类的请求。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.92\textwidth]{figures/fig_17_airbench.jpg}
+\caption{AIR-Bench（Zeng 等，2024）：包含 5{,}694 条提示，覆盖 314 类风险，这些提示是语言模型应当拒绝的。左侧展示数据生成与扩展流程，右侧是风险分类体系。\vtag}
+\end{figure}
+\srcnote{00:24:06--00:24:18}
+
+AIR-Bench 包含 5{,}694 条提示，覆盖 314 类风险，这些提示是语言模型应当拒绝的。讲者认为，安全基准与前两类的区别在于测量对象：考试基准主要关注能力，即模型能否回答某类问题并完成推理；对话基准部分涉及行为；而安全基准则明确地测试模型的行为。评估者并不关心模型是否知道怎样回答这些恶意请求，而是关心它是否拒绝了所有这类请求。
+
+讲者也指出，对于什么是安全、什么是不安全，人们可能有不同看法。本讲并不裁定这条边界在哪里，那取决于基准设计者；本讲关心的是，无论边界如何划定，怎样构造一个基准来覆盖所关心的分布。请求可以分为显然应当拒绝的、显然应当回答的，以及介于两者之间的灰色地带。讲者还设想了一种未来的情形：模型能力很强、行为也很好，面对某些请求时要求用户提供各种授权，再根据用户提供的上下文决定是否回答。他说明这只是概念性的展望。这些讨论想说明的是，面向行为的评估通常不能只告诉模型“不要做坏事”，而需要一组覆盖面广的任务，来说明“坏事”在这里具体指什么，从而塑造模型的行为。
+
+\subsection{模型在基准上表现不佳时怎么办}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.92\textwidth]{figures/fig_18_benchmark_basics_summary.jpg}
+\caption{什么是基准：小结。基准用于衡量基于语言模型的系统在行为或能力上是否有所改进；基准通常由一组提示（问题、指令、请求）和一个报告表现的指标组成；除此之外，基准在任务类型、期望的模型回答和评分方式上千差万别。\vtag}
+\end{figure}
+\srcnote{00:25:45--00:25:57}
+
+幻灯片对“什么是基准”做了小结：我们用基准衡量基于语言模型的系统在行为或能力上是否有所改进；基准通常由一组提示（例如问题、指令、请求）和一个报告表现的指标组成；除此之外，基准的形态各不相同，任务类型、期望的模型回答和评分方式都不一样。幻灯片还说明，本讲余下部分和下一讲将专门讨论语言模型智能体的基准。
+
+\begin{importantbox}{基准的基本构成}
+基准用于衡量基于语言模型的系统在行为或能力上是否有所改进。它通常由两部分组成：一组提示（例如问题、指令或请求），以及一个报告表现的指标。在此之外，基准的任务类型、期望的模型回答和评分方式可以千差万别。
+\end{importantbox}
+
+
+课堂上有学生提问：如果模型在基准上表现不好，通常的处理流程是什么？讲者回答，最重要的是去看结果，通常有两条路径。如果确实信任这个基准，可以回到系统上做改进。改进可以来自数据，例如对安全基准，补充带有拒绝示范的指令跟随对话；也可以只调整模型周围的系统，例如在提示中写明不要回答与网络安全和生物危害有关的问题，因为一个能力很强的模型未必适合通过监督微调大幅改动权重。如果模型是在允许联网的设置下失败，并且利用网络访问查找了不希望呈现给用户的内容，那么可以做数据干预，可以修改系统（关闭网络访问，或改成允许列表、阻止列表），也可以回头修改评估本身，例如检查某些问题的格式是否不够贴近真实场景。
+
+\subsection{本章小结}
+
+三类非智能体基准展示了基准设计中的几个反复出现的选择。考试基准从多项选择走向更难的题目和专家出题，选项数量和作答方式都会改变难度；MMLU-Pro 的思维链与直接作答对比说明，运行方式会影响分数，因此基准作者需要说明怎样运行。对话基准没有标准答案，用胜率和 Elo 做相对评分，并且比静态基准更不容易饱和；AlpacaEval 用模型裁判代替人工标注。安全基准测量的是行为而不是能力，需要覆盖应当拒绝、应当回答和灰色地带的请求分布。当模型在基准上表现不佳时，可以改数据、改系统，也可以改评估。下一节讨论基准为什么重要，以及把基准当作目标时会出现什么问题。
+
+% =====================================================================
+\section{基准为什么重要，以及它的阴暗面}
+\label{sec:why}
+
+讲者认为大家对基准的重要性已经比较认同，这一部分只做简短说明。重点有两个：基准提供了共同的比较基础，以及当基准被当作优化目标时，分数可能不再反映真正关心的能力。
+
+\subsection{基准遍布机器学习各个方向}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.80\textwidth]{figures/fig_19_benchmarks_across_ml.jpg}
+\caption{基准并不限于自然语言处理或 AI：科学机器学习、推荐系统、计算机视觉与机器人等领域都有各自的基准。\vtag}
+\end{figure}
+\srcnote{00:28:00--00:28:12}
+
+基准并不是自然语言处理或 AI 独有的概念，也不是 2015 年前后才出现的。讲者提到，学过计算机视觉或包含推荐系统的传统机器学习课程的人会知道，这些领域有过许多大型竞赛。这些竞赛说明了基准的重要性：它们提供共同的基础和共同的语言，让人们能够比较各自的结果。
+
+\subsection{测量、方向与沟通}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.92\textwidth]{figures/fig_20_why_benchmarks_matter.jpg}
+\caption{基准重要的三个原因：测量（measurement）、方向（direction）与沟通（communication）。\vtag}
+\end{figure}
+\srcnote{00:29:09--00:29:21}
+
+幻灯片列出基准重要的三个原因：
+\begin{enumerate}
+  \item \textbf{测量}：基准让实践者能够通过实证实验来改进模型、提示和脚手架（scaffold）。
+  \item \textbf{方向}：基准把一个领域团结在共同的问题周围，反映这个领域集体决定要解决什么。
+  \item \textbf{沟通}：基准为研究者提供一种共同语言，使“在 X 上提升 5 分”对每个人都意味着同一件事，不同论文的结果因此可以比较。
+\end{enumerate}
+
+讲者补充说，如今基准越来越多地决定领域的方向。他认为 NLP 和 AI 社区在这方面做得很好：许多人提出基准，然后大家围绕自己决定关心的基准共同推进。斯坦福的研究者发布的基准，华盛顿大学或普林斯顿的研究者也可以使用，由此产生许多合作。另一个越来越突出的作用是沟通：Anthropic、Google、OpenAI 等公司发布模型时会附上模型卡，模型卡上的各项基准成绩成为向用户说明模型能做什么、为什么值得关注的语言。讲者把这三个原因的共同主题概括为“共同基础”：如果每个人都在各自的基准上工作，无法就一个统一的比较对象达成一致，进步就会困难得多。
+
+\subsection{古德哈特定律与“刷榜”}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.92\textwidth]{figures/fig_21_goodhart.jpg}
+\caption{基准的阴暗面：古德哈特定律。当一个衡量指标变成目标时，它就不再是一个好的衡量指标。幻灯片的例子是：如果按长度给作文评分，得到的会是长作文，而不一定是好作文。\vtag}
+\end{figure}
+\srcnote{00:31:12--00:31:24}
+
+讲者提醒，对于正在做课程项目、希望在某个基准上做得更好的同学，这当然值得鼓励；但在概念层面，面对不断发布的新模型和不断上升的数字，需要对模型提供方保持一定的怀疑：这个基准是否被“刷榜”（benchmaxed）了？如果一个基准可以用于大量营销，模型可能只是被过度优化到特别擅长这一项任务，而实际交流时表现却很奇怪。讲者举了一个假设的例子：一个模型在 SWE-bench Verified 上得到 85\%，但当人对它说“你好”时，它却回答“好的，让我去查一下那个 GitHub issue”。
+
+幻灯片引用古德哈特定律（Goodhart's Law）：“任何被观察到的统计规律，一旦被用于控制目的，往往会失效。”更通俗的说法是：当一个衡量指标变成目标时，它就不再是一个好的衡量指标。幻灯片用作文评分作比：如果按长度给作文评分，得到的会是长作文，而不一定是好作文。讲者认为，优化系统或语言模型时，应当把衡量指标当作衡量指标来对待；如果有意刷榜，就可能牺牲模型的整体质量，换取一个可以报告的数字。他把幻灯片左侧那张不断延伸的示意图看作此前多次讨论过的奖励篡改的一种形式。
+
+\begin{warningbox}{刷榜怎样发生：后训练数据过度偏向一个领域}
+有学生追问，模型提供方会怎样刷榜，例如是否通过强化学习，以及基准不断变化时，刷榜是否针对特定类型的任务。讲者给出的具体情形是 SWE-bench Verified 被大量使用的时期：通过对编程智能体轨迹做大量监督微调，并在编程任务上做大量强化学习，模型被训练到在对话中不再很好地遵循指令；如果不用它写代码，而是用它浏览网页，它的表现也不那么好。讲者认为，一般而言，这种情况发生在后训练和微调的数据分布过度偏向某一个领域时。更抽象地说，所有基准都只是“语言模型好”这一概念在某个细粒度层面上的代理，因此需要把握平衡，不要过度依赖其中某一个。
+\end{warningbox}
+
+讲者还举了另一个例子。大约在 Claude Opus 4.5 发布前后，有人观察到模型在它写的几乎每段代码外都套上 \texttt{try-except}。可以设想，这是强化学习的副产物：后训练任务会因为抛出类型错误或 Unicode 解码错误等而惩罚模型，模型于是学会用这些包裹来隐藏错误。运行时这些代码看起来很好，是因为错误被抑制了，但这并不是人们想要使用的模型。
+
+\subsection{本章小结}
+
+基准的价值在于提供共同基础：它让实践者通过实验改进系统，让领域围绕共同问题推进，并让不同论文和模型卡上的数字可以相互比较。但基准只是能力的代理。当它变成优化目标时，后训练数据可能过度偏向一个领域，模型也可能学会隐藏错误，分数上升并不等于整体质量提升。带着这一点，下一节进入本讲的核心：智能体基准由什么构成。
+
+% =====================================================================
+\section{智能体基准：任务设定与评估协议}
+\label{sec:agent}
+
+讲者在进入智能体基准时先指出，基准和数据在形态上并没有太大差别，至少就环境而言是这样。不必把它们看成两个完全不同的东西；构造基准时，只是需要关注另一组问题。这一节先给出智能体基准的定义，再把它拆成任务设定与评估协议两部分。
+
+\subsection{智能体基准的定义}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.92\textwidth]{figures/fig_22_agent_benchmark_definition.jpg}
+\caption{智能体基准的定义：要求系统通过在环境中多步行动来完成任务，然后对它完成的结果评分。与考试、对话、安全等基准相比，输入是任务加可供行动的环境，交互是多轮的行动与观察，输出是轨迹加被改变的环境。\vtag}
+\end{figure}
+\srcnote{00:35:21--00:35:33}
+
+幻灯片给出的定义是：智能体基准要求系统通过在环境中多步行动来完成任务，然后对它完成的结果评分。讲者解释，这类任务要求模型跨多个轮次完成目标，可能需要调用工具、搜索互联网，或以特定方式从索引中获取信息。相比之下，前面讨论的基准，以及 T5 那张图中的形式，是语言模型接收提示后直接给出回答；即使是更复杂的数学基准，语言模型接收提示后进行很长的推理，也不需要与外部环境交互。讲者把后者称为非智能体的：其中没有交互，也没有多个步骤。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.92\textwidth]{figures/fig_23_lm_vs_agent_benchmarks.jpg}
+\caption{语言模型基准与智能体基准的对照。左侧：提示经过语言模型得到回答，再由评分器（匹配答案或裁判文本）给出分数，即 response = LM(prompt)。右侧：任务交给智能体（语言模型加脚手架，包含工具、提示和记忆），智能体与环境（仓库、网站、终端、数据库、模拟用户）多轮交换行动与观察，产生轨迹和最终状态，验证器（运行测试或检查状态）据此给出分数。\vtag}
+\end{figure}
+\srcnote{00:35:36--00:35:48}
+
+幻灯片用一张对照图说明两者的差别，可以整理为下表。
+
+\begin{table}[H]
+\centering
+\small
+\begin{tabular}{>{\raggedright\arraybackslash}p{2.2cm}>{\raggedright\arraybackslash}p{5.6cm}>{\raggedright\arraybackslash}p{6.4cm}}
+\toprule
+ & 语言模型基准（考试、对话、安全） & 智能体基准（编程、网页、工具使用、用户交互） \\
+\midrule
+输入 & 一个提示 & 一个任务，加上可供行动的环境 \\
+交互 & 一次回答 & 多轮的行动与观察 \\
+输出 & 文本 & 一条轨迹，加上被改变的环境 \\
+评分对象 & 模型的回答 & 轨迹与最终状态 \\
+\bottomrule
+\end{tabular}
+\caption{语言模型基准与智能体基准的三点差别（据幻灯片整理）。}
+\label{tab:lm-vs-agent}
+\end{table}
+
+对照图还画出了评分环节的差别。
+
+\begin{importantbox}{智能体基准的定义}
+智能体基准要求系统通过在环境中多步行动来完成任务，然后对它完成的结果评分。与考试、对话、安全等基准相比：输入不是一个提示，而是任务加上可供行动的环境；交互不是一次回答，而是多轮的行动与观察；输出不是文本，而是一条轨迹加上被改变的环境。
+\end{importantbox}
+语言模型基准由评分器对回答打分，方式包括匹配答案或由裁判评价文本。智能体基准则由验证器根据轨迹和最终状态打分，方式包括运行测试或检查状态；最终状态可以是编辑后的仓库、购买结果、更新后的数据库等。讲者说明，接下来讨论的不是数学，而是计算机使用智能体（CUA）、网页和编程，这些在数据部分的课程中已经出现过。
+
+\subsection{两个组成部分}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.92\textwidth]{figures/fig_24_task_formulation_overview.jpg}
+\caption{智能体基准可以看作任务设定加评估协议：任务设定定义希望被解决的任务，评估协议规定语言模型智能体系统在任务上应当怎样运行的智能体特有参数。\vtag}
+\end{figure}
+\srcnote{00:39:30--00:39:42}
+
+讲者建议，阅读接下来的案例时，不要只把它们当作已经熟悉的用例，而是带着一个思路：把智能体基准看作两个主要组成部分。
+
+\begin{importantbox}{任务设定与评估协议的分工}
+任务设定回答“测什么”：要求智能体做什么、在哪里完成、怎样评分。评估协议回答“怎样测”：规定运行时的尝试次数、终止条件、模型配置、挽具与权限，以及汇总方式。任务设定相同而协议不同，得到的分数也可能不同，因此报告成绩时两部分都需要说明。
+\end{importantbox}
+
+\begin{enumerate}
+  \item \textbf{任务设定}（task formulation）：定义希望被解决的任务。例如，一个基准测试模型审查代码的能力，那么从任务设定的角度看，就要回答：模型最初收到的提示怎样描述“审查代码”？环境中提供了哪些资源？用什么验证方式给模型评分？
+  \item \textbf{评估协议}（evaluation protocol）：规定语言模型智能体系统在任务上应当怎样运行的、智能体特有的参数。当别人试图提升成绩时，哪些条件必须保持不变，才能保证比较是同类相比？
+\end{enumerate}
+
+\subsection{同一个基准可以有不同的运行方式}
+
+讲者用 SWE-bench 的历史说明评估协议为什么重要。SWE-bench 论文最初发布时，它并不是一个智能体基准：给定 GitHub issue，系统用 BM25 作为检索器，对代码库中的所有文件建立索引，把 issue 作为查询送入检索器，再把匹配度最高的文件交给语言模型修改。这是一个工作流：第一步检索文件，第二步根据检索到的文件让模型修改，然后报告修改后的结果。
+
+此后不久，SWE-bench 转变为智能体基准，讲者提到相关的智能体工作以及 Cognition 发布的 Devin、OpenHands 等系统。此时不再是固定的“检索、修改、检查修改、回归测试”流程，而是把语言模型放进终端，由它自己决定做什么：可以直接开始修改，可以先四处查看，也可以采用测试驱动开发的方式。
+
+\begin{importantbox}{评估协议要回答的问题}
+讲者认为，每个基准都应当附带一组运行条件：语言模型是用高温度还是低温度采样？运行时给模型固定的轮数，还是以花费为上限，例如最多花费 100 美元？如果以花费为上限，而不同模型提供方的价格不同，应当怎样折算？讲者随口举的例子是，某个模型每百万词元收费约 20 美元，另一个模型每百万词元约 0.10 美元。此外还要说明使用什么脚手架。这些问题决定了不同系统的成绩能否直接比较。
+\end{importantbox}
+
+\subsection{本章小结}
+
+智能体基准要求系统在环境中多步行动来完成任务，再对结果评分。它与语言模型基准的差别体现在输入（任务加环境）、交互（多轮行动与观察）和输出（轨迹加被改变的环境）三个方面。智能体基准可以拆成任务设定和评估协议两部分：前者定义要解决什么、在哪里解决、怎样评分，后者规定运行时必须保持一致的条件。SWE-bench 从检索加修改的工作流转变为由模型自主决定行动的智能体设置，说明同一个任务在不同运行方式下得到的分数含义不同。下一节展开任务设定的三个要素。
+
+% =====================================================================
+\section{任务设定：问题陈述、环境与验证}
+\label{sec:formulation}
+
+任务设定回答三个问题：要求智能体做什么，智能体在哪里完成任务，以及怎样给智能体的输出评分。幻灯片分别用问题陈述、环境和验证三个要素来讨论，每个要素都可以看作一条谱系或一个分类。
+
+\subsection{问题陈述：从完整指定的指令到开放式目标}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.92\textwidth]{figures/fig_25_problem_statement_spectrum.jpg}
+\caption{问题陈述的谱系：从完整指定的指令到开放式目标。WebShop 给出商品、属性和价格；SWE-bench 给出写给人看的真实缺陷报告；$\tau$-bench 的目标隐藏在模拟用户中，随对话逐步透露；CodeClash 只给出一个目标，不给步骤。\vtag}
+\end{figure}
+\srcnote{00:40:54--00:41:06}
+
+问题陈述回答：要求智能体做什么？期望智能体交付什么？讲者认为，前面考试类静态基准与对话类开放式任务之间的对比，在智能体基准中同样存在。幻灯片把问题陈述排成一条从“完整指定的指令”到“开放式目标”的谱系：
+
+\begin{table}[H]
+\centering
+\small
+\begin{tabular}{>{\raggedright\arraybackslash}p{2.2cm}>{\raggedright\arraybackslash}p{6.6cm}>{\raggedright\arraybackslash}p{5.2cm}}
+\toprule
+基准 & 问题陈述示例 & 幻灯片的概括 \\
+\midrule
+WebShop & “我想要一个不含麸质的零食包，价格低于 30.00 美元” & 商品 + 属性 + 价格 \\
+SWE-bench & “separability\_matrix 对嵌套的 CompoundModels 不能正确计算可分离性” & 写给人看的真实缺陷报告 \\
+$\tau$-bench & 用户：“你好，我需要一些近期订单的帮助……” & 目标隐藏在模拟用户中，随对话逐步透露 \\
+CodeClash & “改进你的代码库以赢得竞技场” & 只有一个目标，没有步骤 \\
+\bottomrule
+\end{tabular}
+\caption{问题陈述从完整指定到开放式的四个例子（据幻灯片整理）。}
+\label{tab:problem-spectrum}
+\end{table}
+
+讲者解释，WebShop 是一个早期的亚马逊仿制网站基准，模型提交的商品必须满足指令中的约束，这里没有太多歧义，完成任务就得到 1 分。SWE-bench 要求解决某个 issue，但解决方式的规定程度取决于 issue 的描述：它告诉你存在一个问题，而不会告诉你需要在某一行加上 \texttt{try-except}。沿着这条谱系继续走，会到达 CodeClash：两个语言模型各自编写 Python 脚本或代码库，然后让这些代码相互对战。讲者还提到售货机类基准：这类任务没有模型要达到的“正确解”。他用炒股作类比，给每个模型 100 美元，看谁能赚更多钱；这类任务是开放式的，指标更具竞争性。
+
+\subsection{环境：从抽象模拟到真实系统}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.92\textwidth]{figures/fig_26_environment_spectrum.jpg}
+\caption{环境的谱系：从抽象或模拟到真实。TextWorld 是文字游戏，初始资源是房间描述和物品清单；WebShop 是模拟商店，提供搜索页和商品目录；WebArena 是真实网站的自托管副本，提供浏览器、网站和首页；SWE-bench 与 Terminal-Bench 使用 Docker 容器，提供真实的仓库或 shell 以及工具；OSWorld 是完整操作系统的虚拟机，提供桌面和真实应用。\vtag}
+\end{figure}
+\srcnote{00:41:54--00:42:06}
+
+环境回答：智能体在哪里完成任务？智能体一开始可以使用哪些资源？幻灯片把环境排成一条从“抽象或模拟”到“真实”的谱系。讲者补充了几个设计上的考虑。对于终端环境，Terminal-Bench 的作者已经相当全面地探索了终端中可以完成的任务；也可以考虑任务是否直接在本地机器上执行，而不加 Docker 沙盒，例如直接在一台 Mac Mini 或虚拟机上运行。这涉及成本，也涉及别人运行起来是否容易。
+
+对于网站，可以直接在 amazon.com、airbnb.com 这样的线上网站上测试，但这时要考虑怎样处理不确定性，怎样保证环境可复现；如果这样做代价太大，或者存在法律问题，也可以使用模拟环境，例如自己编写一个 Reddit 或亚马逊的仿制网站。文字游戏则是早期智能体研究的一个重要起点。讲者认为，如今人们在环境选择上越来越有创意；例如在机器人任务中，可以使用 NVIDIA 的某种模拟器，自己编写模拟器，或者直接在真实世界中让模型与实物交互。
+
+\subsection{验证：二值与连续、静态与相对}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.92\textwidth]{figures/fig_27_verification_grid.jpg}
+\caption{验证方式的分类：纵轴区分二值（通过或失败）与连续（部分得分），横轴区分静态（对照固定参照）与相对（对照其他智能体或人类）。二值静态包括答案匹配（BrowseComp）、单元测试（SWE-bench、Terminal-Bench）和状态检查（WebArena、OSWorld、$\tau$-bench）；连续静态包括部分得分（WebShop 的属性匹配）、积分或结果价值（TextWorld 的游戏得分、Vending-Bench 的净资产）；二值相对是与对手的胜负（CodeClash 汇总得到的 Elo）；连续相对是相对基线归一化（AIRS-bench 对照人类最优水平）。\vtag}
+\end{figure}
+\srcnote{00:46:12--00:46:24}
+
+验证回答：智能体的输出怎样评分？讲者预告，下一讲会详细讨论其中一类验证方式，即语言模型作为裁判。这里他用一个类似庞纳特方格的二维分类来组织各种验证方式：一个维度是二值还是连续，另一个维度是静态还是相对。
+
+\begin{table}[H]
+\centering
+\small
+\begin{tabular}{>{\raggedright\arraybackslash}p{2.4cm}>{\raggedright\arraybackslash}p{5.8cm}>{\raggedright\arraybackslash}p{5.8cm}}
+\toprule
+ & 静态：对照固定参照 & 相对：对照其他智能体或人类 \\
+\midrule
+二值：通过或失败 & 答案匹配（BrowseComp）；单元测试（SWE-bench、Terminal-Bench）；状态检查（WebArena、OSWorld、$\tau$-bench） & 与对手的胜负（CodeClash，汇总为 Elo） \\
+连续：部分得分 & 部分得分（WebShop 的属性匹配）；积分或结果价值（TextWorld 的游戏得分、Vending-Bench 的净资产） & 相对基线归一化（AIRS-bench，对照人类最优水平） \\
+\bottomrule
+\end{tabular}
+\caption{验证方式的二维分类（据幻灯片整理）。}
+\label{tab:verification}
+\end{table}
+
+二值意味着奖励信号是 0 或 1：成功得 1，失败得 0。讲者说，许多基准属于这一类。连续奖励的例子是 SWE-fficiency，由 Jeffrey Ma 以及 Harvard 和 Google 的一些研究者提出。它的问题形式与 SWE-bench 很相似，但 issue 不是要求修复缺陷，而是要求把一段运行不够快的代码加速，例如针对 Python 或 C 做相应的优化。这时奖励不再是 0 或 1，而是一个范围。
+
+讲者给出一个算例：如果人类专家的方案带来 50 倍加速，而模型的方案带来 20 倍加速，怎样给分是一个设计选择。可以把基准的奖励设为必须达到 50 倍加速，否则不得分；如果希望给模型更多信号，也可以按比例给分：
+\[
+\frac{20}{50} = 0.4
+\]
+\begin{itemize}
+  \item $20$：模型方案相对原始代码的加速倍数；
+  \item $50$：人类专家方案相对原始代码的加速倍数；
+  \item $0.4$：按比例给模型的得分。
+\end{itemize}
+
+静态与相对的区别在于是否存在固定的解。
+
+\begin{knowledgebox}{选择验证方式时的两个判断}
+第一个判断是奖励是否只有成败两种结果。二值奖励简单明确，但失败的方案之间没有差别；连续奖励能区分“接近成功”和“完全失败”，SWE-fficiency 的比例给分就是这样给模型更多信号。第二个判断是参照是否固定。静态验证对照固定的答案、测试或参考解，模型变强后容易饱和；相对验证对照其他智能体或人类，参照会随对手变强而提高。
+\end{knowledgebox}
+在 SWE-fficiency 中，存在一个效果很好的参考解，因此属于静态。讲者观察到，在他见过的基准中，静态基准占多数，这也推动人们不断构造更难的任务和测试集。他提出一个开放的问题：当模型变得非常强、甚至超过人类，以至于人类很难再想出模型不擅长的任务时，竞争是否会成为评价模型表现的默认方式？
+
+\subsection{课堂提问：挽具、排行榜与奖励篡改}
+
+有学生注意到 SWE-fficiency 的结果中标注了 OpenHands，于是提问：给模型评分时，是否使用了某个特定的挽具（harness）？挽具的改变可能影响成绩。通常是固定挽具，还是由报告成绩的公司把挽具算作模型的一部分？
+
+讲者回答，这正是评估协议的核心问题之一。如果有人撰写基准论文，审稿人可能会指出，所选的脚手架在某种程度上限制了模型的发挥。他提到 Claude Code 和 Codex 这类脚手架，以及 Princeton 的 Kilian Lieret、Carlos Jiménez 等人提出的 mini-SWE-agent：它没有复杂的循环，只有单一的工具调用，模型可以一次发出一批动作，也没有专门的文件读取工具。讲者的回答是，这最终由基准设计者决定。有些基准可以认为挽具与基准绑定，为了让数字可靠，必须使用指定的挽具；而在 Terminal-Bench 和 SWE-bench 中，排行榜也允许使用其他挽具。同一个模型用 Claude Code、Open Code 或 mini-SWE-agent 运行，可能得到不同的数字，这种差异可以归因于挽具。因此两种做法都可以，区别更多在于怎样传达基准的结果。
+
+另一位学生的提问涉及奖励篡改。讲者表示，两讲之前已经讨论过奖励篡改，从环境一侧可以沿用那些讨论，例如保持任务不变并确保任务结构良好。他认为，奖励篡改在这里更多关系到维护一个好的排行榜，确保提交的结果可靠、可以同类相比。排行榜可以设置对轨迹的审查，例如用自动化的语言模型检查问题是否以正确的方式被解决：如果一个基准要评价模型从零创建仓库的能力，就要确认模型不是在网上查找现成的答案。
+
+\subsection{本章小结}
+
+任务设定由问题陈述、环境和验证三部分组成。问题陈述从完整指定的指令延伸到只给出目标的开放式任务；环境从文字游戏、模拟商店延伸到自托管网站、Docker 容器和完整操作系统；验证可以按二值或连续、静态或相对分成四类，SWE-fficiency 的算例说明连续奖励可以按与专家方案的比例给分。挽具是否固定由基准设计者决定，但它会影响分数，因此属于需要说明的运行条件。下一节专门讨论评估协议。
+
+% =====================================================================
+\section{评估协议：让比较保持同类相比}
+\label{sec:protocol}
+
+任务设定定义了要解决的问题，评估协议则规定智能体在这个问题上怎样运行。讲者说，这些内容在论文中通常只占半页左右，属于后勤性质的记录，但它们决定了别人运行基准时哪些条件应当保持不变，从而让成绩可以比较。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.92\textwidth]{figures/fig_28_evaluation_protocol.jpg}
+\caption{评估协议：与基准本身不绑定的智能体特有参数，包括每个任务的尝试次数、一次运行何时终止、语言模型配置、挽具是否固定以及允许的工具和网络访问，还有多次运行怎样汇总、报告哪些维度。\vtag}
+\end{figure}
+\srcnote{00:51:42--00:51:54}
+
+幻灯片把评估协议定义为“与基准本身不绑定的智能体特有参数”，并列出五个问题：
+\begin{itemize}
+  \item 每个任务允许多少次尝试、多少次运行（rollout）？
+  \item 一次运行怎样终止？是最大轮数、实际经过的时间（wall clock time）、计算预算，还是由智能体自行决定结束？
+  \item 语言模型的配置是什么，例如推理强度、温度？
+  \item 挽具是固定的，还是允许自带？允许哪些工具？是否允许访问互联网？
+  \item 多次运行怎样汇总？报告哪些维度，例如成本、轮数、词元数？
+\end{itemize}
+
+\subsection{尝试次数与汇总方式}
+
+除了前面讨论过的挽具，最简单的问题是允许尝试几次。如果只允许一次尝试，怎样考虑结果的波动？讲者预告，下一讲会讨论 pass@$k$ 和 pass$^k$ 这两个指标。如果每个任务运行五次，报告成绩的人应当取平均、取最好的一次，还是取最差的一次？多次运行怎样汇总，需要事先约定。
+
+\subsection{运行何时终止，以及等待时间算不算}
+
+另一个问题是智能体怎样表明自己已经完成。假设一个任务需要智能体花费六个小时：是否在六小时处截断？如果智能体三小时就完成了，它怎样表明自己已经结束？讲者举了一个终端环境中的例子：假设评估任务是让模型微调一个语言模型，那么在实际经过的时间里，模型有一半时间只是在等待监督微调任务完成。这段时间是否计入分配给模型完成任务的时间和计算量？如果集群很忙，一个本应三小时完成的微调任务花了四小时，模型就损失了一个小时。如果把这一小时算在模型头上，它能用于任务的计算量、词元和轮数就会减少。讲者认为，怎样处理这类情况取决于所构建的任务。
+
+\subsection{没有唯一正确答案，但需要事先说明}
+
+讲者强调，语言模型配置和挽具等问题没有唯一正确的答案。
+
+\begin{warningbox}{协议没有写清楚时，分数可能不可比}
+如果没有约定尝试次数和汇总方式，一个系统报告五次运行中最好的一次，另一个系统报告一次运行的结果，两者就不能直接比较。如果没有约定等待时间是否计入预算，在繁忙集群上运行的系统会因为等待微调任务而损失可用的计算量。协议的作用就是事先固定这些条件，并把没有固定的条件留给消融实验。
+\end{warningbox}
+阅读特定领域的论文时，通常能看到该领域较为细致的通行做法，但网页智能体和编程智能体的做法差别很大。评估协议的意义在于，别人运行时知道哪些条件应当保持不变；而那些不被固定的条件，恰好构成消融实验，可以通过改变它们来理解模型的能力。
+
+\subsection{本章小结}
+
+评估协议规定每个任务的尝试次数、运行的终止条件、模型配置、挽具与工具和网络权限，以及多次运行的汇总方式和报告维度。这些问题在论文中篇幅不大，却决定了不同系统的分数能否同类相比。尝试次数与汇总方式关系到怎样处理波动，终止条件关系到等待时间是否计入预算。下一节把任务设定与评估协议这套框架应用到一系列智能体基准上。
+
+% =====================================================================
+\section{案例：十二个智能体基准}
+\label{sec:cases}
+
+讲者接下来快速介绍了一批智能体基准，覆盖编程、网页和用户交互等领域。其中大多数在此前的课程中已经出现过。阅读这些案例时，可以留意每个基准在问题陈述、环境和验证上的选择，以及它们怎样随着模型能力提升而减少对模型的“照顾”。
+
+\subsection{文字游戏：TextWorld 与 ALFWorld}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.92\textwidth]{figures/fig_29_textworld.jpg}
+\caption{TextWorld（Côté 等，2018）：一个程序化生成文字冒险游戏的沙盒；智能体阅读房间描述并输入命令来完成任务。左侧是一段交互：打开冰箱、拿起胡萝卜、向东走，得分增加一分。\vtag}
+\end{figure}
+\srcnote{00:53:36--00:53:48}
+
+在 Terminal-Bench、SWE-bench 这类更有挑战性、更贴近真实、更具经济价值的基准出现之前，许多评估语言模型作为智能体的尝试诞生于文字游戏。讲者解释，“文字”前缀表示游戏完全可以通过终端完成，不涉及多模态理解，例如不需要看 Game Boy Advance 的屏幕截图。早期这类平台很流行，因为在上面提升成绩时不必处理多模态理解，只关心文本理解。TextWorld 和 NetHack 都属于这一类。
+
+在 TextWorld 中，模型处在一个文字描述的房间里，可以四处走动、向左向右、向上向下，也可以打开冰箱。讲者认为它天然具有智能体性质：要完成任务，至少需要执行一连串动作。他提到 MIT 的 Karthik Narasimhan 在博士期间的工作，当时有许多研究让语言模型和早期面向文本的强化学习策略在这类任务上尝试。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.92\textwidth]{figures/fig_30_alfworld.jpg}
+\caption{ALFWorld（Shridhar 等，2020）：家务任务（例如“把一个干净的杯子放进咖啡机”）以文字游戏的形式进行，并与一个 3D 模拟器相对应。\vtag}
+\end{figure}
+\srcnote{00:55:03--00:55:15}
+
+随后，研究者希望任务更贴近真实。ALFWorld 走出了纯文本的范围，ReAct 论文中的示意图就使用了 ALFWorld。讲者指出，ALFWorld 最初并不是为语言模型智能体设计的，而是面向具身智能体。它的评估设置中有一个处理视觉输入的系统，把视觉输入编码为文本或某种嵌入，再交给文本模型；模型执行的任务与 TextWorld 很相似，而两者之间存在对应关系。这个例子说明，早期的许多基准并不是为语言模型而建的。
+
+\subsection{网页购物与软件工程：WebShop 与 SWE-bench}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.92\textwidth]{figures/fig_31_webshop.jpg}
+\caption{WebShop（Yao 等，2022）：在模拟电商网站上购买符合用户指令的商品，按所购商品与指令的匹配程度评分。\vtag}
+\end{figure}
+\srcnote{00:56:27--00:56:39}
+
+讲者提到，创建 ReAct 的同一位作者也创建了 WebShop，而 WebShop 之前已经有斯坦福 Percy Liang 团队的 World of Bits，同样关于网站导航。不过那些网站非常简单，基本上是一个带有若干按钮的 HTML 页面，只需按正确顺序点击按钮就能完成任务。
+
+WebShop 面临一个选择。如今的智能体已经足够强，可以直接在 amazon.com 上操作；但在模型还不够强的时候，只要查看亚马逊页面的元素，就会发现 HTML 标签太多，语言模型会被弄糊涂。如果仍然想测试网页浏览能力，WebShop 的做法是创建一个模拟版的亚马逊，去掉这些多余的标签，给出简洁的文本呈现。与 ALFWorld 类似，它也有可视化的页面，但论文中评估的早期模型并不接收网页截图，而是接收文本形式的页面呈现，讲者把它比作 ASCII 艺术。讲者由此观察到，随着模型越来越强，这些基准对模型的“照顾”越来越少。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.92\textwidth]{figures/fig_32_swebench.jpg}
+\caption{SWE-bench（Jimenez 等，2023）：解决流行 Python 仓库中的真实 GitHub issue，通过运行仓库自带的单元测试评分。给定 issue 文本和代码库快照，模型生成补丁，再对照真实测试评估。\vtag}
+\end{figure}
+\srcnote{00:57:12--00:57:24}
+
+接着是编程领域的 SWE-bench。讲者认为课程中已经多次讨论过它，因此只简要带过：它要求解决流行 Python 仓库中的真实 GitHub issue，并通过运行仓库自带的单元测试来评分。
+
+\subsection{更真实的网页与用户：WebArena 与 \texorpdfstring{$\tau$}{τ}-bench}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.92\textwidth]{figures/fig_33_webarena.jpg}
+\caption{WebArena（Zhou 等，2023）：在真实网站的自托管副本（购物、论坛、GitLab、地图）上完成日常网页任务，按结果评分。图中的长程任务要求规划一条从 Schenley Park 出发、行驶距离最短的匹兹堡博物馆参观路线。\vtag}
+\end{figure}
+\srcnote{00:58:48--00:59:00}
+
+讲者把 WebArena 看作从 WebShop 走向更真实设置的一个转变。他提醒，阅读这些基准论文的引言时，常会看到“更全面、更真实、更有挑战性”这样的说法，这些说法往往成立，但也应当看作者怎样论证这些性质。WebArena 的做法是不只做一个亚马逊，而是做多个网站，并为避免法律问题使用替代来源，例如用地图类任务对应 OpenStreetMap。
+
+讲者认为 WebArena 的贡献在于梳理了构建网页环境的全貌：不同网站需要不同的数据和数据库。例如模拟亚马逊时，底层可能有多个 Postgres 数据库，保证模型点击后能看到商品，同时包含正确答案和干扰项；而模拟地图软件时，要考虑怎样把它呈现为文本，因为对当时的 GPT-3.5 来说，这类信息很难传达，需要给模型一个进入任务的切入点。讲者还提到，除了任务本身，这类工作也涉及大量挽具迭代，以及模拟用户的早期雏形。
+
+\begin{knowledgebox}{没有用户的基准便于运行，但可能牺牲真实性}
+讲者指出，许多静态基准中模型不需要与任何人交互，这对模型构建者来说很方便。但现实中，人们解决 GitHub issue 时通常在 Claude Code 中操作，过程中会不时收到用户的反馈。完全隔绝用户的基准便于运行，却可能在真实性上有所损失。
+\end{knowledgebox}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.92\textwidth]{figures/fig_34_taubench.jpg}
+\caption{$\tau$-bench（Yao 等，2024）：客服智能体在与语言模型模拟的用户对话时遵守领域政策，按最终的数据库状态评分。图中是航空领域的一条示例轨迹，智能体调用查询订单、查询用户详情等接口。\vtag}
+\end{figure}
+\srcnote{01:00:12--01:00:24}
+
+$\tau$-bench 把用户这一因素推到了前面。它的主要动机是客服场景，由 Sierra 创建，这家公司把 AI 应用于客服，用自动化智能体帮助用户完成取消预订、修改订单等请求。讲者指出，$\tau$-bench 与前两个基准的评分方式不同：此前的基准是在网站中导航到某个目的地、商品或答案，而 $\tau$-bench 查看底层数据库，而不是模型给出的某个答案。
+
+在航空子领域 $\tau$-airline 中，用户提出请求，模型对底层的真实数据库进行操作，例如查看航班详情和用户的预订记录，判断是否在取消期限内、是否可以取消。评分只查看最终的数据库状态，并做等价性检查。讲者总结了这条网页基准的发展线：从 WebShop、WebArena 到 $\tau$-bench，环境和查询在一定程度上看起来相似，问题陈述本质上都是文本；主要变化是从 WebShop 到 WebArena 环境变得更多样，再到 $\tau$-bench 加入了用户，而用户的加入又带来了不同的验证方式。
+
+\subsection{终端与操作系统：Terminal-Bench 与 OSWorld}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.92\textwidth]{figures/fig_35_terminalbench.jpg}
+\caption{Terminal-Bench（Merrill 等，2026）：89 个来自真实工作流的高难度任务，完全在终端中完成，每个任务都有自己的 Docker 环境和测试。一个任务由指令、Dockerfile、一组测试和一个参考解组成；智能体在容器中运行，测试被复制进容器后执行。\vtag}
+\end{figure}
+\srcnote{01:02:54--01:03:06}
+
+课程此前已经请 Terminal-Bench 的作者做过客座讲座。讲者从设计来源的角度补充：SWE-bench 出现在 Terminal-Bench 之前，Terminal-Bench 的许多设计借鉴了 SWE-bench。作者观察到，SWE-bench 本质上是一类终端任务，但可以构造一个更一般的版本，不必绑定 GitHub 仓库和 GitHub issue。SWE-bench 的验证非常依赖单元测试和补丁；如果退一步，在终端中创建环境，同样以 pytest 作为测试基础设施，就可以验证代码能否运行之外的事情，例如某个状态是否成立、某个操作是否完成。讲者认为，Terminal-Bench 很好地把编程和软件工程类智能体推广到了爬取 GitHub 之外的任务。幻灯片说明，Terminal-Bench 包含 89 个来自真实工作流的高难度任务，完全在终端中完成，每个任务都有自己的 Docker 环境和测试。
+
+\begin{knowledgebox}{基准的任务来源会影响训练数据的获取方式}
+讲者建议思考一个问题：Terminal-Bench 和 SWE-bench 在研究界激发了很不一样的任务创建和收集方式。SWE-bench 的收集流程很适合大规模爬取 GitHub issue 和 PR，从而生成大量数据。Terminal-Bench 的任务则完全由人工编写，早期为了得到可以用来提升 Terminal-Bench 成绩的训练任务，需要付费请人类专家和软件工程师编写。人们随后意识到这种方式成本高、速度慢，上限取决于同时编写任务的人数，于是开始寻找更可扩展的数据收集流程，并把目光转向 Docker 镜像和 Dockerfile。这与两讲前讨论的数据来源相呼应。
+\end{knowledgebox}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.92\textwidth]{figures/fig_36_osworld.jpg}
+\caption{OSWorld（Xie 等，2024）：在完整操作系统中跨应用完成真实桌面任务，以截图为输入，通过检查最终系统状态评分。环境包含操作系统、各类应用和界面，执行后得到最终状态，再由基于执行的评估给出结果。\vtag}
+\end{figure}
+\srcnote{01:06:57--01:07:09}
+
+在计算机使用方向，WebArena 等环境大多是模拟的，并且局限于浏览器。OSWorld 来自香港大学 Tao Yu 的团队等研究者，它的出发点是：最终人们关心的不只是浏览器操作，计算机使用是一个更大的范畴，也涵盖编程智能体和网页智能体；人们使用计算机，那就让模型像人一样使用计算机。
+
+讲者指出，这类基准的论文需要说明任务为什么需要用到整个环境。如果把一个 SWE-bench 任务直接放进 OSWorld，环境本身支持这类任务，但它并不合适，因为模型不需要与多少应用交互，只要在虚拟机里打开终端就能完成。OSWorld 的任务由人工策划，例如先通过终端操作文件系统，再把结果推送到 github.com，然后打开浏览器确认仓库创建成功，并通过浏览器把它分享给另一个用户账号。讲者认为，这里的一个重要思路是任务构造应当促使模型用到浏览器、终端，以及两者之外、计算机上可用的其他部分。
+
+\subsection{竞争式验证：CodeClash}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.92\textwidth]{figures/fig_37_codeclash.jpg}
+\caption{CodeClash（Yang 等，2025）：智能体在多轮锦标赛中改进自己的代码库，然后在代码竞技场中正面对抗；给它们的是目标，而不是指令。右侧是各模型按竞技场统计的 Elo 评分。\vtag}
+\end{figure}
+\srcnote{01:07:51--01:08:03}
+
+讲者说明 CodeClash 是他自己参与的工作。它的出发点是，静态基准通常会在模型变强后被做满，所有测试都被通过，于是需要新的基准；Terminal-Bench 1、2、2.1、3、4 这样的版本迭代就是这条路线，而且效果很好。CodeClash 则设想另一种可能：能否构造一个不容易饱和的基准？现实中是否存在代码相互竞争的任务，让模型编写的代码库相互对战，并据此计算 Elo？
+
+这样的任务重点不在于通过一组单元测试，而在于观察对手脚本的行为，并在多轮中做出推断。讲者以扑克机器人为例：第一轮中，自己的机器人比较保守，形势不利时倾向于弃牌；但对手的机器人亮出了一些手牌，看起来打得比较随意，也许可以利用这一点。那么在下一轮改进自己的扑克机器人时，能否根据对手的表现来调整？讲者总结，CodeClash 偏离了以单元测试、端到端测试作为验证方式的做法，把竞争引入了智能体编程。
+
+\subsection{长程与研究任务：BrowseComp、Vending-Bench 与 AIRS-bench}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.92\textwidth]{figures/fig_38_browsecomp.jpg}
+\caption{BrowseComp（Wei 等，2025）：寻找需要持续、创造性地浏览网页才能找到、但找到后很容易验证的冷僻事实。右侧饼图显示题目涉及的主题分布。\vtag}
+\end{figure}
+\srcnote{01:09:42--01:09:54}
+
+讲者提到，大约在 2024 到 2025 年，尤其是现在，多智能体基准越来越流行。多智能体通常与长程任务联系在一起：完成任务可能需要多个小时、数万步、数百万个词元。由于时间不多，讲者跳过了后面几个基准的详细讲解，只做了简短介绍。
+
+BrowseComp 由 Jason Wei 在 OpenAI 期间提出。讲者认为它的构造并不复杂：题目需要查阅多篇维基百科文章才能回答，相当于把浏览和网站检索结合在一起。他指出，这类基准很适合测试多智能体系统。幻灯片的描述是：寻找需要持续、创造性地浏览网页才能找到、但找到后很容易验证的冷僻事实。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.92\textwidth]{figures/fig_39_vendingbench.jpg}
+\caption{Vending-Bench（Backlund 等，2025）：在许多天里经营一个模拟的自动售货机生意（库存、定价、供应商），按最终净资产评分。主智能体可以调用远程工具和售货机工具，也可以与子智能体交互。\vtag}
+\end{figure}
+\srcnote{01:09:54--01:10:06}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.92\textwidth]{figures/fig_40_airsbench.jpg}
+\caption{AIRS-bench（Lupidi 等，2026）：20 个取自最优水平论文的机器学习研究任务；智能体在没有基线代码的情况下从想法做到实验，并对照人类最优水平评分。每个任务由问题、数据集和指标三元组规定。\vtag}
+\end{figure}
+\srcnote{01:10:06--01:10:18}
+
+Vending-Bench 让模型经营虚拟售货机的供应链，幻灯片描述为在许多天里管理库存、定价和供应商，按最终净资产评分。AIRS-bench 来自 FAIR 的一个团队。讲者说，如果关注“AI 做 AI 研究”这类话题，它指的就是让 AI 完成研究科学家的工作，例如数据清洗、监督微调和后训练。AIRS-bench 是其中之一，讲者还推荐了 PaperBench，以及 OpenAI 的 MLE-bench。
+
+\subsection{十二个基准的对照}
+
+把这些案例放回任务设定的框架，可以得到下面的对照。表中的问题陈述、环境和验证取自各案例幻灯片的描述。
+
+\begin{table}[H]
+\centering
+\footnotesize
+\begin{tabular}{>{\raggedright\arraybackslash}p{2.3cm}>{\raggedright\arraybackslash}p{5.3cm}>{\raggedright\arraybackslash}p{3.6cm}>{\raggedright\arraybackslash}p{3.2cm}}
+\toprule
+基准 & 任务 & 环境 & 验证 \\
+\midrule
+TextWorld & 完成文字冒险游戏中的任务 & 程序化生成的文字游戏 & 游戏得分 \\
+ALFWorld & 家务任务，如把干净的杯子放进咖啡机 & 与 3D 模拟器对应的文字游戏 & 任务是否完成 \\
+WebShop & 购买符合用户指令的商品 & 模拟电商网站 & 商品与指令的属性匹配 \\
+SWE-bench & 解决真实 GitHub issue & Python 仓库 & 仓库自带的单元测试 \\
+WebArena & 完成日常网页任务 & 真实网站的自托管副本 & 按结果评分 \\
+$\tau$-bench & 遵守领域政策完成客服请求 & 数据库接口与模拟用户 & 最终数据库状态 \\
+Terminal-Bench & 89 个真实工作流任务 & 每个任务独立的 Docker 环境 & 任务自带的测试 \\
+OSWorld & 跨应用的真实桌面任务 & 完整操作系统 & 最终系统状态 \\
+CodeClash & 改进代码库以赢得竞技场 & 多轮锦标赛与代码竞技场 & 对战胜负，汇总为 Elo \\
+BrowseComp & 寻找冷僻事实 & 网页浏览 & 答案匹配 \\
+Vending-Bench & 经营模拟售货机生意 & 模拟的邮件、采购与售货机 & 最终净资产 \\
+AIRS-bench & 20 个机器学习研究任务 & 无基线代码的研究环境 & 对照人类最优水平 \\
+\bottomrule
+\end{tabular}
+\caption{十二个智能体基准在任务、环境与验证上的对照（据案例幻灯片整理）。}
+\label{tab:cases}
+\end{table}
+
+\subsection{本章小结}
+
+十二个案例展示了智能体基准在三个要素上的不同选择。环境从文字游戏、模拟商店，发展到自托管网站、Docker 容器和完整操作系统，对模型的照顾逐渐减少；问题陈述从明确的购物约束，发展到隐藏在模拟用户中的目标，再到只给出目标的竞争；验证从游戏得分、属性匹配、单元测试和状态检查，发展到对战胜负和相对人类最优水平的评分。$\tau$-bench 说明加入用户会改变验证方式，Terminal-Bench 说明基准的任务来源会影响训练数据的获取方式，CodeClash 则尝试用竞争来避免饱和。下一节讨论怎样判断一个基准是否好。
+
+% =====================================================================
+\section{什么让基准变好}
+\label{sec:good}
+
+看过一批智能体基准之后，讲者用最后约十分钟讨论什么是好基准。他说明，三位授课教师根据经验整理出七项经常出现的性质，但这份清单并不穷尽，还有其他值得考虑的性质。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.92\textwidth]{figures/fig_41_good_benchmark_properties.jpg}
+\caption{好基准的七项性质：有挑战性、自然、有区分度、易于运行、易于验证、可解释、耐久。幻灯片同时指出两点：这些性质之间存在天然的张力；基准是“活的”软件，这些性质会随着模型的发展而变化。\vtag}
+\end{figure}
+\srcnote{01:11:51--01:12:03}
+
+七项性质是：有挑战性（challenging）、自然（natural）、有区分度（discriminative）、易于运行（easy to run）、易于验证（easy to verify）、可解释（interpretable）和耐久（durable）。讲者提醒，听这些性质时要注意它们之间存在天然的张力。例如，有挑战性意味着基准应当足够难，这与区分度密切相关；但如果任务越来越难，仍然要确保它们是自然的。他举了一个例子：可以把 200 个 GitHub issue 压缩进同一个环境，宣称造出了更难的 SWE-bench，因为现在要解决 200 个 issue 而不是一个。这确实更难，但是否更自然、更贴近真实，讲者把这个问题留给听众判断。
+
+讲者还回到基准为什么重要的讨论：构建基准时当然要深入任务本身，但不要过于陷入技术细节。归根到底，基准是一种向别人传达信息的载体，说明为什么某种能力值得关心，以及它为什么能区分当今模型之间有意义的差别。幻灯片还写道，基准应当尽可能让别人容易运行。
+
+\subsection{有挑战性：发布与饱和之间的有用窗口}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.92\textwidth]{figures/fig_42_challenging.jpg}
+\caption{有挑战性：任务应当足够难，以暴露行为或能力上的差距。曲线表示最佳分数随时间从发布走向饱和，中间的阴影区域是基准的有用窗口。\vtag}
+\end{figure}
+\srcnote{01:13:00--01:13:12}
+
+有挑战性的含义很直接。如果一个基准发布时成绩已经达到 90\%，就不太可能有人去努力提升它。如果希望别人使用你的基准，让它足够难就很重要。幻灯片用一条曲线表示静态基准的自然生命周期：SWE-bench 及其 Verified、多模态、多语言等变体，以及 Terminal-Bench 1、2.1、3、4，都经历了这样的过程。讲者把这段时期称为短暂的荣耀：基准发布后，模型提供方不断改进模型，当成绩进入 70\%、80\%、90\% 这一区间，也就是接近某种上限时，基准就变得不那么有用，从而推动下一个基准出现。因此，发布基准时最好让它具有挑战性。
+
+\subsection{自然：反映人们真正想要的任务}
+
+自然也可以称为贴近真实：任务应当反映人们想要的东西，而不是为了难而难。讲者提到，看到某些基准时可以问自己：例如一些益智游戏，确实很难，但他自己也做不好这些 puzzle，可它们是否对应一种有意义的模型能力？当基准宣称自己很难时，讲者认为同样重要的是它是否真实、自然，是否对应有用的东西。
+
+\begin{table}[H]
+\centering
+\small
+\begin{tabular}{>{\raggedright\arraybackslash}p{6.8cm}>{\raggedright\arraybackslash}p{6.8cm}}
+\toprule
+自然 & 人为构造 \\
+\midrule
+“解决 astropy 中的这个 GitHub issue”（SWE-bench） & “把每隔两个词的单词倒过来，再按长度排序”（合成 puzzle） \\
+“按航空公司政策更改我的航班”（$\tau$-bench） & “在一个由随机符号组成的 50$\times$50 网格中导航”（玩具环境） \\
+“从这次编程会话中断的地方继续”（SWE-Together） & “回答没有上下文的四选一常识题”（考试形式） \\
+\bottomrule
+\end{tabular}
+\caption{自然任务与人为构造任务的对照（据官方幻灯片“Natural”一页整理）。}
+\label{tab:natural}
+\end{table}
+
+官方幻灯片中有一页把自然任务与人为构造的任务并列：自然的例子来自 SWE-bench、$\tau$-bench 和 SWE-Together，人为构造的例子包括合成 puzzle、随机符号网格中的导航，以及没有上下文的四选一常识题。
+
+讲者用自己参与的 CodeClash 做了一个自我批评。CodeClash 使用的竞技场和环境都是编程游戏。向别人介绍时，这种竞争确实很有意思，但别人可能会问：为什么要关心我的模型能不能写出比另一个模型更好的贪吃蛇对战程序（BattleSnake）？讲者认为，这个问题虽然尖锐，但值得每个基准作者问自己。
+
+\subsection{有区分度：让系统之间的差距显现出来}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.92\textwidth]{figures/fig_44_discriminative.jpg}
+\caption{有区分度：左侧五个模型的分数集中在 89 到 92 之间，无法区分系统；右侧五个模型的分数从 18 到 78 拉开，排名清晰。\vtag}
+\end{figure}
+\srcnote{01:15:03--01:15:15}
+
+有区分度的基准能够区分不同的语言模型，从而显现细粒度的差异。讲者说，如果所有人都得 0\%，或者所有人都得 100\%，那么只能知道大家都很差或都很好。他联系到强化学习中 GRPO 的工作方式：只有一部分运行成功、而不是全部成功或全部失败时，才有学习信号。基准也类似，当能力之间存在差距时才有意思，这些数字可以提示某个模型在编程上很强；进一步查看，还能发现这个数字对应着更好的侦察、阅读问题和复现缺陷等具体行为。幻灯片左侧的示意中，五个模型的分数在 89 到 92 之间扎堆；右侧则从 18、34、47、61 到 78 依次拉开。
+
+\subsection{易于运行：尽量用一条命令复现}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.92\textwidth]{figures/fig_45_easy_to_run.jpg}
+\caption{易于运行：尽量让基准可以用尽可能少的命令（最好是一条）运行。建议用一个脚本完成全部设置，明确写出系统要求，并通过命令行而不是修改代码来暴露配置。图中是 SWE-bench 与 Terminal-Bench 的运行命令示例。\vtag}
+\end{figure}
+\srcnote{01:16:09--01:16:21}
+
+易于运行意味着让基准可以用尽可能少的命令运行，最好是一条，避免别人需要很多步骤才能复现。幻灯片给出三条建议：用一个脚本完成全部设置；明确写出系统要求；方便地暴露配置，通过命令行设置，而不是要求修改代码。
+
+\begin{lstlisting}[language=bash,caption={幻灯片展示的两条基准运行命令：SWE-bench 与 Terminal-Bench 都把数据集、挽具、模型和尝试次数作为命令行参数。}]
+python -m swebench.harness.run_evaluation \
+    --dataset_name princeton-nlp/SWE-bench_Verified \
+    --predictions_path preds.jsonl --run_id my_run
+
+uv run harbor run \
+    --path tasks/model_extraction-relu-logits \
+    --agent mini-swe-agent \
+    --model <MODEL> \
+    --env-file .env \
+    --n-attempts 1 \
+    --n-concurrent 1 \
+    --job-name terminal-bench-model-extraction \
+    --jobs-dir writeup/3_run_example_tasks/artifacts \
+    --yes
+\end{lstlisting}
+
+讲者设想了一个反例：假设有人做了自己版本的 $\tau$-bench，安装说明却要求先去 Hugging Face 下载数据集，再运行脚本把它转换成 Postgres 数据库，再运行一条不确定能否在 Mac 上使用的命令来启动数据库，然后在另一个终端里于某个端口启动网站，还要注意不能用另一个已被占用的端口。讲者认为这样的设置很糟糕：大家的时间都很宝贵，看到这样的说明后，即使基准很难，也可能因为无法快速迭代而不去尝试。
+
+易于运行既包括安装设置，也包括验证。例如模型给出了解答之后，还要启动一个需要运行 10 小时的单元测试套件。讲者说，早期的 SWE-bench 在优化之前确实如此：在 500 个实例上评估，每个实例有 10 到 100 个测试要运行，又没有好的并行方法。他提到，SWE-bench 在发布后的最初四五个月并不流行，原因就是验证运行起来很不方便。讲者由此强调，基准归根到底是一项与人密切相关的工作。
+
+\subsection{易于验证：能顺利运行，并且是有用的指标}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.92\textwidth]{figures/fig_46_easy_to_verify.jpg}
+\caption{易于验证：以“写一部很好的电视剧”这个困难而自然的任务为例，验证应当（a）能够顺利运行，（b）是一个有用的指标。三种验证方式各有缺点：语言模型作为裁判偏好长度和自身风格、可被钻空子、结果随提示和裁判变化；上线评估受营销干扰、每次发布只有一个样本、每个数据点需要数月；启发式指标主观且评审团规模小、获奖者稀疏、结果滞后。\vtag}
+\end{figure}
+\srcnote{01:17:21--01:17:33}
+
+讲者说，易于验证在前面已经讨论过，下一讲还会结合语言模型作为裁判进一步展开。除了验证能否方便地运行，还有验证本身是否可靠的问题。幻灯片用“写一部很好的电视剧”作为困难而自然的任务，说明易于验证意味着验证应当能够顺利运行，并且是一个有用的指标。三种可能的验证方式及其缺点如下。
+
+\begin{table}[H]
+\centering
+\small
+\begin{tabular}{>{\raggedright\arraybackslash}p{3.0cm}>{\raggedright\arraybackslash}p{4.6cm}>{\raggedright\arraybackslash}p{6.4cm}}
+\toprule
+验证方式 & 做法 & 缺点 \\
+\midrule
+语言模型作为裁判 & 让语言模型按评分细则给剧本打分 & 偏好长度和自身风格；可被钻空子；结果随提示和裁判变化 \\
+上线评估 & 发布后测量评分、收视率和留存率 & 受营销干扰；每次发布只有一个样本；每个数据点需要数月 \\
+启发式指标 & 使用代理指标，如获奖、影评分数 & 主观，评审团规模小；获奖者稀疏；结果滞后 \\
+\bottomrule
+\end{tabular}
+\caption{“写一部很好的电视剧”的三种验证方式及其缺点（据幻灯片整理）。}
+\label{tab:verify}
+\end{table}
+
+这个例子说明，一个任务可以既困难又自然，却很难找到既容易运行又真正有用的验证方式。
+
+\subsection{可解释：从轨迹看出失败原因}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.92\textwidth]{figures/fig_47_interpretable.jpg}
+\caption{可解释：容易理解模型在任务上是怎样行动的，轨迹可以被分析。图中的轨迹依次是阅读 issue、找到相关文件、修改了错误的函数、运行测试有 1 个失败、仍然提交。\vtag}
+\end{figure}
+\srcnote{01:17:42--01:17:54}
+
+可解释意味着容易理解模型在任务上是怎样行动的，轨迹可以被分析。讲者认为，这要求发布基准时提供合适的信息入口：一篇易读的论文、一个网站和一个 GitHub 仓库。如今 Claude Code 已经很普及，他建议智能体基准的网站最好配有轨迹查看器。可解释不仅指结果本身容易理解，还指其他实践者能够查看 Terminal-Bench 或 SWE-bench 的轨迹，根据失败模式思考怎样训练更好的模型或构建更好的系统；同时也指这些信息以容易获取的方式呈现。幻灯片中的轨迹示例标出了两个问题步骤：修改了错误的函数，以及在测试失败后仍然提交。
+
+\subsection{耐久：抵抗污染与钻空子}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.92\textwidth]{figures/fig_48_durable.jpg}
+\caption{耐久：抵抗污染和钻空子，使分数相对于它试图测量的能力仍然有意义，并确保任务不能被奖励篡改。三种做法是私有测试集（保留一部分测试集不公开，例如 HLE 的私有划分）、刷新任务（在训练截止日期之后加入新任务，例如 SWE-bench-Live、LiveCodeBench）和稳健的评分器（堵住捷径、加强测试，例如 SWE-bench Verified）。\vtag}
+\end{figure}
+\srcnote{01:18:45--01:18:57}
+
+耐久意味着抵抗污染和钻空子，使分数相对于它试图测量的能力仍然有意义，并确保任务不能被奖励篡改。
+
+\begin{importantbox}{耐久针对的两类威胁}
+一类是污染：任务来自公开来源，模型可能在训练中见过答案，分数反映的是记忆而不是解题能力。另一类是钻空子和奖励篡改：模型以不符合预期的方式通过验证，例如前面提到的用 \texttt{try-except} 隐藏错误。私有测试集和刷新任务主要应对污染，稳健的评分器主要应对捷径。
+\end{importantbox}
+幻灯片列出三种做法：私有测试集，即保留一部分测试集不公开；刷新任务，即在训练截止日期之后加入新任务；稳健的评分器，即堵住捷径、加强测试。
+
+讲者用 GitHub issue 解决类基准的发展来说明这些做法。SWE-bench 之后出现了一系列同类基准：从 SWE-bench Verified 到多语言和多模态版本，再到 Scale AI 的 SWE-bench Pro，以及数据供应商 Datacurve 最新发布的 DeepSWE。它们底层都沿用 SWE-bench 的任务设定，但每一代被广泛使用的基准都在某些方面有所改变。对 SWE-bench，人们抱怨较多的是污染：题目来自公开的 GitHub 仓库，模型可能已经在预训练或监督微调中见过所要求的 NumPy 修复方案，因此难以确定模型是不是自己想出了解法。
+
+一种应对是创建私有测试划分，SWE-bench Pro 就是这样做的：它有一组公开任务，也有一组私有任务，由基准方代为运行私有任务。DeepSWE 的做法不同：基准中的任务实例最终是公开的，但根据论文，这些任务不是通过爬取 GitHub 得到的，而是由人类专家借助 Claude 编写的 SWE-bench 式 issue；因为是新创建的，发布时没有被污染。讲者指出，这类基准也有一定的寿命：人们大量提升成绩之后，它同样会被污染，但在发布时，这一点可以算作优点。另一种做法见于 SWE-rebench、SWE-bench Live 和 LiveCodeBench：维护一个持续刷新的索引。讲者假设某个模型是三个月前训练的（他说明这只是随口假设的数字），那么这三个月内新建的 GitHub issue 和 PR 就不会被污染，由此可以建立一个持续更新的索引。他还提到，稳健的评分在前面已经讨论过。
+
+\subsection{基准的生命周期}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.92\textwidth]{figures/fig_49_benchmark_lifecycle.jpg}
+\caption{基准生命周期：提出、适应、饱和、替换。考试类从 MMLU 到 MMLU-Pro、GPQA、HLE；编程类从 SWE-bench Verified 到多语言版本、Pro、DeepSWE；终端类从 Terminal-Bench 1.0 到 2.1、4.0 等。\vtag}
+\end{figure}
+\srcnote{01:20:48--01:21:00}
+
+\begin{table}[H]
+\centering
+\small
+\begin{tabular}{>{\raggedright\arraybackslash}p{3.6cm}>{\raggedright\arraybackslash}p{10.4cm}}
+\toprule
+类别 & 发展线 \\
+\midrule
+考试 & MMLU $\rightarrow$ MMLU-Pro $\rightarrow$ GPQA $\rightarrow$ HLE \\
+数学 & GSM8K $\rightarrow$ MATH $\rightarrow$ AIME $\rightarrow$ FrontierMath \\
+对话 & MT-Bench $\rightarrow$ AlpacaEval（长度控制）$\rightarrow$ Arena-Hard \\
+编程 & SWE-bench Verified $\rightarrow$ 多语言版本 $\rightarrow$ Pro $\rightarrow$ DeepSWE \\
+计算机使用与网页 & WebShop $\rightarrow$ WebArena $\rightarrow$ OSWorld $\rightarrow$ BrowseComp \\
+终端 & Terminal-Bench 1.0 $\rightarrow$ 2.1 $\rightarrow$ 4.0 \\
+工具使用与客服 & ToolEmu $\rightarrow$ $\tau$-bench $\rightarrow$ $\tau^2$-bench \\
+\bottomrule
+\end{tabular}
+\caption{七类基准的发展线（据幻灯片整理）。}
+\label{tab:lifecycle}
+\end{table}
+
+幻灯片把基准的生命周期概括为“提出、适应、饱和、替换”。每一行的左侧是该类别中较早的智能体或语言模型基准，之后人们不断提出更难的版本，并改进验证方式、环境或问题陈述。讲者把这称为基准的良性循环。
+
+\subsection{好基准检查清单}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.92\textwidth]{figures/fig_50_good_benchmark_checklist.jpg}
+\caption{好基准检查清单：有挑战性、自然、有区分度、易于运行、易于验证、可解释、耐久，各自对应一个检查问题。\vtag}
+\end{figure}
+\srcnote{01:20:54--01:21:06}
+
+\begin{table}[H]
+\centering
+\small
+\begin{tabular}{>{\raggedright\arraybackslash}p{3.0cm}>{\raggedright\arraybackslash}p{11.0cm}}
+\toprule
+性质 & 检查问题 \\
+\midrule
+有挑战性 & 模型是否还有提升空间？ \\
+自然 & 任务是否反映真实的工作？ \\
+有区分度 & 它能否区分你关心的系统？ \\
+易于运行 & 同学能否在一个下午内运行起来？ \\
+易于验证 & 任务能否被自动且正确地验证？ \\
+可解释 & 智能体失败时，能否看出原因？ \\
+耐久 & 它能否抵抗捷径和污染？ \\
+\bottomrule
+\end{tabular}
+\caption{好基准检查清单（据幻灯片整理）。}
+\label{tab:good-checklist}
+\end{table}
+
+\subsection{本章小结}
+
+好基准的七项性质各有侧重：有挑战性保证模型还有提升空间，自然保证任务反映真实工作，有区分度保证能分开关心的系统，易于运行和易于验证降低别人使用的成本并保证评分可靠，可解释让失败原因可以被分析，耐久则抵抗污染和捷径。这些性质之间存在张力，例如更难的任务不一定更自然；它们也会随模型进步而变化，因此基准会经历提出、适应、饱和、替换的循环。基准设计好之后，还要看报告出来的分数是否可信，这是下一节的内容。
+
+% =====================================================================
+\section{什么让分数可信：公平、可复现、透明与诚实}
+\label{sec:trust}
+
+\begin{knowledgebox}{本节据官方幻灯片补充}
+讲者在讨论好基准时提到，幻灯片中还有一段关于可靠性的内容，他原本打算在最后花一分钟讲，但认为这部分已经被好基准的定义覆盖了大半。课程在好基准检查清单之后结束，讲者说明自己超时了一点，并预告下一讲讨论语言模型作为裁判。因此，“什么让分数可信”这一部分没有在课堂上展开。下面根据官方幻灯片第 63 至 69 页补充。
+\end{knowledgebox}
+
+幻灯片对两部分的分工是：好基准为有效的任务设定提供准则，而分数的可信度关注的是尊重评估协议的最佳实践。一个基准可以由别人设计任务设定，使用者把自己的智能体（模型加脚手架）放到上面运行；运行过程中是否遵守评估协议，决定了得到的分数能否与排行榜上的其他分数比较。幻灯片把这些实践归纳为四项：公平、可复现、透明与诚实。
+
+\subsection{公平：遵守协议}
+
+公平要求遵守协议，确保排行榜上的数字可以比较。运行时应当与基准保持一致的内容包括：脚手架与工具；轮数、时间和成本预算；模型设置；每个任务的尝试次数；互联网与资源访问权限。如果有所偏离，应当清楚说明怎样偏离以及为什么偏离。
+
+幻灯片用一组示意数字说明为什么这很重要：同一个系统在“最小脚手架、1 次尝试”下为 48\%，在“自定义脚手架、1 次尝试”下为 61\%，在“自定义脚手架、5 次中取最好”下为 72\%。这三个数字来自不同的运行条件，如果把它们放在同一张排行榜上直接比较，就会把脚手架和尝试次数带来的差异误认为模型能力的差异。
+
+\subsection{可复现：固定并记录所有版本}
+
+可复现要求把所有模型和系统细节写清楚，使别人能够得到相同的数字。幻灯片给出一段固定版本的配置示例：
+
+\begin{lstlisting}[caption={幻灯片中的版本固定示例：记录模型快照、推理强度、温度、挽具版本、数据集版本、镜像摘要和随机种子。}]
+# pin everything
+model: my-model-2026-05-01
+reasoning_effort: high
+temperature: 0.0
+harness: mini-swe-agent==1.4.2
+dataset: swe-bench-verified@a1b2c3d
+image: sha256:9f86d0...
+seeds: [0, 1, 2, 3, 4]
+\end{lstlisting}
+
+这段配置把模型名称与日期快照、推理强度、温度、挽具及其版本号、数据集及其版本、容器镜像的摘要，以及多次运行使用的随机种子都记录下来。它与公平一项列出的条件相互对应：公平关心运行时是否与基准一致，可复现关心这些条件是否被记录到别人可以照做的程度。
+
+\subsection{透明：报告数字之外的信息}
+
+透明要求报告的不只是数字，还包括运行次数、误差范围、成本和设置。幻灯片引用 DeepSWE 排行榜（Datacurve，2026 年 7 月）的数据：pass@1，每个任务运行 4 次以上，使用 mini-SWE-agent 挽具。
+
+\begin{table}[H]
+\centering
+\small
+\begin{tabular}{lrrrrr}
+\toprule
+模型 & pass@1 & $\pm$ CI & 每任务成本 & 输出词元 & 步数 \\
+\midrule
+claude-fable-5 [max] & 70\% & $\pm$4\% & \$21.63 & 119k & 88 \\
+gpt-5.5 [xhigh] & 67\% & $\pm$6\% & \$7.23 & 46k & 82 \\
+\bottomrule
+\end{tabular}
+\caption{DeepSWE 排行榜上的两项结果（据官方幻灯片“Transparent”一页整理）。}
+\label{tab:transparent}
+\end{table}
+
+幻灯片给出的解读是：单看数字，70\% 高于 67\%；但结合更多信息，这 3\% 的差距落在误差范围之内，而更高的分数每个任务的成本是另一个的 3 倍。只报告 pass@1 会让人以为前者更好；同时报告置信区间和成本，才能看出两者的差距并不明确，而且代价不同。
+
+\subsection{诚实：测试集只用于测量}
+
+诚实要求用测试集测量表现，而不是用它来调参或优化。幻灯片列出三条：
+\begin{itemize}
+  \item \textbf{不要在测试集上调参}：2015 年的 ImageNet 竞赛中，有一支队伍因为向测试集提交次数过多而被取消资格。
+  \item \textbf{不要挑选运行结果}：实际运行了 10 次，却报告 pass@1，等于把“最幸运”的一次运行当作结果。
+  \item \textbf{发布你所报告的系统}：报告你开源的那个系统的数字。不要用一个变体在排行榜上优化，却发布另一个变体。
+\end{itemize}
+
+\subsection{可信分数检查清单}
+
+\begin{table}[H]
+\centering
+\small
+\begin{tabular}{>{\raggedright\arraybackslash}p{2.4cm}>{\raggedright\arraybackslash}p{11.6cm}}
+\toprule
+项目 & 检查问题 \\
+\midrule
+公平 & 是否使用了基准的挽具、预算和设置？如果没有，是否说明了怎样偏离？ \\
+可复现 & 模型快照、挽具、数据集和镜像版本是否都已固定并记录？ \\
+透明 & 是否报告了运行次数、误差范围、成本和被排除的任务？ \\
+诚实 & 是否避免了在测试集上调参或挑选最好的一次运行？被评估的系统是否就是要发布的系统？ \\
+\bottomrule
+\end{tabular}
+\caption{可信分数检查清单（据官方幻灯片整理）。}
+\label{tab:trust-checklist}
+\end{table}
+
+\subsection{本章小结}
+
+好基准关注任务设定是否合理，可信分数关注运行和报告时是否尊重评估协议。公平要求运行条件与基准一致，偏离时说明原因；可复现要求固定并记录模型、挽具、数据集和镜像的版本；透明要求同时报告运行次数、误差范围和成本，因为 3\% 的差距可能落在误差范围内，而成本相差 3 倍；诚实要求测试集只用于测量，不挑选最好的运行，并发布所报告的系统。
+
+% =====================================================================
+\section{总结与延伸}
+\label{sec:summary}
+
+讲者在课程结尾说明自己超时了一点，感谢大家留下，并预告下一讲讨论语言模型作为裁判。官方幻灯片的总结页把全讲归纳为四点：
+\begin{itemize}
+  \item 要改进基于语言模型的智能体系统，必须知道怎样测量它们的行为与表现。基准是实现这一点的主要工具。
+  \item 基准在概念上可以分解为三个关键组成部分：问题陈述、环境和指标。
+  \item 协议定义了在基准上运行语言模型智能体的超参数，确保所有系统之间的比较是公平的。
+  \item 不存在一个能统摄一切的评估。我们之所以能大致谈论一个模型有多强，依赖于追踪许多个基准。
+\end{itemize}
+
+\subsection{贯穿全讲的一条线索}
+
+把各部分连起来看，本讲的问题逐步收窄。开头的问题是怎样知道智能体系统变好了；回顾语言模型评估的历史后，答案落在基准上：一组任务加一个指标。基准提供共同的测量、方向和沟通基础，但古德哈特定律提醒我们，基准只是能力的代理，被当作目标后可能失真。
+
+智能体基准把“一次回答”扩展为“在环境中多步行动”，因此需要同时说明任务设定和评估协议。任务设定决定测什么：问题陈述从完整指定到开放式，环境从模拟到真实，验证从二值到连续、从静态到相对。评估协议决定怎样测：尝试次数、终止条件、模型配置、挽具和汇总方式。十二个案例表明，这些选择随着模型能力提升而变化，环境越来越真实，对模型的照顾越来越少，验证方式也从固定参照扩展到竞争。
+
+七项好基准性质回答怎样判断一个基准是否值得使用，其中有挑战性和耐久都与基准的生命周期有关：静态基准会饱和，也会被污染，于是被更难或更新的版本替换。可信分数的四项要求则回答怎样报告：即使基准本身设计良好，运行条件不一致、版本没有记录、只报告单一数字或挑选最好的运行，都会让分数失去可比性。
+
+\subsection{本讲义的整理}
+
+从读者的角度看，本讲提供了一套拆解和审查基准的方法。面对一个新的智能体基准，可以依次问：问题陈述给了多少信息？环境是模拟的还是真实的，别人能否复现？验证是二值还是连续、静态还是相对？协议固定了哪些运行条件？然后再用七项性质检查它是否值得使用，用四项可信要求检查报告的分数是否可以比较。幻灯片总结中“不存在一个能统摄一切的评估”这一点，也与古德哈特定律相呼应：单一基准容易被过度优化，追踪多个基准能减少对某一个代理指标的依赖。
+
+\subsection{延伸阅读}
+
+课程主页为本讲列出了三份阅读材料：
+\begin{itemize}
+  \item Zhu 等人，Establishing Best Practices for Building Rigorous Agentic Benchmarks（2025）：\href{https://arxiv.org/abs/2507.02825}{\nolinkurl{arxiv.org/abs/2507.02825}}。讨论构建严谨的智能体基准的最佳实践，可与本讲的任务设定、评估协议和可信分数要求对照阅读。
+  \item Ofir Press，How to Build Good Language Modeling Benchmarks（2024）：\href{https://ofir.io/How-to-Build-Good-Language-Modeling-Benchmarks/}{\nolinkurl{ofir.io/How-to-Build-Good-Language-Modeling-Benchmarks/}}。讨论怎样构建好的语言建模基准，可与本讲的七项好基准性质对照阅读。
+  \item Polo 等人，tinyBenchmarks: Evaluating LLMs with Fewer Examples（ICML 2024）：\href{https://arxiv.org/abs/2402.14992}{\nolinkurl{arxiv.org/abs/2402.14992}}。研究用更少的样本评估语言模型，与本讲关于评估成本和运行次数的讨论相关。
+\end{itemize}
+
+下一讲将讨论语言模型作为裁判，以及 pass@$k$ 和 pass$^k$ 等指标。本讲多次提到的验证可靠性、模型裁判与人类判断的一致性，以及多次运行怎样汇总，都会在那里展开。
+
+\end{document}

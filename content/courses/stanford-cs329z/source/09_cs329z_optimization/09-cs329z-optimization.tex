@@ -1,0 +1,1503 @@
+\documentclass[a4paper]{article}
+
+% CJK support: prefer ctex, fallback to XeTeX native line breaking
+\IfFileExists{ctex.sty}{
+  \usepackage[fontset=fandol]{ctex}
+}{
+  % Fallback for minimal TeX installs (e.g. MacTeX Basic, TeX Live scheme-basic)
+  % without ctex/xeCJK. Uses XeTeX's built-in CJK line breaking.
+  \usepackage{fontspec}
+  \XeTeXlinebreaklocale "zh"
+  \XeTeXlinebreakskip = 0pt plus 1pt
+  \IfFontExistsTF{Songti SC}{\setmainfont{Songti SC}}{%
+    \IfFontExistsTF{Noto Serif CJK SC}{\setmainfont{Noto Serif CJK SC}}{}%
+  }
+  \IfFontExistsTF{Heiti SC}{\setsansfont{Heiti SC}}{%
+    \IfFontExistsTF{Noto Sans CJK SC}{\setsansfont{Noto Sans CJK SC}}{}%
+  }
+}
+
+% Basic packages
+\usepackage{amsmath, amssymb}
+\usepackage{graphicx}
+\usepackage[margin=2.5cm]{geometry}
+\emergencystretch=3em
+\usepackage[most]{tcolorbox}
+\usepackage{etoolbox}
+\usepackage{listings}
+\usepackage{hyperref}
+\usepackage{booktabs}
+\usepackage{multirow}
+\usepackage{array}
+\usepackage{subcaption}
+\usepackage{float}
+\usepackage{tikz}
+\IfFileExists{pgfplots.sty}{
+    \usepackage{pgfplots}
+    \pgfplotsset{compat=1.18}
+}{}
+
+% ===== Highlight boxes =====
+\newtcolorbox{knowledgebox}[1]{
+    enhanced, colback=blue!5!white, colframe=blue!75!black, colbacktitle=blue!75!black,
+    coltitle=white, fonttitle=\bfseries, title={#1}, attach boxed title to top left={yshift=-2mm, xshift=2mm},
+    boxrule=1pt, sharp corners
+}
+
+\newtcolorbox{importantbox}[1]{
+    enhanced, colback=yellow!10!white, colframe=yellow!80!black, colbacktitle=yellow!80!black,
+    coltitle=black, fonttitle=\bfseries, title={#1}, sharp corners
+}
+
+\newtcolorbox{warningbox}[1]{
+    enhanced, colback=red!5!white, colframe=red!75!black, colbacktitle=red!75!black,
+    coltitle=white, fonttitle=\bfseries, title={#1}, sharp corners
+}
+
+\newtcolorbox{practicebox}[1]{
+    enhanced, colback=black!3!white, colframe=black!75, colbacktitle=black!75,
+    coltitle=white, fonttitle=\bfseries, title={#1}, sharp corners
+}
+
+% ===== Code listings =====
+\lstset{
+    basicstyle=\ttfamily\small,
+    keywordstyle=\color{blue},
+    stringstyle=\color{red!60!black},
+    commentstyle=\color{green!60!black},
+    breaklines=true,
+    frame=single,
+    numbers=left,
+    numberstyle=\tiny\color{gray},
+    captionpos=b,
+    extendedchars=false
+}
+
+% ===== Figure provenance and unit macros =====
+% \vtag goes inside \caption{...}; \srcnote{MM:SS--MM:SS} follows the figure environment.
+\newcommand{\vtag}{\protect\footnotemark}
+\newcommand{\srcnote}[1]{\footnotetext{视频画面时间区间：#1。若为裁剪图，时间区间仍对应原视频画面。}}
+% Units work in text and math mode; never hand-write $^\circ$ or \AA inside \mathrm.
+\newcommand{\degC}{\ensuremath{^{\circ}\mathrm{C}}}
+\newcommand{\um}{\ensuremath{\mu\mathrm{m}}}
+\newcommand{\nm}{\ensuremath{\mathrm{nm}}}
+\newcommand{\angstrom}{\ensuremath{\text{\AA}}}
+
+% ===== Front-page metadata =====
+% Fill these in when generating notes.
+\newcommand{\notetitle}{Stanford CS329Z 第 9 讲：\\[4pt] 优化 AI 智能体：\\[4pt] 提示与权重——GEPA、MIPRO、GRPO}
+\newcommand{\notesubtitle}{Engineering AI Agents · Optimization · Michael Ryan}
+\newcommand{\noteauthors}{lecture-to-notes}
+\newcommand{\notedate}{2026年12月26日}
+\newcommand{\videochannel}{Stanford Online}
+\newcommand{\videopublishdate}{2026 年秋季学期}
+\newcommand{\videoduration}{01:20:34}
+\newcommand{\videourl}{https://www.youtube.com/watch?v=e_m99aR7_3Q}
+\newcommand{\videocoverpath}{cover.jpg}
+
+\begin{document}
+
+\begin{titlepage}
+\centering
+{\Large 课程笔记\par}
+\vspace{1.2cm}
+{\huge\bfseries \notetitle\par}
+\ifdefempty{\notesubtitle}{}{
+\vspace{0.3cm}
+{\large \notesubtitle\par}
+}
+\vspace{0.5cm}
+{\large \noteauthors\par}
+\vspace{0.3cm}
+{\large \notedate\par}
+\vspace{1.0cm}
+\includegraphics[width=0.82\textwidth,height=0.40\textheight,keepaspectratio]{\videocoverpath}\par
+\vfill
+\begin{tcolorbox}[width=0.9\textwidth, colback=black!2!white, colframe=black!60, sharp corners]
+\textbf{视频作者/频道}：\videochannel\par
+\textbf{发布日期}：\videopublishdate\par
+\textbf{视频时长}：\videoduration\par
+\textbf{视频链接}：\href{\videourl}{\nolinkurl{\videourl}}\par
+\textbf{官方讲义}：\href{https://web.stanford.edu/class/cs329z/slides/lecture09.pdf}{\nolinkurl{web.stanford.edu/class/cs329z/slides/lecture09.pdf}}\par
+\textbf{课程主页}：\href{https://cs329z.stanford.edu/}{\nolinkurl{cs329z.stanford.edu}}
+\end{tcolorbox}
+\end{titlepage}
+
+\tableofcontents
+\newpage
+
+% =====================================================================
+\section{导论：用数据和评估表达意图}
+\label{sec:intro}
+
+一个 AI 系统搭好之后，往往还差最后一段距离才能满足具体场景的要求。缩小这段距离的办法之一，是手工改提示、改流程；另一种办法，是准备一组数据和一个评估指标，让算法自动搜索更好的配置。本讲由 Michael Ryan 讲授，讨论的正是后一种办法：怎样优化 AI 智能体，以及在改上下文（提示、示例）和改权重（微调、强化学习、蒸馏）之间应当怎样选择。
+
+\begin{importantbox}{本讲要回答的问题}
+怎样用数据和评估自动改进 AI 智能体；上下文优化、权重优化和“用智能体做优化”各自怎样工作；在具体条件下应当选择哪一种策略。
+\end{importantbox}
+
+\subsection{课前投票：哪个提示最好}
+
+讲者用一个投票开场（图~\ref{fig:poll}）。问题是：对 PaLM 2-L 指令微调模型（PaLM 2-L-IT）来说，下面三个提示哪一个最好？
+\begin{itemize}
+  \item A：\texttt{[Math Problem] Let's think step by step.}，准确率 71.8\%；
+  \item B：\texttt{[Math Problem] Take a deep breath and work on this problem step-by-step.}，准确率 80.2\%；
+  \item C：\texttt{[Math Problem] Let's combine our numerical command and clear thinking to quickly and accurately decipher the answer.}，准确率 74.5\%。
+\end{itemize}
+课堂举手的结果大致三等分。正确答案是 B，讲者认为这个结果相当不直观：事先很难找到理由说明 B 会比 A 或 C 更好。讲者特别点明了模型名称，因为哪个提示最好取决于具体模型。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_01_poll_result.jpg}
+\caption{课前投票揭晓：PaLM 2-L-IT 上三个提示的准确率，B“Take a deep breath and work on this problem step-by-step”以 80.2\% 最高。\vtag}
+\label{fig:poll}
+\end{figure}
+\srcnote{00:02:40--00:02:55}
+
+这个投票的用意在于引出优化的定义。既然无法事先判断哪个提示更好，就只能建立评估，把候选提示都跑一遍，看哪一个实际效果最好。讲者把优化概括为：通过数据和评估来表达意图，并据此改进系统。这与通常的做法形成对照——通常人们通过亲手搭建系统、为各个组件撰写提示来表达意图。后面会看到，这三个提示都来自 OPRO 论文，其中 B 是让 PaLM 自己优化提示时找到的。
+
+\subsection{本讲路线}
+
+本讲按五个部分展开：优化需要哪些条件；上下文优化，包括各种提示优化算法；权重优化，包括强化学习与蒸馏算法；用智能体做优化，即把智能体本身当作优化引擎；最后讨论在实践中应当根据情况选择哪种策略。
+
+\subsection{本章小结}
+
+课前投票说明，提示之间的优劣往往无法凭直觉预判，只能靠评估来比较。优化就是把这种比较系统化：用数据和评估表达意图，再自动搜索更好的系统配置。下一步要回答的是，在什么条件下这种自动搜索才可行、才值得做。
+
+% =====================================================================
+\section{优化的条件与收益}
+\label{sec:conditions}
+
+自动优化并不是任何时候都能用。它需要系统本身、用于优化的数据和衡量改进的指标三者同时具备；具备之后，还要判断当前问题是否适合交给优化，而不是继续手工设计。
+
+\subsection{三支柱：数据、系统与评估}
+
+讲者重提框架那一讲出现过的 AI 系统三支柱（图~\ref{fig:pillars}）：
+\begin{itemize}
+  \item \textbf{数据}：训练数据、展开轨迹（rollouts）、示范和人类反馈，都可以用来驱动系统改进；
+  \item \textbf{系统}：语言模型本身、复合 AI 系统或工作流、智能体系统；
+  \item \textbf{评估与指标}：通过率、精确匹配、LLM 评审、人类反馈，以及成本和延迟。
+\end{itemize}
+讲者强调，要优化一个 AI 系统，三者缺一不可：先把系统搭起来，收集用于优化的数据，再准备一种衡量优化效果的方法。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_02_pillars.jpg}
+\caption{AI 系统三支柱：数据、系统（模型、工作流或智能体）与评估指标，优化需要三者同时具备。\vtag}
+\label{fig:pillars}
+\end{figure}
+\srcnote{00:05:00--00:05:15}
+
+\subsection{最后一公里：上下文优化还有必要吗}
+
+讲者提到，每当谈及自己做过的提示优化工作时，常被问到两个问题：现在还需要摆弄提示吗？模型不会随着规模变大而自己变好吗？他的回答是：也许确实不必再摆弄提示的措辞，模型也确实会随规模变好，但上下文优化的范围比提示优化更广（图~\ref{fig:lastmile}）。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_03_last_mile.jpg}
+\caption{最后一公里问题：模型提供了很好的通用方案，优化用于针对具体场景做最后一段适配。\vtag}
+\label{fig:lastmile}
+\end{figure}
+\srcnote{00:05:45--00:06:00}
+
+他用“最后一公里”来解释原因。模型公司会尽量让模型在各种通用任务上表现良好，但具体系统要服务特定用途、解决特定问题，仍需要一段针对该场景的适配。完成这段适配有两条路。一条是非常仔细地设计系统，把意图的每一处细节都写进提示或系统的其他组件。另一条是建立评估，并约定“如果系统能在这个评估上拿到 100\%，我就认为它真正理解了我要完成的事”，然后优化系统，让它在评估上取得高分。
+
+\begin{knowledgebox}{为什么叫“上下文优化”而不是“提示优化”}
+讲者解释，他使用“上下文优化”这个说法，是因为“提示优化”容易让人联想到反复调整措辞，而这种做法在今天的语言模型上已经不那么必要。上下文优化还包括示例、反馈、轨迹等进入上下文的内容，讲者认为它会长期存在。
+\end{knowledgebox}
+
+\begin{importantbox}{优化的三个必要条件}
+优化一个 AI 系统需要三者同时具备：已经搭好的系统（语言模型、工作流或智能体）、可用于优化的数据（训练数据、展开轨迹、示范、人类反馈），以及衡量优化效果的评估或指标（通过率、精确匹配、LLM 评审、成本与延迟）。
+\end{importantbox}
+
+\subsection{什么时候值得优化}
+
+讲者列出三种适合优化的情形（图~\ref{fig:when}）：
+\begin{itemize}
+  \item 你拥有适合自己特定领域的数据和评估；
+  \item 示例和反馈能够传达那些难以在提示或系统架构中完整表达的要求；
+  \item 系统包含许多复杂组件，难以手工调优。
+\end{itemize}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_04_when_to_optimize.jpg}
+\caption{何时优化：有领域数据和评估、示例与反馈能表达难以写清的要求、系统组件复杂难以手工调优。\vtag}
+\label{fig:when}
+\end{figure}
+\srcnote{00:07:45--00:08:00}
+
+他用之前课程中的邮件解析例子说明第二点。那个系统要从邮件中提取日历事件的日期和时间，再加入日历。提示可以写得很简单，例如“提取日期和时间”，但真正的意图比这句话多：系统要求日期采用可解析的 ISO 格式，才能交给日历应用；如果一封邮件里有多个事件，也需要以某种方式处理。这些要求没有写进规格说明。上下文优化的价值之一，就是从数据和评估中学到这些隐藏的意图，并把它们放进系统。讲者的说法是，有时合适的评估比人能写出的描述更能传达意图，于是可以让系统去拟合这些评估。
+
+\subsection{优化带来的收益}
+
+讲者归纳了五项收益（图~\ref{fig:benefits}）：
+\begin{itemize}
+  \item \textbf{更高的可靠性}：减少反复出现的错误，提高跨任务的一致性；
+  \item \textbf{领域适配}：提升在专门任务、工作流和要求上的表现；
+  \item \textbf{更低的成本与延迟}：用更小的模型、更短的提示或更少的工具调用保持质量；
+  \item \textbf{从经验中学习}：把成功轨迹和失败反馈转化为持久的改进；
+  \item \textbf{适应性}：当模型、工具和任务要求变化时调整行为。
+\end{itemize}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_05_benefits.jpg}
+\caption{优化的收益：可靠性、领域适配、成本与延迟、从经验中学习、适应性。\vtag}
+\label{fig:benefits}
+\end{figure}
+\srcnote{00:09:45--00:10:00}
+
+成本方面，讲者回到邮件例子：课程之前展示过，可以用较大的模型优化出一个较小的模型，让后者表现同样好，从而省钱；后面讲到的蒸馏也是同一思路，用较大的教师模型训练较小的学生模型。适应性方面，他设想用某个版本的 GPT 搭好日历应用后，新一代模型发布，只要评估设置得好，就可以重新优化系统，在每一代模型上都尽量取得最好的表现。
+
+\subsection{本章小结}
+
+优化可行的前提是系统、数据和评估三者齐备；优化值得做的情形是领域要求难以完整写进提示、或系统组件多到难以手工调优。它解决的是通用模型与具体场景之间的最后一公里，带来可靠性、领域适配、成本和适应性上的收益。接下来进入具体算法，先看上下文优化中最早的一类：少样本优化。
+
+% =====================================================================
+\section{少样本优化：示例的顺序与自举}
+\label{sec:fewshot}
+
+上下文优化的第一类方法围绕少样本示例展开。要回答的问题是：放进提示里的示例应当怎样挑选、怎样排列，示例中缺少推理过程时又怎样补上。
+
+\subsection{少样本提示回顾}
+
+少样本提示来自早期 GPT 模型时期的工作《Language Models are Few-Shot Learners》。做法是在任务描述之外，再给模型看几个任务示例，不做任何梯度更新，模型也能从示例中学到任务的做法（图~\ref{fig:fewshot}）。课件的例子是英译法：任务描述为“Translate English to French”，示例包括 sea otter $\Rightarrow$ loutre de mer、peppermint $\Rightarrow$ menthe poivrée、plush giraffe $\Rightarrow$ girafe peluche，然后给出新词 cheese，期待模型按同样方式翻译。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_06_fewshot.jpg}
+\caption{少样本提示：在任务描述之外给出若干示例，不更新权重，模型从示例中学习任务。\vtag}
+\label{fig:fewshot}
+\end{figure}
+\srcnote{00:11:30--00:11:45}
+
+\begin{knowledgebox}{为什么示例顺序会改变结果}
+Lu et al. (2022) 发现模型对少样本示例的排列顺序非常敏感。讲者介绍这篇论文，主要是为了说明少样本优化的共同动机：尝试多种提示设置，观察它们怎样影响输出，再用开发集或探测集上的统计量挑选。
+\end{knowledgebox}
+
+\subsection{示例顺序的影响}
+
+讲者介绍的第一篇少样本优化论文是 2022 年的《Fantastically Ordered Prompts and Where to Find Them》（Lu et al.）。作者发现，模型对少样本示例的排列顺序非常敏感，于是研究怎样找到最好的排列。讲者说明，他介绍这篇论文主要是为了引出这类方法的动机，并不认为顺序优化本身在今天仍然必要。
+
+论文的设置是情感分类（图~\ref{fig:ordered}）。训练示例是带标签的影评，例如“has a way of seeping into your consciousness”来自一条正面影评。把这些示例按不同顺序放进提示，交给预训练语言模型，再让模型判断探测集（probing set）中每条文本的情感。探测集在这里相当于开发集。论文的一个特别之处是忽略探测集的真实标签，只优化探测集输出的统计性质。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_07_ordered_prompts.jpg}
+\caption{示例顺序优化的设置：尝试多种训练示例排列，观察探测集上的输出如何变化，并忽略探测集的真实标签。\vtag}
+\label{fig:ordered}
+\end{figure}
+\srcnote{00:13:45--00:14:00}
+
+\subsection{全局熵}
+
+第一种统计量是全局熵（图~\ref{fig:global}）。它衡量探测集输出标签分布的可压缩程度：
+\[
+\mathrm{GlobalE}_m = \sum_{v \in V} -p_m^{v} \log p_m^{v}
+\]
+\begin{itemize}
+  \item $\mathrm{GlobalE}_m$：第 $m$ 种示例排列下探测集输出的全局熵；
+  \item $V$：所有可能的输出标签集合；
+  \item $p_m^{v}$：在排列 $m$ 下，探测集样本被模型判为标签 $v$ 的比例。
+\end{itemize}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_08_global_entropy.jpg}
+\caption{全局熵：高全局熵时探测集输出在 0 和 1 之间分布，低全局熵时模型几乎总输出同一个标签。\vtag}
+\label{fig:global}
+\end{figure}
+\srcnote{00:14:15--00:14:30}
+
+课件用四个探测样本说明。高全局熵的排列下，模型对“the ending is universally panned”输出 0，对“features multiple endings”输出 1，对“quite hard to sit through”输出 0，对“nice movie”输出 1，标签有分布。低全局熵的排列下，模型对四个样本都输出 0，相当于坍缩到总是给出同一答案。讲者的解释是，“模型总是输出 0”很容易描述，而一个在标签之间变化的分布更难用简单规则描述，这正是熵所刻画的可压缩性。
+
+\subsection{局部熵}
+
+第二种统计量是局部熵（图~\ref{fig:local}）。它针对单个样本，查看模型给各个标签的对数概率，再对探测集取平均：
+\[
+\mathrm{LocalE}_m = \frac{\sum_{i} \sum_{v \in V} -p_{i,m}^{v} \log p_{i,m}^{v}}{|D|}
+\]
+\begin{itemize}
+  \item $\mathrm{LocalE}_m$：第 $m$ 种排列下的局部熵；
+  \item $i$：探测集中的样本编号，$D$ 为探测集；
+  \item $p_{i,m}^{v}$：在排列 $m$ 下，模型对样本 $i$ 输出标签 $v$ 的概率。
+\end{itemize}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_09_local_entropy.jpg}
+\caption{局部熵：单个样本上标签 0 与 1 的对数概率接近时为高局部熵，模型明显偏向一个标签时为低局部熵，最后对探测集取平均。\vtag}
+\label{fig:local}
+\end{figure}
+\srcnote{00:15:15--00:15:30}
+
+课件中，同一个样本“the ending is universally panned”，高局部熵时两个标签的对数概率几乎一样高，低局部熵时模型明显偏向标签 0。讲者指出一个看似矛盾的地方：对单个明显的样本，低局部熵可能是好事，因为模型很有把握；但作者的想法是，在整个探测集上希望局部熵偏高，说明模型在认真考虑各个选项。讲者补充，从结果看，全局熵往往是选择示例顺序更好的依据。
+
+\subsection{顺序搜索的结果}
+
+结果表比较了 GPT-3 2.7B 和 GPT-3 175B 在 11 个数据集上的表现（图~\ref{fig:ordertable}）。表中 Oracle 表示直接看开发集得分、挑出能找到的最好排列；GlobalE 和 LocalE 则根据探测集上的熵来挑选排列。讲者指出，除 Oracle 之外，全局熵是最好的方法；这些搜索找到的排列优于随机排列，有时提升可达 8\% 左右。讲者认为，这篇论文最值得记住的动机是：尝试多种提示设置，观察它们怎样影响结果。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_10_example_selection_table.jpg}
+\caption{示例顺序搜索结果：GPT-3 2.7B 与 175B 上，按全局熵或局部熵挑选的排列与默认排列、Oracle 排列的对比。\vtag}
+\label{fig:ordertable}
+\end{figure}
+\srcnote{00:17:00--00:17:15}
+
+\subsection{自举推理：STaR}
+
+思维链推理很重要，但带标签的少样本示例往往不包含推理过程。例如我们知道“the ending is universally panned”的标签是 0，却没有“panned 是负面词，所以是负面情感”这样的推理。STaR（Zelikman et al., 2022）的思路是通过拒绝采样挖掘推理轨迹（图~\ref{fig:star}）。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_11_star.jpg}
+\caption{STaR：模型生成理由和答案，答对则保留；答错则给出提示后重新生成理由，再用收集到的轨迹微调模型。\vtag}
+\label{fig:star}
+\end{figure}
+\srcnote{00:19:15--00:19:30}
+
+流程是：把问题交给语言模型，让它生成理由和答案。如果答案正确，就把“问题、理由、答案”作为训练样本。如果答案错误，就给模型一个提示，论文的做法是在正确答案旁注明“这是正确的”，让模型据此生成理由，然后再把结果作为训练样本。最后用这些样本微调语言模型。
+
+\subsection{不微调的自举：DSPy 的自举随机搜索}
+
+讲者强调，STaR 中包含微调，而自举推理也可以完全不做微调，只做上下文优化。DSPy 论文（Khattab et al., 2023）的做法是：把输入送过程序，生成推理和输出，再用指标打分；得分高就保留为示例，得分低就丢弃。然后把保留下来的示例放进模型上下文，在开发集上尝试不同组合，找出表现最好的一组少样本示例（图~\ref{fig:dspy}）。这就是自举随机搜索（Bootstrap Random Search）。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_12_dspy_bootstrap.jpg}
+\caption{DSPy 自举随机搜索：先自举示范，保留指标得分高的轨迹，再随机搜索示例组合，并给出 GSM8K 上的结果。\vtag}
+\label{fig:dspy}
+\end{figure}
+\srcnote{00:20:45--00:21:00}
+
+有学生问，搜索组合时到底在更换什么。讲者的回答是：假设拒绝采样得到了 30 个少样本示例，超参数规定上下文中放 6 个，就随机抽 6 个放进上下文，在开发集上运行整个程序并记录得分，再抽另外 6 个重复。改变的只有放进上下文的少样本示例。
+
+课件给出 GSM8K 数学应用题上的上下文学习结果（表~\ref{tab:dspy}）。讲者提醒，自举不仅适用于推理，也适用于标签本身，表中 vanilla 一行就是自举输出；在思维链（CoT）设置下，自举的是推理。
+
+\begin{table}[H]
+\centering
+\caption{DSPy 在 GSM8K 上的上下文学习结果（课件表 1）}
+\label{tab:dspy}
+\small
+\begin{tabular}{lllrrrr}
+\toprule
+程序 & 编译方式 & 训练数据 & \multicolumn{2}{c}{GPT-3.5} & \multicolumn{2}{c}{Llama2-13b-chat} \\
+ & & & Dev & Test & Dev & Test \\
+\midrule
+vanilla & none & n/a & 24.0 & 25.2 & 7.0 & 9.4 \\
+vanilla & fewshot & trainset & 33.1 & -- & 4.3 & -- \\
+vanilla & bootstrap & trainset & 44.0 & -- & 28.0 & -- \\
+vanilla & bootstrap$\times$2 & trainset & 64.7 & 61.7 & 37.3 & 36.5 \\
+\midrule
+CoT & none & n/a & 50.0 & -- & 26.7 & -- \\
+CoT & fewshot & trainset & 63.0 & -- & 27.3 & -- \\
+CoT & fewshot & +human\_CoT & 78.6 & 72.4 & 34.3 & 33.7 \\
+CoT & bootstrap & trainset & 80.3 & 72.9 & 43.3 & -- \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+从表中可以看到，CoT 程序配合自举示例时，GPT-3.5 开发集得分 80.3，高于使用人工思维链的 78.6。课件的结论是：自举推理或输出，再在训练集上随机搜索，可以优于提供人工推理或真实标签。
+
+\subsection{本章小结}
+
+少样本优化的共同思路是尝试多种示例配置，用开发集或探测集上的表现来挑选。早期工作用熵在无标签探测集上挑选示例顺序；STaR 用拒绝采样收集推理轨迹并微调模型；DSPy 把同样的拒绝采样用于上下文，保留得分高的轨迹作为示例，再随机搜索组合，在 GSM8K 上超过了人工思维链示例。下一类方法不再只挑选示例，而是让模型根据运行结果反思并改写指令。
+
+% =====================================================================
+\section{反思式优化：OPRO、MIPROv2 与 TextGrad}
+\label{sec:reflective}
+
+讲者把一批论文归入“反思式优化”：以某种方式运行程序，反思哪里做得好、哪里可以改进，再据此改进系统。本节依次介绍 OPRO、MIPROv2 和 TextGrad。
+
+\subsection{OPRO：把语言模型当作优化器}
+
+OPRO 来自 2024 年 Google DeepMind 的论文《Large Language Models as Optimizers》，也是课前投票中“Take a deep breath”提示的出处。思路很简单：先用一个候选提示在一批数学题上运行，得到准确率分数，于是得到若干“提示—分数”对。把这些历史提示及其分数放进一个元提示，交给语言模型，请它根据过去尝试过的指令及各自表现，写出一条新指令（图~\ref{fig:opro}）。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_13_opro.jpg}
+\caption{OPRO：元提示列出按分数升序排列的历史文本及其得分，并附上任务示例，要求优化器 LLM 写出得分尽可能高的新文本。\vtag}
+\label{fig:opro}
+\end{figure}
+\srcnote{00:24:00--00:24:15}
+
+课件展示的元提示开头写道：“I have some texts along with their corresponding scores. The texts are arranged in ascending order based on their scores, where higher scores indicate better quality.”随后列出“Let's figure it out!”得分 61、“Let's solve the problem.”得分 63 等，再给出任务示例，说明文本会被替换进 \texttt{<INS>} 位置，最后要求：“Write your new text that is different from the old ones and has a score as high as possible. Write the text in square brackets.”讲者评价这个想法就是把所有信息都交给语言模型，看它能做出什么；他认为这篇论文有一定预见性，因为后来的智能体方法也是把大量信息交给模型，而且开始奏效。
+
+\subsection{OPRO 的结果}
+
+课件表格列出了不同优化器 LLM 找到的最佳指令，以及它们在 GSM8K 零样本测试上的准确率；所有结果都用预训练的 PaLM 2-L 作为评分模型（图~\ref{fig:oprores}，表~\ref{tab:opro}）。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_14_opro_results.jpg}
+\caption{OPRO 结果：不同来源的指令在 GSM8K 上的准确率，PaLM 2-L-IT 找到的“Take a deep breath…”达到 80.2。\vtag}
+\label{fig:oprores}
+\end{figure}
+\srcnote{00:24:45--00:25:00}
+
+\begin{table}[H]
+\centering
+\caption{OPRO：不同来源指令的 GSM8K 零样本测试准确率（评分模型为 PaLM 2-L）}
+\label{tab:opro}
+\small
+\begin{tabular}{lp{8.6cm}r}
+\toprule
+来源 & 指令 & 准确率 \\
+\midrule
+基线（Kojima et al., 2022） & Let's think step by step. & 71.8 \\
+基线（Zhou et al., 2022b） & Let's work this out in a step by step way to be sure we have the right answer. & 58.8 \\
+基线 & （空字符串） & 34.0 \\
+\midrule
+PaLM 2-L-IT & Take a deep breath and work on this problem step-by-step. & 80.2 \\
+PaLM 2-L & Break this down. & 79.9 \\
+gpt-3.5-turbo & A little bit of arithmetic and a logical approach will help us quickly arrive at the solution to this problem. & 78.5 \\
+gpt-4 & Let's combine our numerical command and clear thinking to quickly and accurately decipher the answer. & 74.5 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+“Let's think step by step.”的 71.8 来自思维链论文本身。用 PaLM 优化自身时找到的“Take a deep breath…”得分最高；GPT-4 提出的“numerical command”提示仍优于原来的思维链提示，但不如“Take a deep breath”。
+
+\subsection{课堂问答：评估的随机性与反思为何有效}
+
+有学生问，评估时怎样控制模型输出的不确定性。讲者说明，这篇论文的评估使用 PaLM 2，作者可以直接访问模型；实践中常常要通过 API 评估，通行做法是多次运行试验，据此估计方差。
+
+另一位学生问，除了经验结果，为什么这类策略能提升表现。讲者分两个时期回答。在早期，一种常见但缺乏严格研究的直觉是：模型自己写的提示更接近它的训练分布，而与训练分布差异很大的人工提示可能表现更差，搜索过程某种程度上是在寻找更接近训练分布的提示。到了今天，提示优化更多是为了补上最后一公里的规格说明：例如提示里忘了要求 ISO 8601 格式，运行后反思可以发现“失败是因为输出的数据格式不对”，于是把这一要求写进提示。
+
+\subsection{MIPROv2 总览}
+
+MIPROv2（Opsahl-Ong et al., 2024）是讲者本人主导的工作之一。它分三步（图~\ref{fig:mipro}）：
+\begin{enumerate}
+  \item 自举示范：如果程序使用思维链，示范中包含推理和输出；
+  \item 基于反思提出候选指令；
+  \item 搜索指令与示范的组合。
+\end{enumerate}
+第一步与前面介绍的拒绝采样相同；第二步尽量收集关于系统的信息，放进模型上下文来生成指令；第三步与自举搜索类似，但用贝叶斯搜索代替随机搜索。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_15_mipro_overview.jpg}
+\caption{MIPROv2 三步：自举示范、提出候选指令、用贝叶斯搜索寻找指令与示范的组合。\vtag}
+\label{fig:mipro}
+\end{figure}
+\srcnote{00:28:45--00:29:00}
+
+\subsection{第一步：自举少样本示范}
+
+讲者用鸢尾花分类作为贯穿的例子。这是经典机器学习数据集，输入是花瓣长度、花瓣宽度、萼片长度、萼片宽度四个特征，模型要判断属于 setosa、versicolor 还是 virginica。示例程序只有一次语言模型调用，但方法同样适用于多次调用串联的程序：
+
+\begin{lstlisting}[language=Python, caption={MIPROv2 示例中的语言模型程序：根据四个花的尺寸特征判断鸢尾花种类}]
+def classify_iris(ptl_len, ptl_wid, sep_len, sep_wid):
+    return (...)   # 一次 LLM 调用，输出 species
+\end{lstlisting}
+
+训练输入是若干带标签的样本，指标是精确匹配，即预测的种类是否正确。把训练样本多次送过程序，得到输出后用指标打分：得分低就丢弃这条轨迹，得分高就保留。课件给出一条保留下来的轨迹（图~\ref{fig:miproboot}）：输入 petal\_length 1.4、petal\_width 0.2、sepal\_length 4.6、sepal\_width 3.2，模型逐步推理后判断为 setosa，结果正确，于是这条轨迹被保存为可放进提示的示例。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_16_mipro_bootstrap.jpg}
+\caption{MIPROv2 自举少样本：保留下来的一条成功轨迹，包含输入特征、推理过程和正确答案 setosa。\vtag}
+\label{fig:miproboot}
+\end{figure}
+\srcnote{00:30:30--00:30:45}
+
+\subsection{第二步：有依据的指令提议}
+
+提出指令之前，MIPROv2 收集几类关于任务的信息，交给负责提议提示的语言模型。
+
+\textbf{程序感知的依据}：把 DSPy 代码交给模型阅读，让它描述程序要解决的任务（图~\ref{fig:miproprog}）。在鸢尾花例子中，模型写出：程序的任务是根据花瓣和萼片的尺寸，把鸢尾花分为三个种类之一，并通过推理这些尺寸来预测种类。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_17_mipro_program.jpg}
+\caption{程序感知的依据：让模型阅读程序代码，并描述程序要解决的任务。\vtag}
+\label{fig:miproprog}
+\end{figure}
+\srcnote{00:31:15--00:31:30}
+
+\textbf{数据感知的依据}：从训练数据中抽取样本交给语言模型，让它总结对数据的观察（图~\ref{fig:miprodata}）。模型写出数据集似乎有 setosa、versicolor、virginica 三类，各类在 petal\_length 和 petal\_width 上分布不同等。讲者特别说明，这里不会使用开发集数据，否则就是作弊。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_18_mipro_data.jpg}
+\caption{数据感知的依据：模型阅读训练数据样本，总结类别数量和各特征的分布。\vtag}
+\label{fig:miprodata}
+\end{figure}
+\srcnote{00:31:45--00:32:00}
+
+\textbf{成功的自举程序轨迹}：再次运行程序，丢弃错误轨迹，保留正确轨迹（图~\ref{fig:miprotraces}）。例如一次运行输出 versicolor，不正确，被丢弃；另一次输出 virginica，正确，被保存。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_19_mipro_traces.jpg}
+\caption{成功的自举程序轨迹：运行程序并按结果保留或丢弃轨迹，保留的轨迹作为指令提议的参考。\vtag}
+\label{fig:miprotraces}
+\end{figure}
+\srcnote{00:32:15--00:32:30}
+
+\textbf{提示技巧}：每次只向模型展示其中一条，例如“Don't be afraid to be creative”、“指令应包含一个高风险场景”、“给模型一个与任务相关的角色（如 ‘You are a ...’）”、“保持指令清晰简洁”。讲者认为这部分随时间推移不如其他部分站得住。
+
+最后把程序摘要、数据摘要、成功轨迹和提示技巧一起交给语言模型，生成候选指令（图~\ref{fig:miproinstr}）。生成的指令例如：“Using the provided petal length, petal width, sepal length, and sepal width measurements in centimeters, predict the iris species accurately to save a critically endangered species from extinction.”以及要求逐步给出推理的版本。讲者指出，带有“濒临灭绝”高风险场景的指令，正是提示技巧起作用的例子，当时效果很好，但今天未必那么必要。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_20_mipro_propose_instructions.jpg}
+\caption{MIPROv2 生成的候选指令：包括要求逐步推理的版本和带高风险场景的版本。\vtag}
+\label{fig:miproinstr}
+\end{figure}
+\srcnote{00:33:15--00:33:30}
+
+\subsection{第三步：用贝叶斯优化搜索组合}
+
+有了前两步得到的指令集和示范集，MIPROv2 反复采样组合，用贝叶斯代理模型更新“某条指令或某组示范是否好”的信念。讲者用图示解释（图~\ref{fig:miprobeliefs}）：对所有候选指令和示范集维护信念，初始为均匀分布；根据信念为程序采样参数。这是一个贝叶斯搜索问题，实现中使用树结构 Parzen 估计器（TPE），讲者不展开细节，并提到 Optuna 库有不错的实现。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_21_mipro_beliefs.jpg}
+\caption{MIPROv2 的组合搜索：对候选指令和示范集维护信念，按信念采样参数，放入程序评估后更新信念。\vtag}
+\label{fig:miprobeliefs}
+\end{figure}
+\srcnote{00:35:00--00:35:15}
+
+一次迭代的过程是：例如采样到指令 1 和示范集 2，把它们放进程序，即修改语言模型的提示；从训练数据中抽取一个小批量，在更新后的程序上运行；根据小批量结果更新信念，得分好就提高对应指令和示范集的信念，得分差就降低。这个过程重复 \texttt{num\_batches} 次，每隔几次迭代做一次完整评估，以避免被小批量的噪声误导，并决定最终交付哪一组指令和示范集。
+
+优化后的模块示例（图~\ref{fig:miproopt}）：初始指令是“Given the petal and sepal dimensions in cm, predict the iris species.”，优化后选出的指令是“Given the critical situation in which a rare species of iris is on the brink of extinction, predict the iris species based on the dimensions of the petals and sepals in order to save it from extinction.”，并配上自举得到的示范。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_22_mipro_optimized.jpg}
+\caption{MIPROv2 优化后的模块：选出的指令带有高风险场景，并附带自举示范。\vtag}
+\label{fig:miproopt}
+\end{figure}
+\srcnote{00:35:45--00:36:00}
+
+\begin{warningbox}{只看最终得分可能奖励错误的推理}
+有学生问，是否会检查答案正确但推理错误的轨迹。讲者回答，多数工作只看评估分数，因此可能出现奖励投机，有时确实会产生奇怪的行为；如果担心这一点，可以把“推理是否忠实”纳入指标，例如用 LLM 评审判断。另外，指令提议阶段只能使用训练数据，使用开发集会造成信息泄漏。
+\end{warningbox}
+
+\subsection{关于 MIPROv2 的课堂问答}
+
+\begin{itemize}
+  \item \textbf{是否检查推理轨迹本身？} 例如答案正确但推理过程错误。讲者回答，有可观测性工具可以监控，但他们当时没有监控推理轨迹。可以把推理是否忠实纳入指标，例如用 LLM 评审判断；多数工作只看评估分数，因此可能出现奖励投机，有时确实会产生奇怪的行为。不过随着模型变强，它们往往更能遵循指令。
+  \item \textbf{对新模型是否仍然有效？} 讲者说仍然有效，仍能看到有人报告 MIPRO 的结果；后面介绍的方法因为模型能力更强，可以做得更多。
+  \item \textbf{优化的是分布还是最终选一个？} 搜索过程探索分布，交付给用户时只给出得分最高的一个。
+  \item \textbf{这是否是多臂老虎机问题？} 讲者确认是，论文中也以此作为理论表述。
+\end{itemize}
+
+\subsection{TextGrad：文本形式的反馈梯度}
+
+TextGrad（Yuksekgonul et al., 2024）把程序定义为一串调用和工具组成的链（图~\ref{fig:textgrad}）。程序运行结束后得到正确或错误的结果，让语言模型反思“这个回答可以怎样改进”，再把反馈向前传播：把后一阶段得到的反馈、该阶段的输出和输入一起交给前一阶段，询问可以怎样改进，如此沿程序反向传递。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_23_textgrad.jpg}
+\caption{TextGrad：语言模型反思回答和提示可以怎样改进，并把文本反馈沿程序反向传播；优化前后的提示准确率从 77.8\% 提升到 91.9\%。\vtag}
+\label{fig:textgrad}
+\end{figure}
+\srcnote{00:39:00--00:39:15}
+
+课件例子中，初始提示是“You will answer a reasoning question. Think step-by-step. The last line of your response should be of the following format: ‘Answer: \$VALUE’ where VALUE is a numerical value.”，准确率 77.8\%。优化后的提示要求以清晰一致的格式列出每个物品及其数量，例如“- Item: Quantity”，直接从列表求和，核对每个物品与查询上下文的相关性，并复查最终计数，准确率提升到 91.9\%。
+
+\begin{warningbox}{TextGrad 中的“梯度”不是数值导数}
+讲者指出，TextGrad 大量借用了 PyTorch 和深度学习的术语，但所有操作都发生在文本上。所谓对回答求“导数”，是让模型阅读回答及其结果，反思应当改变什么，并没有真正的求导，也不涉及嵌入。损失就是在评估上得到的分数，再让语言模型据此反思。
+\end{warningbox}
+
+\subsection{本章小结}
+
+反思式优化把运行结果交给语言模型，让它提出更好的指令。OPRO 把历史提示和分数放进元提示，找到了“Take a deep breath”这样的指令；MIPROv2 先自举示范，再用程序、数据、成功轨迹等信息提出候选指令，并用贝叶斯优化搜索指令与示范的组合；TextGrad 把自然语言反馈沿程序反向传播。三者都依赖反思，但候选的保留方式不同。下一节的 GEPA 把反思与进化式搜索、帕累托前沿结合起来。
+
+% =====================================================================
+\section{GEPA：基于帕累托前沿的反思式提示进化}
+\label{sec:gepa}
+
+GEPA（Genetic-Pareto，课件写作 Genetic Pareto Prompt Evolution；Agrawal et al.）同样建立在 DSPy 程序之上，并且已经内置于 DSPy。它要解决的问题是：怎样在有限的运行预算内，让提示不断根据执行反馈改进，同时避免搜索只沿着一个平均得分最高的方向前进。
+
+\subsection{初始化与得分矩阵}
+
+搜索从默认提示开始，把它作为候选池中的第一个候选 $P_0$，并在开发集上运行（图~\ref{fig:gepa}）。开发集包含多个任务，课件中记为 Task 1、Task 2、Task 3。初始提示可能在这些任务上都失败；随着提示被修改，新的候选开始在部分任务上成功。每个候选在每个任务上的得分构成一个得分矩阵。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_24_gepa_overview.jpg}
+\caption{GEPA 总览：候选池、按任务取得分最高的候选并做帕累托过滤，再通过反思式提示变异或系统感知合并提出新候选，小批量评估有改进才加入候选池。\vtag}
+\label{fig:gepa}
+\end{figure}
+\srcnote{00:46:15--00:46:30}
+
+\subsection{帕累托前沿过滤}
+
+过滤时，对每个任务找出在该任务上得分最高的候选。讲者举例：Task 1 只有提示 3 解决了，于是保留提示 3；Task 2 被提示 1 和提示 2 都解决了，但提示 2 还解决了 Task 3，而提示 1 只解决了 Task 2，因此提示 2 帕累托支配提示 1，保留提示 2；Task 3 只有提示 2 解决，进一步支持保留提示 2。过滤后只留下帕累托最优的候选，后续只从这些候选中采样。
+
+\begin{knowledgebox}{为什么保留帕累托前沿}
+如果只保留平均得分最高的一个提示，那些在个别任务上表现最好、但平均分不高的提示就会被丢弃，而这些提示可能包含对某些任务有用的策略。按任务保留各自最好的候选，可以让搜索从多种互补的策略出发继续改进。
+\end{knowledgebox}
+
+有学生问，遗传算法通常维持很大的种群，例如 100 个个体，这里保留多少候选。讲者回答，由于帕累托最优的要求，候选池大小在一定程度上受评估集中任务数量的限制，具体数量取决于每次运行；也可以在此基础上修改算法，维持更多样的候选池。
+
+\subsection{反思式提示变异}
+
+生成新候选有两种策略，每一步先采样决定使用哪一种。第一种是反思式提示变异：从过滤后的候选池中采样一个候选，例如 $P_2$；从训练集采样一个小批量，用 $P_2$ 作为程序提示运行展开；利用指标 $\mu_f$ 获得文本反馈；然后反思并提出新提示。讲者的概括是：把这个提示在小批量训练样本上运行并打分，再看着实际输出思考这个提示可以怎样改进。
+
+\begin{importantbox}{帕累托前沿保留的是什么}
+GEPA 不保留平均得分最高的单一候选，而是对每个任务找出得分最高的候选，再去掉被其他候选帕累托支配的候选。这样，只在少数任务上表现最好的提示也能留在候选池中，成为后续变异或合并的出发点。候选池的大小因此在一定程度上受评估任务数量的限制。
+\end{importantbox}
+
+\subsection{系统感知合并}
+
+第二种策略是合并提示，体现了方法中的进化成分。它从候选池中采样两个候选，例如 $P_2$ 和 $P_3$。如果程序包含多个模块，例如之前邮件例子中的“提取邮件”和“选择表情符号”，两个候选可能在各个模块上有不同的提示。合并时，对每个模块从两个候选中策略性地选择一个模块的提示，例如取候选 3 的“选择表情符号”提示和候选 2 的“提取邮件”提示，拼成一个完整程序。如果某个模块在 $P_2$ 中进化过而在 $P_3$ 中没有，就从 $P_2$ 选取，反之亦然。
+
+\subsection{评估、接受与循环}
+
+新候选生成后，先做小批量评估。如果表现有改进，就在所有任务上评估，并把它加入候选池，以便判断它是否进入帕累托前沿；否则丢弃新候选，重新尝试。循环持续到优化预算用完。
+
+课堂问答澄清了几点：
+\begin{itemize}
+  \item 候选池中的候选都已经被评估过，加入新候选是为了让后续可以从它出发继续改进；
+  \item 候选池中的箭头表示 $P_1$、$P_2$ 由 $P_0$ 经反思式提示变异或合并产生；
+  \item 非帕累托前沿的候选不会被采样，讲者认为它们实际上被丢弃了；
+  \item 有学生担心从单一初始指令出发会陷入局部最优，是否可以让模型提出全新的指令。讲者认为可以把 GEPA 与 MIPRO 的做法结合，先生成一批种子指令，但他不确定 GEPA 的第一作者是否尝试过。
+\end{itemize}
+
+\subsection{GEPA 示例：PAPILLON 隐私保护推理}
+
+讲者用 PAPILLON（Siyan et al., 2025）的隐私保护推理任务展示 GEPA 的演化过程（图~\ref{fig:papillon}）。用户查询可能包含敏感信息，例如社会安全号码。流程是：把用户查询交给提示生成器，由本地模型把它改写成保护隐私的请求；把改写后的请求发给基于 API 的外部大模型，由它完成主要的推理和回答；再把原始用户查询和外部模型的回答交给信息聚合器，生成个性化的最终输出。这样，外部 API 模型始终不需要看到用户的隐私细节。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_25_gepa_papillon.jpg}
+\caption{PAPILLON 流程：提示生成器把用户查询改写为保护隐私的请求，外部 API 模型作答，信息聚合器结合原始查询生成最终输出；图中给出 GEPA 论文使用的基线提示。\vtag}
+\label{fig:papillon}
+\end{figure}
+\srcnote{00:48:30--00:48:45}
+
+讲者注意到，GEPA 论文使用的基线提示与 PAPILLON 原论文略有不同，推测是实验时做了调整。提示生成器的初始提示是：“Given a private user query, create a privacy-preserving request for a powerful external LLM. The LLM may assist without learning private information about the user.”第二个模块是外部 API 模型，提示就是查询本身，不做优化。第三个模块信息聚合器的提示是：“Respond to a user query. For inspiration, we found a potentially related request to a powerful external LLM and its response.”
+
+演化树（图~\ref{fig:gepatree}）从基础指令（节点 0，得分 82.26）出发，逐步分支。课件用摘要描述每次变化，因为提示本身很长：
+\begin{itemize}
+  \item 扩展隐私策略与任务理解：加入识别和泛化个人身份信息（PII）的详细指导，强调分析查询意图，并为改写引入推理说明；
+  \item 结构化输出与领域最佳实践：把输出规范为“推理”和“请求”两部分，明确禁止出现姓名或代码，描述抽象方式和示例用法；
+  \item 详细、透明的转换理由：要求透明的隐私推理和谨慎的抽象；
+  \item 严格、穷尽的规程：逐步抽象 PII 和专有信息，禁止部分遮盖，要求始终说明做法，在保证可审计隐私的同时最大化效用，不容忍任何泄漏。
+\end{itemize}
+树上后期节点的得分达到 97.6、93.67 和 94.33。讲者概括，提示在学习和分支中不断建立在已有提示之上。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_26_gepa_tree.jpg}
+\caption{GEPA 在 PAPILLON 上的演化树：从基础指令出发，经扩展隐私策略、结构化输出、透明转换理由到严格规程，节点旁标注得分。\vtag}
+\label{fig:gepatree}
+\end{figure}
+\srcnote{00:49:30--00:49:45}
+
+\subsection{GEPA 的结果}
+
+结果表在 GPT-4.1 Mini 上比较了多种优化方法（图~\ref{fig:gepares}，表~\ref{tab:gepa}）。讲者指出，表中的方法大多在本讲介绍过，只有 OptoPrime 没有讲到；GEPA，尤其是带系统感知合并的 GEPA+Merge，在这些基准上往往取得最高准确率。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_27_gepa_results.jpg}
+\caption{GEPA 结果：GPT-4.1 Mini 上各优化方法在六个基准上的得分与相对基线的提升。\vtag}
+\label{fig:gepares}
+\end{figure}
+\srcnote{00:49:45--00:50:00}
+
+\begin{table}[H]
+\centering
+\caption{GEPA 与其他优化方法在 GPT-4.1 Mini 上的比较（课件 GEPA Results）}
+\label{tab:gepa}
+\scriptsize
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{lrrrrrrrr}
+\toprule
+方法 & HotpotQA & IFBench & HoVer & PUPA & AIME-2025 & LiveBench-Math & 平均 & 提升 \\
+\midrule
+Baseline & 38.00 & 47.79 & 46.33 & 78.57 & 49.33 & 58.20 & 53.03 & -- \\
+Trace (OptoPrime) & 60.33 & 51.19 & 46.00 & 74.18 & 45.33 & 60.74 & 56.30 & +3.27 \\
+MIPROv2-No-Demos & 38.00 & 52.04 & 51.33 & 91.85 & 48.67 & 60.97 & 57.14 & +4.11 \\
+MIPROv2 & 58.00 & 49.15 & 48.33 & 83.37 & 51.33 & 61.84 & 58.67 & +5.64 \\
+TextGrad & 62.33 & 48.64 & 47.67 & 85.68 & 46.67 & 63.84 & 59.14 & +6.11 \\
+GEPA & 69.00 & 52.72 & 51.67 & 94.47 & 59.33 & 64.13 & 65.22 & +12.19 \\
+GEPA+Merge & 65.67 & 55.95 & 56.67 & 96.46 & 59.33 & 64.13 & 66.36 & +13.33 \\
+\midrule
+\multicolumn{9}{l}{用 Qwen3-8B 优化，在 GPT-4.1-Mini 上评估} \\
+GEPA-Qwen-Opt & 65.67 & 49.83 & 54.67 & 90.05 & 52.67 & 59.31 & 62.03 & +9.00 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+基线平均 53.03，GEPA 提升 12.19，GEPA+Merge 提升 13.33。表的最后一行说明，即使用较小的 Qwen3-8B 来做优化，再在 GPT-4.1-Mini 上评估，GEPA 仍能带来 9.00 的提升。
+
+\subsection{上下文优化小结}
+
+讲者总结，今天仍然有用的上下文优化有两类核心策略（图~\ref{fig:ctxsum}）：
+\begin{itemize}
+  \item \textbf{少样本优化}：自举推理或输出，并搜索有用的少样本示例，是一种有效的提示优化模式；
+  \item \textbf{反思式优化}：运行任务、反思应当改变什么，再把结论写进提示，是一种有效模式；基于帕累托前沿的改进来演化提示，也有帮助。
+\end{itemize}
+讲者特别说明，GEPA 至今仍被频繁用于上下文优化。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_28_context_summary.jpg}
+\caption{上下文优化小结：少样本优化依靠自举与搜索，反思式优化依靠运行后反思，并可通过帕累托前沿演化提示。\vtag}
+\label{fig:ctxsum}
+\end{figure}
+\srcnote{00:50:30--00:50:45}
+
+\subsection{本章小结}
+
+GEPA 把反思式变异和系统感知合并作为生成新提示的两种方式，只从各任务上表现最好的帕累托候选中继续搜索，并只接受小批量评估有改进的新候选。PAPILLON 的演化树显示提示如何逐代积累隐私保护策略，结果表显示 GEPA 和 GEPA+Merge 的平均提升高于 MIPROv2 和 TextGrad。上下文优化到此结束；下一部分转向另一条路线：不改上下文，而是改模型权重。
+
+% =====================================================================
+\section{权重优化之一：面向智能体的监督微调}
+\label{sec:sft}
+
+权重优化直接修改模型参数。讲者先回顾监督微调（SFT）的基础，再说明怎样把它用于智能体：让较强的教师模型完成智能体任务，再用教师的轨迹训练学生模型。
+
+\subsection{交叉熵损失回顾}
+
+讲者回顾第 2 讲的交叉熵损失（图~\ref{fig:ce}）：
+\[
+L = -\sum_{i=1}^{V} y_i \log(p_i)
+\]
+\begin{itemize}
+  \item $L$：交叉熵损失，取负号是为了让损失越低越好；
+  \item $V$：词表大小，求和对词表中的每个词元进行；
+  \item $y_i$：当第 $i$ 个词元是数据中的目标词元时为 1，否则为 0；
+  \item $p_i$：模型给第 $i$ 个词元的概率，$\log(p_i)$ 是该词元的对数概率。
+\end{itemize}
+由于只有目标词元的 $y_i$ 为 1，这个损失实际上只看模型是否给正确词元分配了高概率，随后可以通过反向传播更新权重。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_29_cross_entropy.jpg}
+\caption{交叉熵损失：对词表中每个词元，用目标指示 $y_i$ 乘以该词元的对数概率并求和取负。\vtag}
+\label{fig:ce}
+\end{figure}
+\srcnote{00:52:15--00:52:30}
+
+\subsection{指令微调回顾}
+
+指令微调是给出指令和答案，例如“Please answer the following question. What is the boiling point of Nitrogen?”对应答案“-320.4F”，把这些指令—回答对作为训练数据，对期望输出计算交叉熵并反向传播（图~\ref{fig:ift}）。课件还展示了思维链微调：要求模型逐步推理，回答中包含推理过程；以及多任务指令微调（1.8K 个任务），目标是在推理时泛化到未见过的任务。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_30_instruction_ft.jpg}
+\caption{指令微调、思维链微调与多任务指令微调：以指令和期望回答为训练数据。\vtag}
+\label{fig:ift}
+\end{figure}
+\srcnote{00:52:45--00:53:00}
+
+\subsection{面向智能体的 SFT}
+
+把 SFT 用于智能体时，通常先让教师模型在智能体任务上展开，收集成功的轨迹；有时对教师足够信任，甚至不检查轨迹是否成功。然后用教师完成的任务对学生模型做后训练（图~\ref{fig:sftagents}）。对应到指令微调的形式，指令就是智能体任务的提示，输出就是教师模型为完成任务所做的全部操作。训练时关注任务和环境的多样性，希望学生从教师那里学会执行任务。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_31_sft_agents.jpg}
+\caption{面向智能体的 SFT：教师在智能体任务上展开，用成功轨迹微调学生，学生学会执行任务。\vtag}
+\label{fig:sftagents}
+\end{figure}
+\srcnote{00:53:00--00:53:15}
+
+\begin{knowledgebox}{SFT 是一种硬蒸馏}
+有学生问，用教师轨迹做 SFT 是否就是蒸馏。讲者回答，人们确实这样称呼它：SFT 属于硬蒸馏，直接学习教师生成的文本；在策略蒸馏则进一步利用教师的对数概率，前提是能够访问教师模型。
+\end{knowledgebox}
+
+\subsection{教师轨迹示例}
+
+课件用 OpenThoughts-Agent 的一条轨迹作为例子（图~\ref{fig:traj}）。任务是：在当前目录下找出所有文件名以 \texttt{.example.com} 结尾的文件（不区分大小写），忽略 \texttt{beta} 子目录中的内容，并把命令的标准输出和标准错误都捕获到指定文件中。教师智能体先说明需要同时捕获标准输出和标准错误，执行命令，终端返回捕获文件的字节数 48；然后它检查捕获文件内容，看到 \texttt{./alpha/one.example.com} 和 \texttt{./alpha/two.example.com}，确认任务完成。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_32_teacher_trajectory.jpg}
+\caption{OpenThoughts-Agent 教师轨迹：教师智能体执行查找命令、检查捕获文件并报告任务完成；也可以验证模型输出后用拒绝采样训练。\vtag}
+\label{fig:traj}
+\end{figure}
+\srcnote{00:53:30--00:53:45}
+
+讲者说明，OpenThoughts-Agent 并不总是验证教师是否正确，而是使用能力很强的教师，期望它们能解决从各个数据集中采样的任务，然后在这些输出上对学生做 SFT。课件也指出另一种做法：以某种方式验证模型输出，再用拒绝采样训练。
+
+\subsection{OpenThoughts-Agent 的数据流程}
+
+OpenThoughts-Agent 的 SFT 数据流程分六个阶段（图~\ref{fig:sftpipe}）：收集任务来源（Source Tasks）、混合任务（Mix Tasks）、筛选任务（Filter Tasks）、选择教师（Select Teacher）、生成展开（Generate Rollouts）、筛选展开（Filter Rollouts），得到最终配方（Final Recipe）。任务来自许多论文和 Hugging Face 仓库，混合阶段用来找出哪些任务组合在一起有用。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_33_sft_pipeline.jpg}
+\caption{OpenThoughts-Agent 的六阶段 SFT 数据流程：收集、混合、筛选任务，选择教师，生成并筛选展开。\vtag}
+\label{fig:sftpipe}
+\end{figure}
+\srcnote{00:55:45--00:56:00}
+
+\begin{knowledgebox}{教师不一定越强越好}
+讲者提到，OpenThoughts-Agent 发现不应总是选择最强的模型作为教师。如果用能力远超学生的模型去训练一个很小的学生模型，学生可能无法从中学习，因此教师的能力最好与学生更接近一些。讲者说，这一点在后面讲在策略蒸馏时还会涉及。
+\end{knowledgebox}
+
+筛选展开时可以使用长度过滤等标准；如果有验证器，筛选标准也可以是教师是否正确。讲者提示，关于智能体数据的细节会在后续由 John 讲授的智能体数据课程中展开。
+
+\subsection{数据规模与性能}
+
+结果图以数据集规模为横轴、准确率为纵轴，展示在 SWE-Bench Verified（100 题子集）、Terminal-Bench 2.0 以及全部基准平均上的表现（图~\ref{fig:sftscale}）。讲者的解读是：用强教师的展开做微调有帮助，随着训练数据增多，模型表现越来越好，SFT 能够利用大量数据持续改进模型。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_34_sft_scaling.jpg}
+\caption{OpenThoughts-Agent SFT 数据规模与准确率：在 SWE-Bench Verified（100 题）、Terminal-Bench 2.0 和全部基准平均上，数据越多表现越好。\vtag}
+\label{fig:sftscale}
+\end{figure}
+\srcnote{00:56:15--00:56:30}
+
+\subsection{FireAct：用多种推理模式的轨迹微调智能体}
+
+FireAct（Chen et al., 2023）出现在 ReAct 之后不久，研究怎样微调智能体（图~\ref{fig:fireact}）。它从多个数据集（HotpotQA、StrategyQA 等）收集问题，用思维链（CoT）、ReAct、Reflexion 等不同的推理设计模式，让能力较强的教师模型（GPT-4）生成轨迹；检查轨迹是否正确，移除错误的轨迹；再把它们统一改写成 ReAct 格式，用来微调 Llama2 等较小的模型。推理时遇到新问题，模型因为在多种模式上训练过，能够隐式选择使用哪种推理策略。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_35_fireact.jpg}
+\caption{FireAct：用 GPT-4 在多种任务和推理模式下生成轨迹，保留正确轨迹并改写为 ReAct 格式，微调较小的语言模型。\vtag}
+\label{fig:fireact}
+\end{figure}
+\srcnote{00:57:15--00:57:30}
+
+结果见表~\ref{tab:fireact}（图~\ref{fig:fireactres}）。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_36_fireact_results.jpg}
+\caption{FireAct 结果：提示方式下 GPT-4 与 GPT-3.5 的精确匹配，以及各模型在 ReAct 提示与 FireAct 微调下的对比。\vtag}
+\label{fig:fireactres}
+\end{figure}
+\srcnote{00:57:30--00:57:45}
+
+\begin{table}[H]
+\centering
+\caption{FireAct：提示方式与微调方式的精确匹配（EM）对比}
+\label{tab:fireact}
+\small
+\begin{tabular}{llr@{\qquad}lrrr}
+\toprule
+模型 & 提示 & EM & 模型 & ReAct & FireAct & 绝对/相对提升 \\
+\midrule
+GPT-4 & IO & 37.2 & Llama-2-7B & 14.8 & 26.2 & +11.4 / 77\% \\
+GPT-4 & CoT & 45.0 & Llama-2-13B & 21.2 & 34.4 & +13.1 / 62\% \\
+GPT-4 & ReAct & 42.0 & CodeLlama-7B & 17.4 & 27.8 & +10.4 / 60\% \\
+GPT-3.5 & IO & 22.4 & CodeLlama-13B & 20.8 & 29.0 & +8.2 / 39\% \\
+GPT-3.5 & CoT & 28.0 & CodeLlama-34B & 22.2 & 27.8 & +5.6 / 25\% \\
+GPT-3.5 & ReAct & 31.4 & GPT-3.5 & 31.4 & 39.2 & +7.8 / 25\% \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+讲者指出一个有意思的结果：用 GPT-4 展开微调后的 Llama-2-13B 作为智能体，准确率 34.4\%，高于用 ReAct 提示的 GPT-3.5（31.4\%）；讲者口述时把这两个数分别说成 34\% 和 31\%。微调 GPT-3.5 本身还能进一步提升到 39.2\%。这些结果说明基于教师的 SFT 能带来提升。
+
+有学生问，这是否就是蒸馏。讲者回答，蒸馏算法有很多种，人们确实把这种做法称为蒸馏；SFT 属于硬蒸馏（hard distillation），即直接学习教师生成的文本。后面的在策略蒸馏则更进一步，前提是能够访问教师模型的权重或对数概率。
+
+\subsection{本章小结}
+
+面向智能体的 SFT 把教师完成任务的整条轨迹当作期望输出，用交叉熵训练学生。OpenThoughts-Agent 展示了从任务收集到展开筛选的数据流程，以及性能随数据规模增长的趋势；FireAct 说明用多种推理模式的教师轨迹微调，可以让较小的开源模型超过更大模型的提示效果。SFT 学习的是教师的行为；下一种权重优化方法让学生自己尝试，并根据任务奖励学习。
+
+% =====================================================================
+\section{权重优化之二：强化学习、PPO 与 GRPO}
+\label{sec:rl}
+
+强化学习让学生模型自己在任务上展开，根据完成情况获得奖励，再更新权重。本节先说明智能体强化学习的基本设置，再比较 PPO 与 GRPO，重点解释 GRPO 怎样不用价值模型估计优势。
+
+\subsection{面向智能体的强化学习}
+
+典型做法是让学生在智能体任务上展开，成功完成任务就给予奖励，并更新权重（图~\ref{fig:rlagents}）。训练时关注环境和任务复杂度的多样性。讲者强调，可验证性非常关键：理想情况下能得到真正可验证的奖励，例如编程任务可以通过单元测试判断；如果环境无法严格验证，也可以用 LLM 评审，但必须有某种方式给出奖励。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_37_rl_for_agents.jpg}
+\caption{面向智能体的强化学习：学生展开得到轨迹，评估得到奖励，再更新权重。\vtag}
+\label{fig:rlagents}
+\end{figure}
+\srcnote{00:58:30--00:58:45}
+
+讲者沿用 OpenThoughts-Agent 的同一个文件查找任务（图~\ref{fig:rlenv}）。任务结束后，验证器把输出文件与期望输出做比较，例如 \texttt{cmp -S "\$EXPECTED" "\$OUTPUT"}，完全匹配就给出终止奖励。同一个任务在一个组内运行多次，多个组组成一个批次。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_38_rl_env.jpg}
+\caption{OpenThoughts-Agent 强化学习环境：外部奖励验证任务是否完成，验证器将输出与参考输出做精确匹配。\vtag}
+\label{fig:rlenv}
+\end{figure}
+\srcnote{00:59:15--00:59:30}
+
+\subsection{PPO 的组成}
+
+常用的强化学习方法有很多，讲者介绍其中两种：PPO 和 GRPO。GRPO 来自 DeepSeekMath 论文，讲者提到这个影响很大的方法出现在一篇讨论许多其他内容的论文第 10 页左右。
+
+PPO 中，策略模型是正在优化的模型，它生成一个输出，然后由另外三个模型参与打分（图~\ref{fig:ppo}）：
+\begin{itemize}
+  \item \textbf{奖励模型}：可以是训练出来的模型，也可以是环境给出的可验证奖励，用来给输出打分；
+  \item \textbf{参考模型}：未经优化的原始模型。强化学习会让模型偏离初始分布，如果不加以约束，可能出现奇怪的行为，因此用它计算 KL 散度作为正则；
+  \item \textbf{价值模型}：通常与策略模型结构相同，但对每个词元输出一个标量分数，估计轨迹中这一部分对最终答案的贡献。
+\end{itemize}
+奖励模型的分数与相对参考模型的 KL 散度组合成奖励，价值模型给出每个词元的价值，再用广义优势估计（GAE）把功劳或责任分配到每个词元，得到优势，用来更新策略模型。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_39_ppo.jpg}
+\caption{PPO：策略模型生成一个输出，奖励模型给出整个输出的一个奖励，参考模型给出逐词元 KL，价值模型给出逐词元价值，经 GAE 得到优势。\vtag}
+\label{fig:ppo}
+\end{figure}
+\srcnote{01:01:30--01:01:45}
+
+讲者解释 GAE 的含义：衡量这个词元与在这一步可能输出的其他词元相比有多大用处。如果某个词元比平均可能输出的词元更好，就提高它的概率；如果用处较小，就降低它的概率。
+
+\subsection{PPO 的代价}
+
+讲者列出 PPO 的三个问题：
+\begin{enumerate}
+  \item 需要在内存中保存四个模型。奖励模型可以换成环境的外部奖励，但参考模型、价值模型和策略模型都要驻留内存，开销较大；
+  \item 每一步要训练两个模型。价值模型会随策略模型一起更新，因此需要为两个模型保存优化器状态，也更耗时；
+  \item 有若干昂贵的逐词元步骤。计算 GAE 需要得到所有词元的价值，也就是对所有词元做前向计算。
+\end{enumerate}
+GRPO 正是针对这些问题提出的。
+
+\begin{warningbox}{PPO 的三项开销}
+PPO 需要在内存中保存策略、参考、奖励和价值四个模型；每一步要训练策略模型和价值模型两个模型；计算 GAE 还需要得到所有词元的价值。GRPO 去掉价值模型，用组内奖励的 z 分数估计优势，从而减少内存和计算开销。
+\end{warningbox}
+
+\subsection{GRPO 的结构}
+
+GRPO 从策略模型出发，对同一个问题生成多个输出，这些输出构成一个组（图~\ref{fig:grpo}）。KL 仍然按词元计算，但奖励是针对每个输出的，于是得到多个奖励，再通过组内计算得到每个输出的优势。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_40_grpo_diagram.jpg}
+\caption{GRPO 结构：策略模型对问题 $q$ 生成一组输出 $o_1,\dots,o_G$，奖励模型给出每个输出的奖励，组内计算得到优势，参考模型提供词元级 KL。\vtag}
+\label{fig:grpo}
+\end{figure}
+\srcnote{01:03:15--01:03:30}
+
+与 PPO 相比，GRPO 有三点不同：只需在内存中保存三个模型，而且“奖励模型”不一定是模型，实际主要关心策略模型和参考模型，不再需要价值估计；每一步只训练一个模型；只有 KL 是逐词元的，其余都在整个输出的层面计算。因此 GRPO 效率更高。
+
+\subsection{组内优势：奖励的 z 分数}
+
+没有价值模型时，GRPO 直接计算每个输出奖励的 z 分数：
+\[
+\hat{A}_{i,t} = \frac{R_i - \mathrm{mean}(\{R_1,\dots,R_G\})}{\mathrm{std}(\{R_1,\dots,R_G\})}
+\]
+\begin{itemize}
+  \item $\hat{A}_{i,t}$：第 $i$ 个输出中第 $t$ 个词元的优势，同一输出内各词元共享这个值；
+  \item $R_i$：第 $i$ 个输出的奖励；
+  \item $G$：组内输出的数量；
+  \item $\mathrm{mean}$、$\mathrm{std}$：组内所有输出奖励的均值和标准差。
+\end{itemize}
+
+讲者用编程任务举例：让模型尝试解决同一道编程题十几次，假设共有 10 个单元测试，其中三次通过了 70\% 的单元测试，另外三次通过了 60\%，奖励就是通过的单元测试比例。假设平均通过 40\% 的测试用例，那么通过 7 个测试的输出高于平均通过 4 个测试的输出，说明它比其他输出更好。再除以标准差，就得到这个输出高于均值多少个标准差，这个优势随后传回策略模型。
+
+\subsection{GRPO 目标函数}
+
+讲者逐项拆解了 GRPO 的目标函数（图~\ref{fig:grpoobj}）：
+{\footnotesize
+\[
+\begin{aligned}
+\mathcal{J}_{\mathrm{GRPO}}(\theta) = \mathbb{E}\!\left[q \sim P(Q),\ \{o_i\}_{i=1}^{G} \sim \pi_{\theta_{\mathrm{old}}}(O \mid q)\right] \frac{1}{G}\sum_{i=1}^{G}\frac{1}{|o_i|}\sum_{t=1}^{|o_i|} \Bigg\{ \min\!\Big[ & \rho_{i,t}(\theta)\,\hat{A}_{i,t}, \\
+& \mathrm{clip}\!\left(\rho_{i,t}(\theta),\, 1-\varepsilon,\, 1+\varepsilon\right)\hat{A}_{i,t} \Big] - \beta\, \mathbb{D}_{\mathrm{KL}}\!\left[\pi_\theta \,\|\, \pi_{\mathrm{ref}}\right] \Bigg\}
+\end{aligned}
+\]
+}
+其中重要性比记为
+\[
+\rho_{i,t}(\theta) = \frac{\pi_\theta(o_{i,t}\mid q, o_{i,<t})}{\pi_{\theta_{\mathrm{old}}}(o_{i,t}\mid q, o_{i,<t})}
+\]
+\begin{itemize}
+  \item $\rho_{i,t}(\theta)$：第 $i$ 个输出第 $t$ 个词元的重要性比，即新策略与旧策略下该词元条件概率之比；
+  \item $\theta$：当前策略参数；$\pi_{\theta_{\mathrm{old}}}$：采样该组输出时的旧策略。
+\end{itemize}
+\begin{itemize}
+  \item $\theta$：当前策略的参数；$\pi_{\theta_{\mathrm{old}}}$：采样这组输出时的旧策略；$\pi_{\mathrm{ref}}$：参考模型；
+  \item $q$：从数据集分布 $P(Q)$ 中抽取的提示；$o_i$：针对该提示采样的第 $i$ 个输出，$G$ 为组大小；
+  \item $\frac{1}{G}\sum_{i=1}^{G}$：对组内输出取平均；$\frac{1}{|o_i|}\sum_{t=1}^{|o_i|}$：对输出中的词元取平均；
+  \item $\rho_{i,t}(\theta)$：重要性比，衡量这个词元在新策略下相对于旧策略有多重要；
+  \item $\hat{A}_{i,t}$：上面由组内奖励 z 分数得到的优势；
+  \item $\mathrm{clip}(\cdot, 1-\varepsilon, 1+\varepsilon)$：把重要性比限制在 $1-\varepsilon$ 到 $1+\varepsilon$ 之间，避免在任何一个词元上更新过度；
+  \item $\beta$：KL 惩罚的系数，KL 项防止策略偏离参考模型太远。
+\end{itemize}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_41_grpo_objective.jpg}
+\caption{GRPO 目标函数的逐项标注：对提示和一组输出取期望，对组和词元取平均，重要性比乘以优势并裁剪，再减去 KL 惩罚。\vtag}
+\label{fig:grpoobj}
+\end{figure}
+\srcnote{01:06:45--01:07:00}
+
+讲者对重要性比的解释是：它等于当前策略输出这个词元的可能性，除以旧策略输出这个词元的可能性。比值为 1.0 表示优化前后同样可能；大于 1 表示优化使这个词元更可能出现；小于 1 表示更不可能。这个比值乘以优势，优势反映该输出相对于组内其他输出有多好。裁剪是一种稳定性措施：如果模型已经知道某条路径很好，强化学习可能不断沿这条路径把模型推得很远，裁剪把更新限制在一定范围内，避免对某条特别好的轨迹过度优化。讲者也坦言，第一次看到这个公式时未必能完全理解，希望这样的拆解能帮助建立直觉。
+
+\subsection{现实例子：DeepSeek-R1}
+
+DeepSeek-R1 的训练流程展示了强化学习在实际模型中的用法（图~\ref{fig:r1}）。从 DeepSeek-V3 Base 出发，用强化学习得到 DeepSeek-R1-Zero；从中采样推理数据，经过过滤和人工参与的整理，用于对基础模型做冷启动的长思维链 SFT，得到 DeepSeek-R1-Dev-1；再做强化学习，使用基于规则的奖励和语言一致性奖励，得到 DeepSeek-R1-Dev-2；然后采样数据，与非推理数据一起做 SFT，得到 DeepSeek-R1-Dev-3；最后在多种提示上做强化学习，使用基于规则的奖励和偏好奖励，得到 DeepSeek-R1。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_42_deepseek_r1_pipeline.jpg}
+\caption{DeepSeek-R1 训练流程：从基础模型经强化学习得到 R1-Zero，再经过冷启动 SFT、强化学习、SFT 和强化学习得到 R1。\vtag}
+\label{fig:r1}
+\end{figure}
+\srcnote{01:07:30--01:07:45}
+
+讲者用这个例子说明，可以从未经推理训练的模型出发，仅靠强化学习得到能够推理的模型；但实践中通常先做 SFT，再做强化学习。
+
+在 MATH 任务上比较 PPO 与 GRPO 的曲线中（图~\ref{fig:grpovsppo}），GRPO 的准确率整体高于 PPO（$\lambda=0.95$）和 PPO（$\lambda=1.0$）。讲者认为 GRPO 在这些数学任务上更好，而且它本身更简单、运行更高效。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_43_grpo_vs_ppo.jpg}
+\caption{GRPO 与 PPO 在 MATH 任务上随训练步数变化的准确率，GRPO 整体高于两种设置的 PPO。\vtag}
+\label{fig:grpovsppo}
+\end{figure}
+\srcnote{01:07:45--01:08:00}
+
+\subsection{课堂问答：SFT 与强化学习各自的作用}
+
+有学生问，SFT 阶段和强化学习阶段分别侧重什么。讲者回答，SFT 几乎是为了在模型中引导出推理能力：从不会推理的基础模型出发，通过 SFT 让它开始能够解决任务；之后强化学习的重点是构造多样而复杂的环境，让模型学会解决。训练前沿模型时需要强化学习，因为不存在可以直接用来做 SFT 的教师。另一个原因是强化学习是在策略（on-policy）的：模型执行的是它自己会选择的动作，而不是被告知最好的做法或教师的做法，这对学习过程有帮助。讲者也说，较小的模型通常更容易通过强化学习学习，并承认这个回答未必完全令人满意，背后还有更深入的讨论。
+
+另一位学生问，如果强化学习的结果还不如 SFT，是否还要继续用。讲者认为这取决于具体场景，但如果 SFT 更好，通常就直接用 SFT；不过有时 SFT 不是可选方案，例如训练前沿模型而没有教师时。
+
+\subsection{本章小结}
+
+智能体强化学习让学生自己展开，并用可验证的奖励评价结果。PPO 需要价值模型逐词元估计优势，因此要保存四个模型、训练两个模型；GRPO 对同一问题采样一组输出，用组内奖励的 z 分数作为优势，只需保存策略模型和参考模型，训练一个模型。GRPO 目标中的重要性比、裁剪和 KL 惩罚分别控制新旧策略差异、单步更新幅度和与参考模型的距离。强化学习给出的是整个输出层面的稀疏信号；下一种方法在学生自己的轨迹上提供逐词元的教师信号。
+
+% =====================================================================
+\section{权重优化之三：在策略蒸馏}
+\label{sec:opd}
+
+在策略蒸馏（on-policy distillation）结合了 SFT 的稠密监督和强化学习的在策略采样：学生从自己的策略中生成轨迹，教师在学生生成的每个前缀上给出逐词元的评价。
+
+\subsection{棋局类比：向高手观摩还是请教练点评}
+
+讲者引用 Thinking Machines 的博客文章，用学棋作类比（图~\ref{fig:chess}）。一种学法是在网上观看 Magnus Carlsen、Hikaru 等顶尖棋手的对局和讲解，他们的等级分在 2700--3000 左右。讲者认为，如果只靠这种方式学棋，大概很难下得好，因为顶尖棋手的对局会进入初学者很少遇到的局面。另一种学法是自己下一盘棋，请教练告诉你每一步是好是坏。讲者认为后者更适合学习，因为学习者在尝试中学习，而前者只是观看高手的做法。在策略蒸馏对应的正是后一种学法：对自己实际走过的局面获得指导。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_44_opd_chess.jpg}
+\caption{在策略蒸馏的直觉：对自己实际下过的棋局获得指导，比只观看别人的棋局更有帮助。\vtag}
+\label{fig:chess}
+\end{figure}
+\srcnote{01:10:00--01:10:15}
+
+\subsection{SFT、强化学习与在策略蒸馏的对比}
+
+课件用“What is $5 + (2 \times 3)$?”比较三种方法（图~\ref{fig:compare3}）。
+\begin{itemize}
+  \item \textbf{SFT}：教师解出这道题，学生在教师轨迹的每个词元上有一个条件概率，例如 20\%、80\%、95\% 等，用交叉熵训练学生去预测教师的词元。
+  \item \textbf{强化学习}：学生自己生成轨迹，例如先算“5 + 2 is 7”再做乘法，这是错误的运算顺序，最终奖励为 0。讲者指出，学生知道自己错了，却不知道错在哪里，这很令人困惑。
+  \item \textbf{在策略蒸馏}：如果能访问教师的对数概率（要求教师是白盒模型），就可以拿学生的输出，按教师在该前缀下输出这个词元的可能性给每个词元打分。学生写出“5 +”之后接着输出“2”，教师认为这是很糟糕的下一个词元，因为它丢掉了括号，运算顺序不对。
+\end{itemize}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_45_sft_rl_opd.jpg}
+\caption{SFT、强化学习与在策略蒸馏：SFT 在教师轨迹上给出学生的逐词元概率，强化学习只给整个输出一个奖励，在策略蒸馏在学生轨迹上给出教师的逐词元概率。\vtag}
+\label{fig:compare3}
+\end{figure}
+\srcnote{01:12:15--01:12:30}
+
+讲者概括，在策略蒸馏根据教师的条件对数概率而不是学生的概率来施加奖励，并且是在策略的。三种方法的对比见表~\ref{tab:sampling}。
+
+\begin{table}[H]
+\centering
+\caption{三种权重优化方法的采样方式与奖励信号}
+\label{tab:sampling}
+\begin{tabular}{lll}
+\toprule
+方法 & 采样 & 奖励信号 \\
+\midrule
+监督微调 & 离策略（off-policy） & 稠密 \\
+强化学习 & 在策略（on-policy） & 稀疏 \\
+在策略蒸馏 & 在策略（on-policy） & 稠密 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+SFT 是离策略的，因为轨迹来自教师的策略；强化学习和在策略蒸馏都从学生采样。SFT 和在策略蒸馏的奖励信号是稠密的，因为每个词元都有分数；强化学习是稀疏的，因为只对整个输出给出一个奖励。
+
+\begin{importantbox}{在策略蒸馏的位置}
+在策略蒸馏从学生策略采样轨迹，因此是在策略的；教师在学生生成的每个前缀上给出逐词元概率，因此信号是稠密的。它结合了强化学习的在策略采样和 SFT 的稠密监督，但要求能够访问教师的对数概率。
+\end{importantbox}
+
+\subsection{在策略蒸馏损失}
+
+在策略蒸馏使用反向 KL 散度（图~\ref{fig:opdloss}）：
+\[
+\mathrm{KL}\!\left(\pi_\theta \,\|\, \pi_{\mathrm{teacher}}\right) = \mathbb{E}_{x \sim \pi_\theta}\!\left[\log \pi_\theta(x_{t+1} \mid x_{1..t}) - \log \pi_{\mathrm{teacher}}(x_{t+1} \mid x_{1..t})\right]
+\]
+\begin{itemize}
+  \item $\pi_\theta$：学生策略；$\pi_{\mathrm{teacher}}$：教师策略；
+  \item $x \sim \pi_\theta$：期望是对从学生策略采样的回答求的；
+  \item $x_{1..t}$：到第 $t$ 个位置为止的前缀；$x_{t+1}$：下一个词元；
+  \item 括号内是每个词元上学生对数概率减去教师对数概率。
+\end{itemize}
+讲者的解释是：在从策略采样的回答上取期望，比较学生和教师的对数概率之差。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_46_opd_loss.jpg}
+\caption{在策略蒸馏损失：在学生策略采样的回答上，计算每个词元学生对数概率与教师对数概率之差的期望。\vtag}
+\label{fig:opdloss}
+\end{figure}
+\srcnote{01:13:00--01:13:15}
+
+\subsection{逐词元反馈示例}
+
+课件展示了一道考察现实推理的题目（图~\ref{fig:opdex}）：Beth 在第一分钟开始时往煎锅里放四块冰，第二分钟开始时放五块，第三分钟开始时又放了一些，第四分钟没有放；如果煎鸡蛋期间每分钟平均放入五块冰，第三分钟结束时锅里有多少块完整的冰？讲者解释，题目中的加法是干扰，正确答案应当是 0，因为煎锅在加热，冰会融化。学生却把它当成数学题，算出锅里有 20 块冰。图中按教师概率标注了学生输出的词元，讲者指出，学生说“冰在煎的过程中没有被融化或移除”这类内容时会受到惩罚，因为教师理解题目考察的是冰会融化这一物理直觉。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_47_opd_example.jpg}
+\caption{在策略蒸馏示例：学生把冰融化问题当作加法算出 20，教师按词元给出反馈，标红处为学生输出与教师判断不一致的词元。\vtag}
+\label{fig:opdex}
+\end{figure}
+\srcnote{01:13:45--01:14:00}
+
+\subsection{现实例子：Qwen3 系列}
+
+Qwen3 系列的后训练流程是在策略蒸馏的实际应用（图~\ref{fig:qwen3}）。旗舰模型从基础模型出发，依次经过长思维链冷启动、推理强化学习、思维模式融合和通用强化学习，得到 Qwen3-235B-A22B 和 Qwen3-32B。对于更小的模型，则从基础模型出发，通过强到弱蒸馏（Strong-to-Weak Distillation）从这些教师模型学习，得到 Qwen3-30B-A3B 以及 14B、8B、4B、1.7B、0.6B 等模型。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_48_qwen3_pipeline.jpg}
+\caption{Qwen3 后训练流程：旗舰模型经过冷启动、推理强化学习、思维模式融合和通用强化学习，轻量模型通过强到弱蒸馏得到。\vtag}
+\label{fig:qwen3}
+\end{figure}
+\srcnote{01:14:30--01:14:45}
+
+结果表比较了三种做法（图~\ref{fig:opdres}，表~\ref{tab:opd}）。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_49_opd_results.jpg}
+\caption{在策略蒸馏结果：离策略蒸馏、加强化学习、加在策略蒸馏在 AIME'24 和 GPQA-Diamond 上的准确率及 GPU 小时数。\vtag}
+\label{fig:opdres}
+\end{figure}
+\srcnote{01:14:45--01:15:00}
+
+\begin{table}[H]
+\centering
+\caption{在策略蒸馏与其他方法的比较（Qwen3 技术报告表 21）}
+\label{tab:opd}
+\begin{tabular}{lrrr}
+\toprule
+方法 & AIME'24 & GPQA-Diamond & GPU 小时 \\
+\midrule
+离策略蒸馏 & 55.0\% & 55.6\% & 未报告 \\
++ 强化学习 & 67.6\% & 61.3\% & 17{,}920 \\
++ 在策略蒸馏 & 74.4\% & 63.3\% & 1{,}800 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+讲者说明，离策略蒸馏就是 SFT，AIME 上约 55\%；强化学习提升到 67.6\%（讲者口述为 67\%）；在策略蒸馏最高，达到 74.4\%（讲者口述为 74\%），而且 GPU 小时数从 17{,}920 降到 1{,}800，成本低得多。课件的结论是：在策略蒸馏比强化学习更高效，并且得到了更好的模型。
+
+有学生问，如果给足 GPU 小时数，在策略蒸馏和 SFT 是否会收敛到同一个模型。讲者表示不了解背后的理论计算，但从直觉上认为，在花费大量算力的极限情况下会如此。
+
+\subsection{权重优化小结}
+
+课件用一张参考表比较三种权重优化方法（表~\ref{tab:weightsum}）。
+
+\begin{table}[H]
+\centering
+\caption{权重优化方法小结}
+\label{tab:weightsum}
+\small
+\begin{tabular}{llll}
+\toprule
+方法 & 轨迹来源 & 学习信号 & 训练目标 \\
+\midrule
+监督微调 & 收集的示范 & 参考词元与动作 & 最大化示范行为的似然 \\
+强化学习 & 学生生成的轨迹 & 任务奖励 & 最大化期望奖励 \\
+在策略蒸馏 & 学生生成的轨迹 & 学生生成前缀上的教师词元概率 & 在学生生成的轨迹上最小化与教师的差异 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{本章小结}
+
+在策略蒸馏让学生在自己生成的轨迹上学习，同时获得教师逐词元的稠密反馈，兼有强化学习的在策略采样和 SFT 的稠密监督。它需要能访问教师的对数概率。Qwen3 的结果显示，它在 AIME'24 上达到 74.4\%，高于强化学习的 67.6\%，而 GPU 小时数约为后者的十分之一。到这里，改上下文和改权重的方法都已介绍；下一部分讨论另一种思路：让智能体自己充当优化器。
+
+% =====================================================================
+\section{用智能体做优化}
+\label{sec:agents}
+
+前面的优化算法都有预先设计好的搜索流程。另一类做法是把一个能读写代码、运行实验的智能体放进环境，让它自己提出修改、执行并记录结果。本节介绍三个例子：Darwin Gödel Machine、Meta-Harness 和 Auto-Research。
+
+\subsection{Darwin Gödel Machine：自我修改的编程智能体}
+
+Darwin Gödel Machine（DGM；Zhang et al.）的思路是让智能体修改自己的挽具（harness）（图~\ref{fig:dgm}）。系统维护一个存档，保存所有尝试过的智能体，每个都是仓库历史中的一次完整提交。每一轮从存档中选择一个父代，选择概率与它在基准上的表现成正比，与它已有的子代数量成反比，后者是为了鼓励更多探索。父代根据自己的代码仓库和一条自我改进指令进行自我修改，生成改进自身的代码差异，得到新的编程智能体；新智能体在基准上评估后，作为子代加入存档。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_50_dgm_loop.jpg}
+\caption{Darwin Gödel Machine：从存档中选择父代，父代自我修改产生新的编程智能体，在基准上评估后加入存档。\vtag}
+\label{fig:dgm}
+\end{figure}
+\srcnote{01:16:15--01:16:30}
+
+\subsection{存档树与自我发现的改进}
+
+存档形成一棵分支的历史树（图~\ref{fig:dgmarch}）。评估分阶段进行：先在 10 个任务上测试基本功能，再扩展到 60 个任务，最后对得分不低于 0.4 且位于存档前两名的智能体，在 200 个任务上评估。进展曲线显示，最佳智能体的 SWE-bench 得分随迭代上升，存档平均分也逐步提高。曲线上标注了智能体自己发现的改进，例如通过字符串替换实现更细粒度的文件编辑、非空补丁的验证与重试、达到上下文上限时自动总结、按行更细粒度地查看文件、考虑历史的补丁生成与排序、多次补丁生成与排序。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_51_dgm_archive.jpg}
+\caption{DGM 存档树与进展曲线：分支历史中的智能体按评估阶段着色，最佳智能体得分随迭代上升，并标注了自我发现的改进。\vtag}
+\label{fig:dgmarch}
+\end{figure}
+\srcnote{01:16:45--01:17:00}
+
+\subsection{消融：自我改进与开放式探索}
+
+消融实验比较了完整 DGM、去掉开放式探索的 DGM 和去掉自我改进的 DGM（图~\ref{fig:dgmabl}）。讲者解释，自我改进指父代修改自身，而不是由一个元智能体去修改所有候选子代；开放式探索指从历史中采样过去的智能体，而不是总在最新、最好的版本上继续改进。结果显示两者都对性能至关重要：去掉其中任何一项，最佳智能体的得分都明显低于完整的 DGM。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_52_dgm_ablation.jpg}
+\caption{DGM 消融：在 SWE-bench 和 Polyglot 上，去掉自我改进或去掉开放式探索都会降低最佳智能体的得分。\vtag}
+\label{fig:dgmabl}
+\end{figure}
+\srcnote{01:17:00--01:17:15}
+
+\begin{knowledgebox}{DGM 中两个关键设计}
+讲者解释，DGM 的自我改进指父代修改自身，而不是由一个元智能体修改所有候选子代；开放式探索指从历史中采样过去的智能体，而不是总在最新、最好的版本上继续改进。消融实验显示，去掉其中任何一项都会降低最佳智能体的得分。
+\end{knowledgebox}
+
+\subsection{Meta-Harness：让元智能体看到全部历史经验}
+
+Meta-Harness 的想法与 DGM 相似：由智能体编写挽具代码，并查看过去尝试过的所有内容，不断迭代挽具代码（图~\ref{fig:metaharness}）。流程是：元智能体查看保存了全部经验的文件系统，提出挽具代码；挽具与 LLM 组合后在任务上评估；提出的代码、推理轨迹和评估分数全部存回文件系统，供下一轮参考。课件的概括是：让元智能体看到全部先前经验，并决定下一步修改什么。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_53_meta_harness_loop.jpg}
+\caption{Meta-Harness：元智能体根据文件系统中的全部经验提出挽具代码，评估后把代码、推理轨迹和分数存回文件系统。\vtag}
+\label{fig:metaharness}
+\end{figure}
+\srcnote{01:17:30--01:17:45}
+
+搜索进展图显示，Meta-Harness 随挽具评估次数增加，最佳表现上升到约 55\% 以上，高于 TTT-Discover、OpenEvolve 和 ACE 等其他方法（图~\ref{fig:mhres}）。在 TerminalBench-2 上，Meta-Harness 的通过率为 37.6\%，高于人工编写的 Goose（35.5\%）、Terminus-KIRA（33.7\%）、Mini-SWE-Agent（29.8\%）、Terminus-2（28.3\%）和 Claude Code（27.5\%）。讲者由此说明，智能体可以优化自身。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_54_meta_harness_results.jpg}
+\caption{Meta-Harness 搜索进展与 TerminalBench-2 通过率：Meta-Harness 以 37.6\% 高于多个手工编写的挽具。\vtag}
+\label{fig:mhres}
+\end{figure}
+\srcnote{01:17:45--01:18:00}
+
+\subsection{Auto-Research：在代码仓库中自动做实验}
+
+Auto-Research 是许多人想到过、并由 Andrej Karpathy 推广的想法。智能体在一个代码仓库中工作，读取仓库中的全部上下文，提出修改，提交到仓库并运行实验，查看指标是否改善；改善就接受修改，否则回退，把结果记录到日志文件，然后重复（图~\ref{fig:arloop}）。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_56_autoresearch_loop.jpg}
+\caption{Auto-Research 循环：读取上下文、提出修改、提交并训练、判断指标是否改善，改善则保留，否则用 git reset 回退，并记录到 results.tsv。\vtag}
+\label{fig:arloop}
+\end{figure}
+\srcnote{01:18:15--01:18:30}
+
+课件展示了 Karpathy 使用的实验循环提示（图~\ref{fig:arprompt}），其要点如下：
+
+\begin{lstlisting}[caption={Auto-Research 实验循环提示的要点（译自课件）}]
+实验在专用分支上运行（例如 autoresearch/mar5）。
+无限循环：
+1. 查看 git 状态：当前所在的分支/提交
+2. 直接修改代码，用一个实验想法调整 train.py
+3. git commit
+4. 运行实验：uv run train.py > run.log 2>&1
+   （重定向全部输出，不要用 tee，也不要让输出淹没上下文）
+5. 读取结果：grep "^val_bpb:\|^peak_vram_mb:" run.log
+6. 如果 grep 输出为空，说明运行崩溃。运行 tail -n 50 run.log
+   查看 Python 堆栈并尝试修复；尝试几次仍不行就放弃。
+7. 把结果记录到 tsv（不要提交 results.tsv，让它不被 git 跟踪）
+8. 如果 val_bpb 改善（更低），就推进分支，保留该 git 提交
+9. 如果 val_bpb 持平或变差，就 git reset 回到起点
+\end{lstlisting}
+
+提示最后说明，智能体是一个完全自主的研究者，有效就保留，无效就丢弃，并通过推进分支不断迭代；只有在感觉卡住时才回退到更早的状态，而且应当非常少用。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_55_autoresearch_prompt.jpg}
+\caption{Auto-Research 提示：实验循环的步骤，包括运行训练、读取验证指标、崩溃时查看日志、按指标决定保留或回退。\vtag}
+\label{fig:arprompt}
+\end{figure}
+\srcnote{01:18:00--01:18:15}
+
+讲者说明，这个设置最初用于自动研究，在 nanochat、nanoGPT 的速跑训练上改进模型。进展图显示共进行了 83 次实验，其中保留了 15 次改进，验证 BPB（越低越好）的当前最佳值逐步下降（图~\ref{fig:arprog}）。智能体对代码库的修改包括调整批大小、改变 warmdown，后期甚至改到了训练的随机种子。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_57_autoresearch_progress.jpg}
+\caption{Auto-Research 进展：83 次实验中保留 15 次改进，验证 BPB 的当前最佳值随实验推进下降。\vtag}
+\label{fig:arprog}
+\end{figure}
+\srcnote{01:18:30--01:18:45}
+
+\subsection{用智能体做优化的小结}
+
+讲者总结（图~\ref{fig:agentsum}）：智能体是相对有能力的优化器；把它们放进一个能够记录结果、构思方案并执行的环境中，它们就能较好地优化任何以软件形式运行的东西；此时，指标和评估成为最需要控制的部分。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_58_agents_opt_summary.jpg}
+\caption{用智能体做优化的小结：智能体是相对有能力的优化器，指标和评估成为最需要控制的部分。\vtag}
+\label{fig:agentsum}
+\end{figure}
+\srcnote{01:18:45--01:19:00}
+
+\subsection{本章小结}
+
+用智能体做优化时，搜索策略不再完全由人预先写死，而是由智能体根据历史经验决定下一步改什么。DGM 让父代自我修改，并按表现和子代数量选择父代，消融显示自我改进和开放式探索都重要；Meta-Harness 让元智能体读取全部历史日志来改进挽具，在 TerminalBench-2 上超过手工挽具；Auto-Research 用提交、运行、按指标保留或回退的循环改进训练代码。三者都依赖可靠的指标来判断改进，这也把问题引向最后一部分：在具体条件下应当选择哪种优化策略。
+
+% =====================================================================
+\section{选择哪种策略：上下文优化与权重优化}
+\label{sec:choice}
+
+最后一部分回答实践问题：面对一个具体系统，应当优化上下文、优化权重，还是把两者结合起来。讲者用三项研究说明两者的关系，再分别列出选择各自的理由。
+
+\subsection{BetterTogether：交替优化提示与权重}
+
+BetterTogether（Soylu et al., 2024）表明，权重优化和提示优化可以协同完成任务（图~\ref{fig:bt}）。算法先优化提示，再微调权重，然后再次优化提示：
+
+\begin{lstlisting}[caption={BetterTogether：交替进行提示优化与权重优化（课件算法 1）}]
+Input: Program Phi(Theta, Pi) = Phi_Theta o Phi_Pi,
+       with module weights Theta = [theta_1, ..., theta_|Phi|]
+       and module prompts Pi = [pi_1, ..., pi_|Phi|]
+       Training Set X and Metric mu
+function BetterTogether(Phi(Theta, Pi), X, mu)
+    Pi'  <- OptimizePrompts(Phi(Theta, Pi), X, mu)
+    Theta' <- FineTuneWeights(Phi(Theta, Pi'), X, mu)
+    Pi'' <- OptimizePrompts(Phi(Theta', Pi), X, mu)
+    return Phi(Theta', Pi'')
+end function
+\end{lstlisting}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_59_better_together.jpg}
+\caption{BetterTogether：交替优化提示与权重的算法，以及三种模型在 HotPotQA、GSM8K、Iris 上不同策略的结果。\vtag}
+\label{fig:bt}
+\end{figure}
+\srcnote{01:19:15--01:19:30}
+
+结果见表~\ref{tab:bt}。
+
+\begin{table}[H]
+\centering
+\caption{BetterTogether：不同优化策略的结果（课件）}
+\label{tab:bt}
+\scriptsize
+\begin{tabular}{lrrrrrrrrr}
+\toprule
+ & \multicolumn{3}{c}{mistral-7b-instruct-v0.2} & \multicolumn{3}{c}{llama-2-7b-chat} & \multicolumn{3}{c}{llama-3-8b-instruct} \\
+策略 & HotPotQA & GSM8K & Iris & HotPotQA & GSM8K & Iris & HotPotQA & GSM8K & Iris \\
+\midrule
+\multicolumn{10}{l}{基线策略} \\
+Vanilla Zero-shot & 17.2 & 40.3 & 26.0 & 13.2 & 24.0 & 0.0 & 31.6 & 72.7 & 48.0 \\
+Prompt Optimization ($\Pi$) & 33.8 & 46.4 & 57.3 & 33.3 & 26.0 & 56.7 & 46.9 & 77.9 & 79.3 \\
+Weight Optimization ($\Theta$) & 22.9 & 40.7 & 29.3 & 12.2 & 24.0 & 37.3 & 34.8 & 75.1 & 37.3 \\
+$\Pi \rightarrow \Pi$ & 33.8 & 47.7 & 59.3 & 32.6 & 24.7 & 64.0 & 46.5 & 77.6 & 82.0 \\
+$\Theta \rightarrow \Theta$ & 24.0 & 42.8 & 38.0 & 13.0 & 24.1 & -- & 34.4 & 44.1 & 39.3 \\
+\midrule
+\multicolumn{10}{l}{BetterTogether 策略} \\
+$\Pi \rightarrow \Theta$ & 36.3 & 47.3 & 30.7 & 32.7 & 27.3 & 26.7 & 42.8 & 77.6 & 44.0 \\
+$\Theta \rightarrow \Pi$ & 33.0 & 48.3 & 66.7 & 34.2 & 26.6 & -- & 43.6 & 78.9 & 78.7 \\
+$\Pi \rightarrow \Theta \rightarrow \Pi$ & 37.6 & 46.8 & 52.7 & 34.8 & 26.3 & 65.3 & 46.7 & 77.0 & 79.3 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+讲者的结论是：有时最好先优化提示，再优化权重，然后再优化提示。例如在 llama-2-7b-chat 的 HotPotQA 上，$\Pi \rightarrow \Theta \rightarrow \Pi$ 得到 34.8，高于单独提示优化的 33.3 和单独权重优化的 12.2。不过表中也有例外，例如 mistral 在 Iris 上 $\Theta \rightarrow \Pi$ 的 66.7 高于 $\Pi \rightarrow \Theta \rightarrow \Pi$ 的 52.7，因此组合顺序的效果与任务和模型有关。
+
+\subsection{样本效率：GEPA 与 GRPO}
+
+GEPA 论文显示，提示优化可以比强化学习更节省样本（图~\ref{fig:gepagrpo}）。图中横轴是展开次数，在 Qwen3 8B 的 HotpotQA 和 IFBench 上，GEPA 和 MIPROv2 在较少的展开次数内就明显提升，而 GRPO 需要多得多的展开次数，提升也更慢。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_60_gepa_vs_grpo.jpg}
+\caption{GEPA、MIPROv2 与 GRPO 随展开次数的表现（Qwen3 8B，HotpotQA 与 IFBench）：提示优化的样本效率明显高于强化学习。\vtag}
+\label{fig:gepagrpo}
+\end{figure}
+\srcnote{01:19:30--01:19:45}
+
+另一方面，OpenThoughts-Agent 的数据规模曲线说明，权重优化更依赖数据，但能够有效利用成千上万个样本持续提升。讲者据此把两者的差别概括为：上下文优化样本效率高，权重优化数据需求大但能随数据规模增长。
+
+\subsection{选择上下文优化的理由}
+
+讲者列出三条选择上下文优化的理由（图~\ref{fig:reasonsctx}）：
+\begin{itemize}
+  \item \textbf{只能通过 API 访问的模型}：一些强大的模型不提供微调接口，如果想使用最好的模型，有时只能做上下文优化；
+  \item \textbf{需要频繁、快速地重新优化}：例如每天都要重新优化，或者系统的某些部分在变化，上下文优化比权重优化更快，所需基础设施也更简单；
+  \item \textbf{环境交互代价高}：如果每次展开都非常昂贵，就需要样本效率高的方法。
+\end{itemize}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_61_reasons_context.jpg}
+\caption{选择上下文优化的理由：只能通过 API 访问的模型、需要频繁快速地重新优化、环境交互代价高。\vtag}
+\label{fig:reasonsctx}
+\end{figure}
+\srcnote{01:20:00--01:20:15}
+
+\begin{practicebox}{选择优化策略时可以检查的条件}
+偏向上下文优化：模型只能通过 API 访问、需要频繁快速地重新优化、每次环境交互都很昂贵。偏向权重优化：上下文优化失败（尤其是指令遵循能力弱的小模型）、有强教师但需要更便宜的模型、上下文已经过长。两者也可以交替使用，例如 BetterTogether 的“提示 $\rightarrow$ 权重 $\rightarrow$ 提示”。
+\end{practicebox}
+
+\subsection{选择权重优化的理由}
+
+选择权重优化的理由也有三条（图~\ref{fig:reasonsw}）：
+\begin{itemize}
+  \item \textbf{上下文优化失败}：特别是小模型，有时指令遵循能力很弱，对提示不够敏感；
+  \item \textbf{有能力强的教师，但想要更便宜的模型}：直接把教师蒸馏到学生模型中往往有效；
+  \item \textbf{上下文越来越长}：上下文优化会给提示增加更多复杂度，有时用权重优化可以避免提示优化带来的上下文膨胀。
+\end{itemize}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_62_reasons_weights.jpg}
+\caption{选择权重优化的理由：上下文优化失败、有强教师但需要更便宜的模型、上下文过长。\vtag}
+\label{fig:reasonsw}
+\end{figure}
+\srcnote{01:20:15--01:20:30}
+
+\subsection{本章小结}
+
+上下文优化和权重优化并不是互斥的：BetterTogether 显示交替优化有时效果更好。选择时可以看几个条件：模型是否只能通过 API 访问、是否需要频繁重新优化、每次交互是否昂贵，这些情况偏向上下文优化；上下文优化无效、需要把强教师压缩成便宜模型、或上下文已经过长，则偏向权重优化。
+
+% =====================================================================
+\section{总结与延伸}
+\label{sec:summary}
+
+\subsection{讲者的收束}
+
+讲者在结尾把选择问题落在具体条件上。上下文优化适合只能通过 API 使用的强模型、需要频繁重新优化的系统，以及每次环境交互都很昂贵的场景；权重优化适合上下文优化不起作用的小模型、希望把强教师蒸馏到更便宜模型的场景，以及上下文已经过长的系统。BetterTogether 说明两者可以交替使用，GEPA 与 GRPO 的对比说明提示优化更节省样本，而 OpenThoughts-Agent 说明权重优化虽然更依赖数据，却能利用大量样本持续提升。
+
+\subsection{本讲义的整理}
+
+把全讲的内容按“改什么”整理，可以得到下面的对应关系：
+\begin{itemize}
+  \item \textbf{优化的前提}：系统、数据和评估三者齐备。优化的作用是完成通用模型到具体场景的最后一公里，评估有时比人写出的规格更能表达意图。
+  \item \textbf{改上下文}：少样本优化通过熵、拒绝采样和搜索挑选示例；OPRO、MIPROv2、TextGrad 和 GEPA 都让模型根据运行结果反思，区别在于怎样提出候选、怎样保留候选。MIPROv2 用贝叶斯优化在预先生成的候选中搜索组合，GEPA 则不断生成新候选，并只保留各任务上的帕累托最优候选。
+  \item \textbf{改权重}：SFT 学习教师轨迹，信号稠密但离策略；强化学习在学生自己的轨迹上学习，信号稀疏，GRPO 用组内 z 分数代替 PPO 的价值模型；在策略蒸馏在学生轨迹上使用教师的逐词元概率，兼有在策略和稠密两个特点。
+  \item \textbf{让智能体来改}：DGM、Meta-Harness 和 Auto-Research 把提出修改、执行、评估和记录交给智能体，优化对象可以是挽具代码或训练代码，此时指标的可靠性决定了优化方向是否正确。
+\end{itemize}
+
+\subsection{延伸阅读}
+
+课程主页为本讲列出的阅读材料：
+\begin{itemize}
+  \item Agrawal et al., GEPA: Reflective Prompt Evolution Can Outperform Reinforcement Learning (2025)，\href{https://arxiv.org/abs/2507.19457}{\nolinkurl{arxiv.org/abs/2507.19457}}；
+  \item Opsahl-Ong et al., Optimizing Instructions and Demonstrations for Multi-Stage Language Model Programs, MIPRO (2024)，\href{https://arxiv.org/abs/2406.11695}{\nolinkurl{arxiv.org/abs/2406.11695}}；
+  \item Shao et al., DeepSeekMath: Pushing the Limits of Mathematical Reasoning in Open Language Models, GRPO (2024)，\href{https://arxiv.org/abs/2402.03300}{\nolinkurl{arxiv.org/abs/2402.03300}}。
+\end{itemize}
+讲者在课上还提到，关于智能体训练数据的细节会在后续的智能体数据课程中展开。
+
+\end{document}

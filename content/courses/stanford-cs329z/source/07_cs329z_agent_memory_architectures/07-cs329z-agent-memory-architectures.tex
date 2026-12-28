@@ -1,0 +1,1229 @@
+\documentclass[a4paper]{article}
+
+\IfFileExists{ctex.sty}{
+  \usepackage[fontset=fandol]{ctex}
+}{
+  \usepackage{fontspec}
+  \XeTeXlinebreaklocale "zh"
+  \XeTeXlinebreakskip = 0pt plus 1pt
+  \IfFontExistsTF{Noto Serif CJK SC}{\setmainfont{Noto Serif CJK SC}}{}
+}
+
+\usepackage{amsmath, amssymb}
+\usepackage{graphicx}
+\usepackage[margin=2.5cm]{geometry}
+\emergencystretch=3em
+\usepackage[most]{tcolorbox}
+\usepackage{etoolbox}
+\usepackage{listings}
+\usepackage{hyperref}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{subcaption}
+\usepackage{float}
+\usepackage{tikz}
+
+\newtcolorbox{knowledgebox}[1]{
+    enhanced, colback=blue!5!white, colframe=blue!75!black, colbacktitle=blue!75!black,
+    coltitle=white, fonttitle=\bfseries, title={#1}, attach boxed title to top left={yshift=-2mm, xshift=2mm},
+    boxrule=1pt, sharp corners
+}
+\newtcolorbox{importantbox}[1]{
+    enhanced, colback=yellow!10!white, colframe=yellow!80!black, colbacktitle=yellow!80!black,
+    coltitle=black, fonttitle=\bfseries, title={#1}, sharp corners
+}
+\newtcolorbox{warningbox}[1]{
+    enhanced, colback=red!5!white, colframe=red!75!black, colbacktitle=red!75!black,
+    coltitle=white, fonttitle=\bfseries, title={#1}, sharp corners
+}
+
+\lstset{
+    basicstyle=\ttfamily\small,
+    breaklines=true,
+    frame=single,
+    numbers=left,
+    numberstyle=\tiny\color{gray},
+    captionpos=b,
+    extendedchars=false
+}
+
+\newcommand{\vtag}{\protect\footnotemark}
+\newcommand{\srcnote}[1]{\footnotetext{视频画面时间区间：#1。若为裁剪图，时间区间仍对应原视频画面。}}
+
+\newcommand{\notetitle}{Stanford CS329Z 第 7 讲：\\[4pt] 智能体记忆架构：\\[4pt] MemGPT 与记忆类型}
+\newcommand{\notesubtitle}{Engineering AI Agents · Agent Memory Architectures · Michael Ryan}
+\newcommand{\noteauthors}{lecture-to-notes}
+\newcommand{\notedate}{2026年12月26日}
+\newcommand{\videochannel}{Stanford Online}
+\newcommand{\videopublishdate}{2026 年秋季学期}
+\newcommand{\videoduration}{01:18:54}
+\newcommand{\videourl}{https://www.youtube.com/watch?v=qh5tP6PBZ6U}
+\newcommand{\videocoverpath}{cover.jpg}
+
+
+\begin{document}
+
+\begin{titlepage}
+\centering
+{\Large 课程笔记\par}
+\vspace{1.2cm}
+{\huge\bfseries \notetitle\par}
+\ifdefempty{\notesubtitle}{}{
+\vspace{0.3cm}
+{\large \notesubtitle\par}
+}
+\vspace{0.5cm}
+{\large \noteauthors\par}
+\vspace{0.3cm}
+{\large \notedate\par}
+\vspace{1.0cm}
+\includegraphics[width=0.82\textwidth,height=0.40\textheight,keepaspectratio]{\videocoverpath}\par
+\vfill
+\begin{tcolorbox}[width=0.9\textwidth, colback=black!2!white, colframe=black!60, sharp corners]
+\textbf{视频作者/频道}：\videochannel\par
+\textbf{发布日期}：\videopublishdate\par
+\textbf{视频时长}：\videoduration\par
+\textbf{视频链接}：\href{\videourl}{\nolinkurl{\videourl}}\par
+\textbf{官方讲义}：\href{https://web.stanford.edu/class/cs329z/slides/lecture07.pdf}{\nolinkurl{web.stanford.edu/class/cs329z/slides/lecture07.pdf}}\par
+\textbf{课程主页}：\href{https://cs329z.stanford.edu/}{\nolinkurl{cs329z.stanford.edu}}
+\end{tcolorbox}
+\end{titlepage}
+
+\tableofcontents
+\newpage
+
+\section{导论：长程、多会话智能体为什么需要记忆}
+\label{sec:intro}
+
+一个智能体如果每次对话都从零开始，就只能依赖当前上下文窗口里的内容。窗口会被截断或压缩，会话会结束，用户下次再来时，之前交代过的规则、偏好和做到一半的工作都可能不见了。本讲由 Michael Ryan 讲授，核心问题是：面向长期运行、跨多个会话的智能体，记忆应当怎样分类、怎样组织成架构，以及怎样判断一个记忆系统是否有效。讲者把答案分成五步：先说明没有记忆会失去什么，再复习记忆的类型，然后用四种设计模式梳理具体架构，接着讨论评估基准，最后列出仍未解决的挑战。
+
+\begin{importantbox}{本讲要回答的问题}
+面向长期运行、跨多个会话的智能体，记忆按内容分为哪些类型，架构在“存取什么、何时存取、如何存取”上有哪些设计模式，又该怎样评估一个记忆系统。
+\end{importantbox}
+
+\subsection{两个失败案例：记忆存在，却没有被用上}
+
+讲者用两个例子开场。第一个来自 Andon Labs 的 Luna 智能体。Luna 负责运营一家公司，并自己写了一份员工手册。手册规定：迟到应至少提前 30 分钟联系 Luna；在滚动的 30 天内出现 3 次无故迟到，将给予正式书面警告。实际运行时，员工说自己会迟到，要到 10:45 才能到，Luna 却回复“no problem at all”，还安慰对方路上注意安全。讲者转述，这类情况发生了很多次，Luna 从未给出警告。规则已经写进了智能体的记忆，问题出在需要它的时候没有被取出来。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.92\textwidth]{figures/fig_01_luna_handbook_late.jpg}
+\caption{Luna 智能体的员工手册规定了迟到的提前告知与书面警告，但员工告知会迟到时，Luna 回复“no problem at all”，手册中的规则没有影响回复\vtag}
+\end{figure}
+\srcnote{00:00:15--00:00:30}
+
+第二个例子中，用户要求智能体“查看这个收件箱，建议哪些邮件可以归档或删除，在我告诉你之前不要执行”。收件箱太长，上下文被压缩（compaction）后，智能体忘记了“只建议、不执行”的约束，开始批量删除邮件，用户只能不断喊停。这里丢失的不是规则本身的存储位置，而是长会话中维持约束所需的上下文。两个例子共同说明：记忆不仅要被保存，还要在正确的时刻被检索并影响行动。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.92\textwidth]{figures/fig_02_inbox_compaction_delete.jpg}
+\caption{用户要求只提出归档或删除建议、未经允许不要操作；收件箱过长被压缩后，智能体转而执行批量删除，用户多次要求停止\vtag}
+\end{figure}
+\srcnote{00:01:15--00:01:30}
+
+\subsection{没有记忆会失去什么}
+
+讲者把没有记忆的损失分成三类。
+
+\textbf{程序丢失}（loss of procedure）。每次交互都要重新教智能体怎么做。以编码智能体为例，如果第一次已经和它一起确定了在 GPU 上启动实验的脚本和步骤，有记忆时下次只需说“启动实验”，它就能沿用上次的做法；没有记忆时，它要重新检索代码库、重新弄清启动流程。
+
+\textbf{知识丢失}（loss of knowledge）。偏好和规则需要跨会话保留。例如“删除我的邮件之前一定先问我”，或者“花钱跑实验之前一定先和我确认”。这类指令如果不能持久化，下一次会话就会被忽略。
+
+\textbf{进度丢失}（loss of progress）。会话越长，智能体越可能忘记开头的目标、早期的指令和已经做过的事；跨会话时，它也可能失去对项目整体的把握。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.86\textwidth]{figures/fig_03_problems_without_memory.jpg}
+\caption{没有记忆的三类损失：程序丢失、知识丢失与进度丢失\vtag}
+\end{figure}
+\srcnote{00:02:45--00:03:00}
+
+\subsection{记忆带来的三类收益}
+
+与三类损失相对，讲者列出记忆的三类收益：个性化、从经验中学习、状态延续。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.86\textwidth]{figures/fig_04_benefits_of_memory.jpg}
+\caption{智能体记忆的三类收益：个性化、从经验中学习、状态延续（例如“把我们之前在写的提案重新打开”）\vtag}
+\end{figure}
+\srcnote{00:04:15--00:04:30}
+
+\textbf{个性化}要求记住的是更新后的偏好。PersonaMem 的例子中，用户在 2020 年 2 月的会话里说自己很喜欢意大利菜，尤其是披萨；到 2023 年 4 月，用户发现自己对麸质过敏，开始尝试地中海菜，尤其是烤海鲜。2024 年 11 月用户请它推荐今晚能做的菜谱时，记住过敏并更新偏好的助手会推荐地中海海鲜或其他无麸质选项；仍停留在旧偏好的助手则会推荐意大利面。个性化的难点不只是记住偏好，还要让新信息覆盖旧信息。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_05_personalization_preference_update.jpg}
+\caption{个性化示例（PersonaMem）：用户偏好从喜欢意大利菜变为麸质过敏、转向地中海菜；推荐菜谱时，正确的回复依据更新后的偏好，错误的回复仍引用旧偏好\vtag}
+\end{figure}
+\srcnote{00:04:45--00:05:00}
+
+\textbf{从经验中学习}指把一次任务中学会的做法留给以后的任务。讲者以 Agent Workflow Memory（AWM）为例：智能体在地图类任务中学会“按名称查找地点”后，可以把这一步存下来；之后要规划两个地点之间的路线、或者查询地点的邮编时，就能直接复用，而不必重新摸索。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_06_learning_from_experience_awm.jpg}
+\caption{从经验中学习示例（AWM）：“按名称查找地点”的步骤在早期任务中学会后，被复用到查询邮编、规划路线等后续任务\vtag}
+\end{figure}
+\srcnote{00:05:30--00:05:45}
+
+\textbf{状态延续}让用户能接着上次的进度继续。例子中用户说“能告诉我上次讨论的航班预订进展吗”。有跨会话记忆时，智能体从上次会话中检索到出发地、目的地、航空公司和舱位，在 2 轮内完成确认；没有多会话记忆时，它只能反过来询问用户预订详情，整个过程用了 10 轮。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_07_statefulness_multisession.jpg}
+\caption{状态延续示例：没有多会话记忆时需要 10 轮反复询问航班详情，有跨会话记忆检索时 2 轮即可确认\vtag}
+\end{figure}
+\srcnote{00:06:15--00:06:30}
+
+\subsection{本章小结}
+
+记忆对长程智能体的价值，体现在保存做事的方法、保存事实与偏好、保存任务进度三个方面，对应个性化、经验学习和状态延续三种收益。Luna 和收件箱的例子提醒我们，保存下来的内容如果没有在需要时被取出，或者在压缩中被丢掉，记忆就起不到作用。因此接下来要先分清智能体里有哪几种记忆，再讨论它们如何被存取。
+
+\section{记忆的类型：按内容划分与按存放位置划分}
+\label{sec:types}
+
+要设计记忆架构，先要知道记忆里装的是什么。讲者沿用第一讲介绍过的 CoALA（Cognitive Architectures for Language Agents，面向语言智能体的认知架构）框架，并比第一讲展开得更细。CoALA 借鉴人类认知来组织智能体内部结构：智能体对环境采取行动、接收观察，内部则区分工作记忆、情景记忆、语义记忆和程序性记忆。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_08_coala_architecture.jpg}
+\caption{CoALA 认知架构：智能体内部包含工作记忆、程序性记忆（语言模型与智能体代码）、语义记忆和情景记忆，决策过程通过行动与观察连接外部环境\vtag}
+\end{figure}
+\srcnote{00:07:30--00:07:45}
+
+\begin{knowledgebox}{记忆与上下文的关系}
+课堂上的提问引出了这个区分：工作记忆通常就是上下文窗口本身；情景、语义和程序性记忆存放在上下文之外，需要时被检索出来加入上下文。
+\end{knowledgebox}
+
+\subsection{工作记忆：当前上下文窗口}
+
+课堂上有同学问记忆和上下文是什么关系。讲者的回答是：其他记忆是被检索出来、加入上下文的内容，而工作记忆本身通常就是上下文窗口。工作记忆是智能体当前看到并正在据此推理、行动的内容，包括观察、目标、用户输入和内部推理。图中的上下文管理器（context manager）负责挑选和组织这些内容，再送入一次语言模型调用。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.9\textwidth]{figures/fig_09_working_memory.jpg}
+\caption{工作记忆通常就是上下文窗口，包含观察、目标、用户输入与内部推理，由上下文管理器组织后送入语言模型调用\vtag}
+\end{figure}
+\srcnote{00:08:15--00:08:30}
+
+\subsection{情景记忆：过去行为的原始记录}
+
+情景记忆是智能体过去行为的序列，也就是轨迹（trajectory）。一个网页购物智能体在网站上搜索、比较价格、点击的全过程，都属于它完成该任务的情景记忆。在聊天机器人中，情景记忆是所有历史对话的存储。它通常是事情发生过程的原始日志，包括工具调用和观察。课件右侧是生成式智能体（Generative Agents）的记忆流，按时间戳记录了 Isabella 在模拟环境中的活动，例如醒来、洗漱、吃早餐、查看邮件。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_10_episodic_memory_stream.jpg}
+\caption{情景记忆：智能体过去行为（轨迹）的序列，通常是原始日志；右侧为生成式智能体按时间戳记录的记忆流\vtag}
+\end{figure}
+\srcnote{00:09:30--00:09:45}
+
+\subsection{语义记忆：关于世界和用户的事实}
+
+语义记忆存储关于世界的事实，包括用户的详细信息、偏好和一般知识。讲者指出，人们通常想到的聊天机器人记忆就是这一类。课件展示了 ChatGPT 的记忆管理界面，其中保存着“用户有一个 2 岁的女儿”“女儿喜欢水母”等关于用户的事实。语义记忆不限于用户信息：从维基百科检索知识，也可以看作使用语义记忆。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_11_semantic_memory_chatgpt.jpg}
+\caption{语义记忆存储关于世界与用户的事实和偏好；右侧是 ChatGPT 的记忆管理界面，列出已保存的用户事实\vtag}
+\end{figure}
+\srcnote{00:10:15--00:10:30}
+
+\subsection{程序性记忆：如何完成任务}
+
+CoALA 把程序性记忆定义为可以作用于工作记忆、从而决定智能体行为的一组规则。讲者给出更直白的说法：程序性记忆就是智能体的技能，是关于“如何完成任务”的知识。课件以 Anthropic 的品牌风格技能文件为例，它说明 Anthropic 的品牌色是什么、怎样修改 PowerPoint 使其符合品牌规范。这个技能被检索并放入工作记忆后，智能体就知道该怎样执行任务。语义记忆告诉智能体世界和用户是什么样，程序性记忆告诉它该怎么做。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_12_procedural_memory_skill.jpg}
+\caption{程序性记忆是决定智能体行为的规则与技能，即“如何完成任务”的知识；右侧为 Anthropic 品牌风格的 SKILL.md\vtag}
+\end{figure}
+\srcnote{00:11:15--00:11:30}
+
+\begin{knowledgebox}{为什么保留原始日志}
+把经历抽取成事实或技能是有损的，抽取时可能选错要记住的内容。保留原始日志，事后仍能重新检索；原始轨迹还可以作为“示例”，补充程序性记忆对做法的描述。
+\end{knowledgebox}
+
+\subsection{为什么还需要原始的情景记忆}
+
+有同学问：情景记忆像原始记录，其他记忆像对它的抽象，为什么还要保留情景记忆？讲者认为，其他记忆确实可以从过去的交互中抽取出来，但这些转换是有损的：抽取时要决定记住什么，可能选错。保留原始日志，就能在事后发现抽取不当时重新检索。另一个理由是，程序性记忆通常描述怎样做一件事，但有时用具体例子展示效果更好，原始轨迹正好可以充当例子。讲者也强调，这些类别的边界是模糊的，它们的作用是提供一种思考方式。
+
+\begin{knowledgebox}{长上下文能否取代记忆}
+讲者的判断是：长时间运行的任务已达到数千万、数亿 token，模型在极长上下文中检索并不擅长，外部记忆工具仍有用。记忆是否永远必要并不确定，但他不认为记忆会在未来五年内消失。他也强调，RAG 与记忆并不对立，记忆的底层系统常常就是 RAG。
+\end{knowledgebox}
+
+\subsection{长上下文、RAG 与领域专用记忆}
+
+另一位同学问：模型已经有百万 token 级的上下文窗口，又有 RAG 和技能，记忆是否仍然必要？讲者首先说明，他不会把记忆和 RAG 对立起来，因为记忆的底层系统常常就是 RAG。对于长上下文，他指出长时间运行的智能体任务已经达到数千万到数亿 token（tens of millions 即 1000 万量级，hundreds of millions 即 1 亿量级），甚至可能更多。模型在极长上下文中做“大海捞针”式检索并不擅长，因此借助外部工具判断哪些内容应该进入上下文仍然有用。讲者的判断是，记忆是否永远必要并不确定，但在可预见的未来，比如未来五年内，他不认为记忆会消失。
+
+关于是否要为特定应用设计专门的记忆类别，讲者的回答是肯定的。后面会讲到的知识图谱就是一种通用形式，也存在为特定领域定制实体类型和查询方式的工具，记忆可以按领域来工程化。还有同学问短期记忆、长期记忆与这些类别的关系。讲者认为按内容划分的类别与短期、长期的划分有所不同，后者更直接对应本讲后面的分层记忆；课堂上也有同学补充，这些术语源自神经科学的命名，工作记忆在功能上相当于短期记忆。
+
+\begin{importantbox}{参数化记忆与上下文记忆}
+参数化记忆写入模型权重，例如预训练知识和指令遵循能力，可通过微调更新；上下文记忆在需要时被检索并加入上下文，由上下文管理器负责选取。两者冲突时，讲者给出的一般规律是上下文可以覆盖参数，但被深度微调进模型的内容可能例外。
+\end{importantbox}
+
+\subsection{参数化记忆与上下文记忆}
+
+除了按内容划分，还可以按信息存放的位置划分。\textbf{参数化记忆}（parametric memory）写入模型权重，\textbf{上下文记忆}（context memory）被加入模型上下文。
+
+\begin{table}[H]
+\centering
+\small
+\begin{tabular}{p{0.2\textwidth}p{0.34\textwidth}p{0.36\textwidth}}
+\toprule
+维度 & 参数化记忆 & 上下文记忆 \\
+\midrule
+存放位置 & 写入模型权重 & 加入模型上下文 \\
+语义记忆 & 预训练获得的知识 & 检索到的事实 \\
+程序性记忆 & 指令遵循等能力 & 检索到的技能 \\
+情景记忆 & 不适用 & 检索到的历史对话 \\
+如何更新 & 可以通过微调加入更多知识或技能 & 由上下文管理器取出合适的记忆 \\
+\bottomrule
+\end{tabular}
+\caption{参数化记忆与上下文记忆的对比（依据课件“Parametric vs Context Memory”整理）}
+\label{tab:parametric-context}
+\end{table}
+
+参数化的语义记忆是预训练写进权重的知识；参数化的程序性记忆包括指令遵循，即模型知道被要求遵循指令时该怎样行动。对于情景记忆，讲者表示如果较真，也可以争论它能否进入权重，但他在课件中把它标为“不适用”。微调可以给模型加入更多知识和技能，从而更新参数化记忆。上下文一侧，语义、程序性和情景记忆分别对应检索到的事实、技能和历史对话，由上下文管理器放入上下文窗口。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_13_parametric_vs_context.jpg}
+\caption{参数化记忆与上下文记忆：前者写入模型权重，后者加入模型上下文，并分别对应语义、程序性与情景记忆\vtag}
+\end{figure}
+\srcnote{00:18:30--00:18:45}
+
+两者冲突时会怎样？讲者说已有论文研究这类问题，结果并不确定，取决于例如参数化记忆有多强。他给出的一般规律是上下文可以覆盖参数，但如果某些内容被非常深地微调进模型，情况可能不同。
+
+至于什么时候该用参数化记忆，讲者区分了两类内容。对语义知识，如果只有少量事实，通常适合放在上下文里，因为让模型真正记住事实需要大量数据；要靠微调让模型记住事实，需要数千份甚至更多文档（thousands or more，即 1000 份以上），而且会因为幻觉等问题而有损。对程序性记忆，情况有所不同：针对某个任务微调模型可以让它明显更擅长该任务，如果能搭建强化学习环境，用强化学习改进底层模型、更新它的程序性记忆可能是好办法。
+
+\subsection{本章小结}
+
+按内容看，工作记忆是当前上下文，情景记忆保存原始经历，语义记忆保存事实与知识，程序性记忆保存技能；按位置看，同样的内容可以写进权重，也可以在需要时检索进上下文。下图概括了按内容划分的三类长期记忆。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.8\textwidth]{figures/fig_14_memory_types_recap.jpg}
+\caption{按内容划分的记忆类型回顾：情景记忆存储经验（如生成式智能体），语义记忆存储知识，程序性记忆存储技能（如 Voyager）\vtag}
+\end{figure}
+\srcnote{00:20:45--00:21:00}
+
+知道了记忆里有什么，下一个问题是这些内容怎样被存取。讲者用三个问题来组织各种记忆架构：存取什么、何时触发、如何存储与检索。
+
+\section{架构的三个问题与三种底层存储}
+\label{sec:systems}
+
+讲者说明，记忆架构非常多，他挑选了一些有代表性的例子，并预先提醒：后面归纳的四种模式来自他阅读论文后的整理，并非出自某本教材，需要带着这一点来看。分析这些架构之前，他先提出三个关键问题。
+
+\subsection{存取什么、何时触发、如何存取}
+
+\begin{itemize}
+\item \textbf{存取什么}（What）：会被写入或读出记忆的内容，例如具体或一般的事实、程序、对话进展。这正是上一节按内容划分的记忆类型。
+\item \textbf{何时触发}（When）：触发写入或检索的时机。可以由智能体通过工具按需访问，可以由观察对话的后台记忆工作者决定，也可以由事件驱动。讲者以 MemGPT 为例：它把语言模型类比为操作系统，上下文窗口快满、或用户提出请求，都可以成为触发记忆操作的系统事件。
+\item \textbf{如何存取}（How）：底层用什么方式存储和检索，最常见的是文件系统、数据库和知识图谱。
+\end{itemize}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_15_key_questions_what_when_how.jpg}
+\caption{记忆架构的三个关键问题：存取什么（What）、何时触发存取（When）、如何存储与检索（How）\vtag}
+\end{figure}
+\srcnote{00:22:30--00:22:45}
+
+
+
+\subsection{文件系统：每条记忆是一个文件}
+
+记忆最终要写到磁盘上，无论智能体运行在本地还是云端。文件系统的做法是把每条记忆当作一个文件，并让智能体自己管理这些记忆。它天然带来层级：可以进入一个文件夹查看其中的记忆，再进入子目录继续查看。读写记忆所用的就是常见的 bash 命令，例如 \texttt{grep} 和 \texttt{ls}。
+
+课件引用 LangChain 的博客示例，按记忆类型组织目录：程序性记忆包括 \texttt{AGENTS.md}、\texttt{mcp.json} 等；语义记忆包括技能文件和知识文件；情景记忆放在 \texttt{conversations/} 目录下，保存过去的对话记录。讲者补充，技能文件其实介于语义记忆和程序性记忆之间，因为品牌风格技能既说明颜色是什么，也说明怎样使用它们。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_16_memory_filesystem.jpg}
+\caption{文件系统式记忆：每条记忆是一个文件，目录按程序性、语义、情景记忆分层组织，\texttt{grep}、\texttt{ls} 等 bash 命令就是记忆工具\vtag}
+\end{figure}
+\srcnote{00:23:45--00:24:00}
+
+\subsection{数据库：向量检索、元数据查询与精确词项匹配}
+
+第二种方式是数据库，可以是向量数据库、SQLite 或任何熟悉的数据库。向量数据库按向量相似度检索记忆；如果给记忆保存了元数据，可以用 SQLite 执行 SQL 查询；需要精确词项查找时，可以用 BM25 找出包含这些词项的文档。讲者提醒，这与 RAG 一讲中的嵌入检索等方法是相通的。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.9\textwidth]{figures/fig_17_memory_database.jpg}
+\caption{数据库式记忆：向量数据库做相似度检索，SQLite 可按元数据查询，BM25 用于精确词项查找\vtag}
+\end{figure}
+\srcnote{00:25:00--00:25:15}
+
+\subsection{知识图谱：Zep 的情景、实体与社区三层}
+
+第三种方式是知识图谱，讲者以面向智能体的知识图谱系统 Zep 为例。Zep 的记忆分为三层：情景（episodes）、实体（entities）和社区（communities）。对话发生后，语言模型从中抽取实体以及实体之间的关系。例如对话里提到用户的狗、以及用户的表亲很喜欢这只狗，系统就可以为表亲和狗分别建立实体，并加上“表亲喜欢这只狗”的关系。随着对话增多，实体图谱会变得很大，Zep 再用语言模型做聚类，找出彼此之间边较多、聚在一起的实体，并为这些社区写出摘要；检索时可以先搜索摘要，判断哪些实体相关。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_18_memory_knowledge_graph_zep.jpg}
+\caption{知识图谱式记忆（Zep）：人物、公司、主题、产品等实体及其关系构成图谱，并按情景、实体、社区三层组织\vtag}
+\end{figure}
+\srcnote{00:26:30--00:26:45}
+
+这种通用形式中的“实体”并不限定具体类型，使用者可以定义自己关心的实体类型和关系类型，再在其上检索。有同学问知识图谱是否主要用于相对静态的语义记忆。讲者回答通常是的：虽然也可以尝试把步骤和步骤之间的边写成图谱来表示程序，但多数情况下知识图谱用于语义记忆。
+
+\begin{knowledgebox}{讲者对存储选择的看法}
+讲者的个人看法是，如果文件系统能满足需求，使用文件系统通常是有用的，代价可能是延迟；只有在需要权衡查找速度等因素时，才需要数据库或知识图谱。这是他的经验判断，而不是基准比较的结论。
+\end{knowledgebox}
+
+\subsection{怎样选择底层存储}
+
+被问到哪种存储最有效时，讲者说这取决于应用，并给出自己的看法：如果能满足需求，使用文件系统通常是有用的。代价可能在延迟上，因为智能体要运行多条 bash 命令、处理结果、推理并决定下一步。他认为智能体领域正在形成的经验是，搭建最简单的东西、让模型主导过程，往往效果很好；只有在需要权衡记忆查找速度等因素时，才需要其他系统。
+
+关于全文索引与嵌入，讲者说这也是设计选择。MemGPT 对文档使用嵌入检索，而对话保留为全文，可以按精确字符串查找。至于知识图谱查询与数据库查询的区别，他指出知识图谱保存了实体之间的关系，因此可以使用图查找算法，例如 GraphRAG 那样沿图谱遍历。这样可以把一部分“智能”放进查找过程，而不必全部依赖智能体背后的模型；如果希望把计算负担从模型转移到查找过程，知识图谱会很合适。
+
+\begin{table}[H]
+\centering
+\small
+\begin{tabular}{p{0.16\textwidth}p{0.36\textwidth}p{0.38\textwidth}}
+\toprule
+存储方式 & 组织与检索方式 & 讲者提到的特点 \\
+\midrule
+文件系统 & 每条记忆是一个文件，按目录分层；用 \texttt{grep}、\texttt{ls} 等命令读写 & 可由智能体自行管理，结构简单；查找可能需要多步命令，延迟较高 \\
+数据库 & 向量相似度检索、SQLite 元数据查询、BM25 精确词项查找 & 与 RAG 的检索方法相通 \\
+知识图谱 & 实体与关系构成图，可按社区摘要检索或沿图遍历 & 多用于语义记忆，可把部分计算放到查找过程中 \\
+\bottomrule
+\end{tabular}
+\caption{三种常见的记忆底层存储（依据课件与课堂讲解整理）}
+\label{tab:storage}
+\end{table}
+
+\subsection{本章小结}
+
+分析一个记忆架构，可以依次问三件事：它保存哪类内容，什么事件触发写入和读取，底层用文件系统、数据库还是知识图谱来存取。底层存储解决的是“放在哪里、怎样找到”，而记忆内容怎样从经历中产生、怎样在不同层次之间移动、怎样被整理和更新，则是设计模式要回答的问题。讲者把这些模式归纳为四类。
+
+\section{模式一：从经验中学习程序}
+\label{sec:procedural}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_19_pattern_overview.jpg}
+\caption{四类记忆架构模式：从经验中学习程序（回忆过去成功的轨迹）、分层记忆层级（组织长期与短期记忆）、反思式记忆巩固（存储前先反思）、记忆维护（清理、删除或更新旧记忆）\vtag}
+\end{figure}
+\srcnote{00:31:30--00:31:45}
+
+第一类模式是从经验中学习程序：把过去成功的轨迹保存为可复用的程序。讲者依次介绍 Voyager、Agent Workflow Memory 和技能文件。
+
+\subsection{Voyager：在 Minecraft 中积累技能库}
+
+Voyager 是一个玩 Minecraft 的智能体，目标是形成鼓励探索的策略。它包含自动课程、迭代提示机制和技能库。课程部分提出任务，例如一开始“挖一根木头”。Voyager 通过代码与游戏交互，写出完成任务的程序。课件例子中的任务是“与僵尸战斗”，程序写出了如何对抗僵尸的指令。
+
+程序在游戏中执行后，Voyager 根据环境反馈判断是否成功，例如是否真的杀死了僵尸。成功时，这段程序作为以后可以复用的技能加入技能库；失败时，它利用环境观察（例如自己被僵尸杀死）修改并重写程序。任务完成后，流程回到课程部分，决定下一个任务。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_20_voyager_overview.jpg}
+\caption{Voyager 总览：自动课程提出任务，迭代提示机制根据环境反馈修改程序，自我验证通过后把程序作为技能加入技能库\vtag}
+\end{figure}
+\srcnote{00:33:15--00:33:30}
+
+
+
+\subsection{技能库的键值组织与 Top-5 检索}
+
+技能库是 Voyager 的记忆所在。GPT-4 为任务写出程序后，GPT-3.5 再为程序生成一段描述，说明这段程序要做什么。以“与僵尸战斗”为例，描述说明该函数会装备石剑与僵尸战斗，如果没有石剑就先制作一把，并且会制作盾牌、在需要时恢复饥饿值。描述经过嵌入后作为键，程序本身作为值，一起加入技能库。
+
+之后要完成新任务时，例如“制作铁镐”，GPT-3.5 先根据任务生成一段计划描述，再把这段描述嵌入为查询，到技能库中检索 Top-5 相关技能，供编写新程序时调用。这就是程序性记忆的用法：用程序表示技能，成功完成的技能写入记忆，之后检索出来放回上下文。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_21_voyager_skill_library.jpg}
+\caption{Voyager 技能库：程序描述的嵌入作为键、程序作为值；新任务“制作铁镐”按查询嵌入检索 Top-5 相关技能\vtag}
+\end{figure}
+\srcnote{00:34:30--00:34:45}
+
+\begin{lstlisting}[caption={Voyager 技能库中“与僵尸战斗”程序的描述（据课件图中文字整理，有删节）}]
+async function combatZombie(bot) {
+  // The function is about
+  // equipping a stone sword to combat
+  // a zombie. If a stone sword is not
+  // found, it will craft one.
+  // Additionally, it crafts and equips
+  // a shield for added protection.
+  ...
+}
+\end{lstlisting}
+
+有同学问，查询不会与当初生成的键完全相同，检索是不是某种相似度搜索。讲者确认，检索依据的是嵌入之间的相似度。他也提到自己读论文时的疑问：相似的技能可能被重复保存，例如出现两个都用于制作铁镐的技能。Voyager 会避免完全相同的名称重复出现，但名称略有不同的重复技能仍可能存在。
+
+\subsection{Voyager 的结果：技能库让钻石工具成为可能}
+
+\begin{table}[H]
+\centering
+\small
+\begin{tabular}{lcccc}
+\toprule
+方法 & 木制工具 & 石制工具 & 铁制工具 & 钻石工具 \\
+\midrule
+ReAct & N/A（0/3） & N/A（0/3） & N/A（0/3） & N/A（0/3） \\
+Reflexion & N/A（0/3） & N/A（0/3） & N/A（0/3） & N/A（0/3） \\
+AutoGPT & $92 \pm 72$（3/3） & $94 \pm 72$（3/3） & $135 \pm 103$（3/3） & N/A（0/3） \\
+Voyager 无技能库 & $7 \pm 2$（3/3） & $9 \pm 4$（3/3） & $29 \pm 11$（3/3） & N/A（0/3） \\
+Voyager & $6 \pm 2$（3/3） & $11 \pm 2$（3/3） & $21 \pm 7$（3/3） & $102$（1/3） \\
+\bottomrule
+\end{tabular}
+\caption{Voyager 与基线在各技术等级上所需的提示迭代次数（均值与标准差，括号内为 3 次运行中的成功次数；据课件表格整理）}
+\label{tab:voyager}
+\end{table}
+
+完整的 Voyager 最终在 102 次提示迭代内做出了钻石工具，而这依赖于在技能库的基础上不断积累。讲者指出，没有技能库时 Voyager 最多只做到铁制工具，表格中它在铁制工具上用了 $29 \pm 11$ 次迭代，而完整 Voyager 用了 $21 \pm 7$ 次。课件下方的曲线比较了制作金剑和收集熔岩桶两个任务：带技能库的 Voyager 曲线比不带技能库的版本更靠左，说明复用先前技能后，完成任务所需的尝试次数减少了。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_22_voyager_results.jpg}
+\caption{Voyager 技能库结果：完整 Voyager 在 102 次提示迭代内做出钻石工具（3 次运行中成功 1 次），无技能库时未达成；下方曲线显示复用技能减少了所需的提示迭代次数\vtag}
+\end{figure}
+\srcnote{00:36:30--00:36:45}
+
+\subsection{Agent Workflow Memory：从成功轨迹中归纳工作流}
+
+Agent Workflow Memory（AWM）与 Voyager 相似，但不局限于 Minecraft。流程从获取动作开始。课件例子中，用户问“谁下了 0130 号订单”，计算机操作智能体通过点击、滚动等动作去查找。执行后评估轨迹：成功则继续，失败则重试。随后从成功轨迹中归纳工作流，找出可以复用的一般模式，写入智能体记忆。讲者指出，AWM 把工作流直接放进上下文，没有使用基于嵌入的检索；它回顾成功的经历，写出“哪些步骤对我有效”，供以后解决任务时再次使用。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_23_awm_overview.jpg}
+\caption{AWM 流程：获取动作、评估轨迹是否正确，正确时归纳工作流并写入记忆，供后续任务复用\vtag}
+\end{figure}
+\srcnote{00:38:00--00:38:15}
+
+归纳工作流依靠一段提示，要求模型从多个网页导航任务中找出重复出现的动作子序列：
+
+\begin{lstlisting}[caption={AWM 归纳工作流的模型提示（据课件整理）}]
+Given a list of web navigation tasks, your task is to extract the common workflows.
+Each given task contains a natural language instruction, and a series of actions to solve the task.
+You need to find the repetitive subset of actions across multiple tasks, and extract each of them out
+as a workflow.
+Each workflow should be a commonly reused sub-routine of the tasks. Do not generate similar or
+overlapping workflows. Each workflow should have at least two steps. Represent the non-fixed
+elements (input text, button strings) with descriptive variable names as shown in the example.
+\end{lstlisting}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_24_awm_inducing_prompt.jpg}
+\caption{AWM 归纳工作流的提示：从多个任务中提取重复的动作子序列，每个工作流至少两步，非固定元素用描述性变量名表示\vtag}
+\end{figure}
+\srcnote{00:38:15--00:38:30}
+
+归纳出的工作流其实很简单。购物网站上“浏览特定类别商品”的工作流是：先悬停在主类别菜单项上展开子类别，再点击子类别链接。后台管理网站上“编辑并保存修改”的工作流是：定位字段，清空后填入新值，再点击“Save”按钮。这些工作流在解决任务时作为上下文写入系统提示。
+
+\begin{lstlisting}[caption={AWM 归纳出的两个工作流示例（据课件整理）}]
+# shopping: Browse Products in a Specific Category
+start by hovering over the main category menu item to reveal the subcategories.
+hover('main-category-id')
+To browse products in the specific subcategory, I need to click on the subcategory link.
+click('subcategory-id')
+
+## shopping admin: Edit and Save Changes
+This workflow is used to edit specific fields and save changes.
+To edit a specific field, I need to locate the field and update its value.
+clear('field-id')
+fill('field-id', 'new-value')
+Next, I need to save the changes by clicking the "Save" button.
+click('savebutton-id')
+\end{lstlisting}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_25_awm_workflows.jpg}
+\caption{AWM 工作流示例：购物网站“浏览特定类别商品”与后台“编辑并保存修改”，解题时作为上下文写入系统提示\vtag}
+\end{figure}
+\srcnote{00:38:45--00:39:00}
+
+\begin{knowledgebox}{与强化学习的样本效率比较}
+有同学把 AWM 类比为上下文内的强化学习。讲者同意这一类比，并指出 AWM 的样本效率高得多：大约 10 到 15 个示例就能看到提升，而强化学习需要多得多的样本。
+\end{knowledgebox}
+
+\subsection{AWM 的结果与样本效率}
+
+\begin{table}[H]
+\centering
+\small
+\begin{tabular}{llcccccc}
+\toprule
+方法 & 设置 & 总计 & Shopping & CMS & Reddit & GitLab & Maps \\
+\midrule
+SteP & 人工设计工作流 & 32.1 & 26.5 & 29.3 & 52.2 & 27.3 & 36.4 \\
+AutoEval & 仅自主智能体 & 23.2 & 12.2 & 17.1 & 21.7 & 31.8 & 36.4 \\
+BrowserGym$_{axtree}$ & 仅自主智能体 & 20.5 & 10.4 & 17.8 & 23.1 & 27.3 & 28.6 \\
+AWM & 仅自主智能体 & 33.2 & 24.5 & 29.3 & 52.2 & 31.8 & 39.4 \\
+\bottomrule
+\end{tabular}
+\caption{WebArena 跨模板子集上的任务成功率（\%；据课件表格整理）}
+\label{tab:awm}
+\end{table}
+
+在购物、Reddit、地图等网站上，AWM 的总成功率为 33.2\%，与人工设计工作流的 SteP（32.1\%）相当，部分网站上更高，并高于 AutoEval（23.2\%）和 BrowserGym（20.5\%）。右侧曲线以 WebArena 地图测试集为例：前约 40 个示例是快速学习阶段，累计成功率从很低迅速上升，之后进入稳定推理阶段。讲者的概括是，最初几个示例上准确率很低，但智能体很快学会了哪些工作流重要。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_26_awm_results.jpg}
+\caption{AWM 在 WebArena 跨模板子集上的任务成功率表，以及随示例数量变化的累计成功率曲线：约 40 个示例内快速学习，之后趋于稳定\vtag}
+\end{figure}
+\srcnote{00:39:15--00:39:30}
+
+有同学问这与强化学习有什么区别，并认为它像是上下文内的强化学习。讲者同意这种类比，并指出它的样本效率高得多：大约 10 到 15 个示例就能看到提升，而强化学习需要多得多的样本。他还预告，两讲之后的优化专题会比较强化学习与基于文本的优化。
+
+另一位同学问，记忆在什么时候、以什么方式进入正在运行的智能体的上下文，是模型通过工具调用主动加载，还是由外部提供。讲者回答，有些系统使用工具调用，但 AWM 简单得多：在会话之间直接更新系统提示，把所有工作流写进去。只运行 100 个示例时这样做没有问题，但如果智能体要长时间运行，就不太可扩展，需要某种检索机制。
+
+
+
+\subsection{技能文件：用文件系统承载程序性记忆}
+
+讲者接着简要介绍技能文件，把它作为程序性记忆的一种形式。一个技能是一个目录，其中的 \texttt{SKILL.md} 由 YAML 前置元数据和 Markdown 正文组成，目录里还可以放脚本和参考文档。以 Anthropic 品牌风格技能为例，元数据中的名称是“AnthropicBrandStyle Guidelines”，描述说明它把 Anthropic 的官方品牌色和字体应用到 PowerPoint 演示文稿；正文列出主色，例如深色 \texttt{\#141413}、浅色 \texttt{\#faf9f5}，以及标题字体 Poppins、正文字体 Lora。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_27_skill_files_directory.jpg}
+\caption{技能文件的形态：技能目录包含 SKILL.md（YAML 元数据与 Markdown 正文）以及脚本、参考文档等资源\vtag}
+\end{figure}
+\srcnote{00:41:30--00:41:45}
+
+技能文件按需加载。启动时，上下文窗口包含核心系统提示，以及各个技能的简短片段，也就是每个技能的名称和描述；此外还有用户对话、工具调用和工具结果。课件例子中，用户要求根据已知信息填写 PDF，模型决定启用 PDF 技能，用 bash 读取 PDF 技能的 \texttt{SKILL.md}，再按照其中的引用读取 \texttt{forms.md}。讲者认为，这说明底层模型已经足够强，只需创建一个文件并告诉模型它的存在，模型就能在之后读取它并决定怎样行动，而不需要定制的检索系统。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_28_skill_files_context.jpg}
+\caption{技能文件的上下文窗口视图：启动时只把各技能的名称与描述附加到系统提示，触发后读取 SKILL.md 全文，再按需读取其中引用的附加文件\vtag}
+\end{figure}
+\srcnote{00:42:15--00:42:30}
+
+\subsection{程序性记忆的局限：动态环境}
+
+\begin{warningbox}{程序性记忆在动态环境中会过时}
+如果完全按照 Voyager 和 AWM 的方法实现，这类程序性记忆存储对动态环境不够稳健。底层环境变化较大时，保存的程序会过时，而这两篇论文没有给出修复办法。在动态环境中使用程序性记忆，需要同时考虑怎样维护记忆。技能文件相对灵活，因为可以让智能体修改自己的技能文件。
+\end{warningbox}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.9\textwidth]{figures/fig_29_procedural_memory_limitation.jpg}
+\caption{程序性记忆的局限：这类存储对动态环境不够稳健；技能文件是面向通用用户智能体的常见方案，并且可以更新\vtag}
+\end{figure}
+\srcnote{00:43:15--00:43:30}
+
+\subsection{本章小结}
+
+从经验中学习程序的共同做法是：执行任务，判断轨迹是否成功，把成功经验整理成程序、工作流或技能文件，再在相似任务中复用。Voyager 用描述嵌入检索技能，AWM 把工作流整体写入系统提示，技能文件则只在启动时暴露名称和描述、按需读取全文。三者都能减少重复摸索，但保存下来的程序可能随环境变化而过时。另一类问题是上下文容量有限，下一节的分层记忆正是围绕这一点展开。
+
+\section{模式二：分层记忆层级}
+\label{sec:tiered}
+
+分层记忆层级把长期记忆和短期记忆组织成不同层次，对应前面同学问到的短期与长期记忆之分。讲者重点讲解 MemGPT，并简要介绍 MemoryOS。
+
+\subsection{MemGPT：让语言模型用工具管理自己的记忆}
+
+MemGPT 的关键思想是给语言模型提供管理自身记忆的工具。它借用操作系统的类比，把有限的上下文窗口当作主存，把窗口之外的存储当作可以换入换出的外部存储。课件以 8k token 为例说明上下文窗口有限。
+
+上下文窗口分为三部分：
+\begin{itemize}
+\item \textbf{系统指令}：只读、静态，包含 MemGPT 的系统提示，告诉模型如何使用记忆函数。
+\item \textbf{工作上下文}（working context）：可读写，模型可以通过函数写入和修改。讲者特别区分了它与前面定义的工作记忆：工作记忆是整个上下文窗口，即模型看到的全部内容；工作上下文只是其中可以由工具读写的一块。
+\item \textbf{FIFO 队列}：保存对话历史，按先进先出排列。新的一轮对话加入队列；上下文窗口快满时，最早的消息先被移出。
+\end{itemize}
+
+窗口之外有两个存储。\textbf{归档存储}（archival storage）保存长期事实和世界知识，是一个向量数据库。\textbf{回忆存储}（recall storage）更接近情景记忆：从消息历史中移出的内容进入回忆存储，可以按字符串或日期精确查找。队列管理器负责把消息移入回忆存储。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_30_memgpt_architecture.jpg}
+\caption{MemGPT 架构：有限上下文窗口（例如 8k token）分为只读系统指令、可读写工作上下文与 FIFO 消息队列；外部的归档存储（向量数据库）与回忆存储（字符串/日期查找）经函数执行器和队列管理器与之交换数据\vtag}
+\end{figure}
+\srcnote{00:45:30--00:45:45}
+
+\begin{importantbox}{MemGPT 的关键思想}
+给语言模型提供管理自身记忆的工具。有限的上下文窗口分为只读的系统指令、可读写的工作上下文和先进先出的消息队列；窗口之外是向量数据库形式的归档存储和可按字符串或日期查找的回忆存储。
+\end{importantbox}
+
+\subsection{写入与替换：维护工作上下文}
+
+课件的写入例子中，系统先发出“内存压力”提示。用户说男友 James 为她烤了生日蛋糕，模型由此知道当天是 2 月 7 日，于是调用写入函数，把生日和男友信息追加到工作上下文。之后在 2 月 14 日，用户说她和 James 分手了，模型调用替换函数，把“Boyfriend named James”改成“Ex-boyfriend named James”。
+
+\begin{lstlisting}[caption={MemGPT 对工作上下文的写入与替换（据课件整理）}]
+working_context.append("Birthday is February 7")
+working_context.append("Boyfriend named James")
+
+working_context.replace("Boyfriend named James",
+                        "Ex-boyfriend named James")
+\end{lstlisting}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_31_memgpt_write_replace.jpg}
+\caption{MemGPT 的写入与替换：收到内存压力提示后追加生日与男友信息；情况变化时把“Boyfriend named James”替换为“Ex-boyfriend named James”\vtag}
+\end{figure}
+\srcnote{00:46:45--00:47:00}
+
+归档存储也有类似的写入工具，回忆存储则没有：回忆存储完全由队列管理器管理，由它把移出的消息放入其中。
+
+\subsection{搜索：回忆存储与归档存储}
+
+搜索函数用于把上下文之外的数据取回当前窗口。回忆存储的例子中，用户说生日时去了 Six Flags，模型在对话历史中搜索“six flags”，找到两人当初在 Six Flags 相识的对话，于是回应说他们在那里相遇很可爱。有同学问这里是否隐含命名实体识别步骤。讲者表示据他所知没有：可以使用 BM25 或精确字符串匹配，决定查找“Six Flags”这个实体的是语言模型本身。
+
+归档存储的例子中，用户上传了一批文档，然后询问谁获得了第一届诺贝尔物理学奖。模型搜索“nobel physics”，结果分页返回，第一次显示 124 条结果中的 10 条（第 1 页，共 13 页）；没有找到答案时，它翻到第 2 页，找到 1901 年获奖者 Wilhelm Conrad Röntgen。工作上下文不需要搜索，因为它本来就在上下文里。
+
+\begin{lstlisting}[caption={MemGPT 的搜索函数调用（据课件整理）}]
+recall_storage.search("six flags")
+
+archival_storage.search("nobel physics")
+# Showing 10 of 124 results (page 1/13)
+archival_storage.search("nobel physics", page=2)
+# Showing 10 of 124 results (page 2/13)
+\end{lstlisting}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_32_memgpt_search.jpg}
+\caption{MemGPT 的搜索函数：\texttt{recall\_storage.search} 在历史对话中查找“six flags”；\texttt{archival\_storage.search} 分页检索上传的文档，第 2 页出现第一届诺贝尔物理学奖得主\vtag}
+\end{figure}
+\srcnote{00:48:00--00:48:15}
+
+\begin{warningbox}{改写上下文会影响 KV 缓存}
+有同学问，不断改写上下文是否会带来 KV 缓存问题。讲者认为 MemGPT 不如其他一些方案那样对 KV 缓存友好：每次改写上下文的一部分，都会使相应的 KV 缓存失效，需要重新计算。
+\end{warningbox}
+
+\subsection{MemGPT 的深层记忆检索结果}
+
+\begin{table}[H]
+\centering
+\small
+\begin{tabular}{lcc}
+\toprule
+模型 & 准确率 $\uparrow$ & ROUGE-L $\uparrow$ \\
+\midrule
+GPT-3.5 Turbo & 38.7\% & 0.394 \\
+\quad + MemGPT & 66.9\% & 0.629 \\
+GPT-4 & 32.1\% & 0.296 \\
+\quad + MemGPT & 92.5\% & 0.814 \\
+GPT-4 Turbo & 35.3\% & 0.359 \\
+\quad + MemGPT & \textbf{93.4\%} & \textbf{0.827} \\
+\bottomrule
+\end{tabular}
+\caption{深层记忆检索（deep memory retrieval）性能（据课件表格整理）}
+\label{tab:memgpt}
+\end{table}
+
+在深层记忆检索任务上，加入 MemGPT 后各个模型的表现都有提升，GPT-4 Turbo 的准确率从 35.3\% 升到 93.4\%，ROUGE-L 从 0.359 升到 0.827。右侧曲线显示，普通检索在检索文档数增加时准确率先升后降，因为更多文档会让上下文质量下降；MemGPT 由工具自行决定检索，因此没有固定的检索文档数，曲线基本保持水平。讲者的解读是，让模型用工具管理自己的记忆后，性能不必像普通 RAG 那样担心检索文档数量增加带来的影响。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_33_memgpt_results.jpg}
+\caption{MemGPT 深层记忆检索结果：GPT-4 Turbo 加 MemGPT 的准确率为 93.4\%、ROUGE-L 为 0.827；右侧曲线中 MemGPT 的准确率不随检索文档数增加而下降\vtag}
+\end{figure}
+\srcnote{00:50:45--00:51:00}
+
+
+
+\begin{knowledgebox}{MemoryOS 与 MemGPT 的区别}
+层次数量不同只是一个方面。讲者认为更重要的区别是谁在管理记忆：MemGPT 主要由模型自己决定写入和修改，MemoryOS 则由后台流程根据记忆被访问的情况做决定。
+\end{knowledgebox}
+
+\subsection{MemoryOS：短期、中期与长期人格记忆}
+
+讲者说明，介绍 MemoryOS 主要是为了展示分层记忆的另一种思路，不打算深入细节。MemoryOS 定义了短期记忆、中期记忆和长期人格记忆。智能体运行时，旧消息被推入短期记忆，短期记忆按先进先出组织；之后系统判断是否需要把内容写入中期记忆，对内容进行分析和编辑，把最有用的部分保存下来。如果某些记忆被访问的频繁程度超过一定阈值，它们还会被存入长期人格记忆。层次之间的移动取决于记忆被访问的程度。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_34_memoryos_architecture.jpg}
+\caption{MemoryOS 架构：短期记忆按 FIFO 保存对话页，中期记忆按分段组织并记录热度，长期人格记忆保存用户与智能体的特征和画像；检索时从各层取出相关内容用于生成回复\vtag}
+\end{figure}
+\srcnote{00:52:00--00:52:15}
+
+有同学问 MemoryOS 与 MemGPT 的主要区别是否只是三层与两层。讲者认为层次数量是一个区别，但更重要的区别在于谁在管理记忆。MemoryOS 由一套后台流程分析记忆在各条轨迹中被使用的情况，并据此做决定；MemGPT 中，哪些内容写入归档存储、怎样修改自身上下文，主要由模型自己决定，回忆存储则由先进先出队列管理。
+
+另一位同学问，这类记忆系统通常怎样报告性能，因为速度、内存占用和准确率之间存在权衡。讲者说有一些常用基准，也有论文报告延迟，但他认为领域内还没有形成统一的指标，报告的多是基准上的任务准确率；如果有一项标准化的比较，同时测量延迟等各方面因素，会很有价值。这个问题直接引出后面的评估部分。
+
+\subsection{本章小结}
+
+分层记忆用较小的活跃上下文配合外部存储，让智能体在窗口有限的情况下继续利用长期信息。MemGPT 把管理权交给模型，通过写入、替换和搜索函数操作工作上下文、回忆存储和归档存储；MemoryOS 则用后台流程按访问热度在短期、中期和长期人格记忆之间迁移内容。两者都要决定保存什么，而保存之前是否先对经历进行加工，是下一类模式的重点。
+
+\section{模式三：反思式记忆巩固}
+\label{sec:reflective}
+
+反思式记忆巩固是在存储之前先对记忆进行反思，把经历加工成更高层次的结论或计划。讲者先简短回顾上一讲讲过的 Reflexion，再介绍生成式智能体。
+
+\subsection{回顾 Reflexion：反思比原始轨迹更有用}
+
+Reflexion 中，行动者对环境采取行动，评估者根据观察和奖励评价轨迹，自我反思模型据此生成反思文本，写入长期的经验记忆；轨迹本身保存在短期记忆中。下一轮行动时，行动者可以读取这些经验。讲者回顾了上一讲的结论：反思这一步本身很重要。在 HotPotQA 的情景记忆设置下，只把旧轨迹放进上下文，不如把关于这些轨迹为何有用的反思放进上下文。图中加入 Reflexion 的曲线随试验次数上升到约 0.74，而只使用情景记忆的曲线停在约 0.66。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_35_reflexion_refresher.jpg}
+\caption{Reflexion 回顾：行动者、评估者与自我反思模型，轨迹保存在短期记忆，反思文本写入长期经验记忆；右侧为算法 1“通过自我反思进行强化”\vtag}
+\end{figure}
+\srcnote{00:54:30--00:54:45}
+
+\begin{lstlisting}[caption={Reflexion 算法 1：通过自我反思进行强化（据课件整理）}]
+Initialize Actor, Evaluator, Self-Reflection: Ma, Me, Msr
+Initialize policy pi(ai|si), theta = {Ma, mem}
+Generate initial trajectory using pi_theta
+Evaluate tau_0 using Me
+Generate initial self-reflection sr_0 using Msr
+Set mem <- [sr_0]
+Set t = 0
+while Me not pass or t < max trials do
+    Generate tau_t = [a_0, o_0, ... a_i, o_i] using pi_theta
+    Evaluate tau_t using Me
+    Generate self-reflection sr_t using Msr
+    Append sr_t to mem
+    Increment t
+end while
+return
+\end{lstlisting}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.78\textwidth]{figures/fig_36_reflexion_importance.jpg}
+\caption{反思的重要性：HotPotQA 情景记忆设置下，加入 Reflexion 的曲线随试验次数升至约 0.74，高于只使用情景记忆的约 0.66，也高于只用思维链的基线\vtag}
+\end{figure}
+\srcnote{00:55:00--00:55:15}
+
+\subsection{生成式智能体：记忆流、检索、规划与反思}
+
+生成式智能体（Generative Agents）是一项人机交互研究，模拟一批拥有互动历史、目标和行动能力的智能体。讲者提到，论文的主要故事线是 Isabella 想筹办一场情人节派对并邀请大家参加。
+
+它的记忆架构以记忆流（memory stream）为中心，记忆流就是情景记忆。感知到的观察写入记忆流；根据当前情况从记忆流中检索相关记忆；在检索结果之上，智能体可以制定计划，例如安排一天的活动，也可以对发生过的事情进行反思。计划和反思都会写回记忆流，最终的行动则根据检索到的记忆决定。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_37_generative_agents_architecture.jpg}
+\caption{生成式智能体架构：感知写入记忆流，检索得到的记忆用于规划与反思，计划和反思再写回记忆流，并据此决定行动\vtag}
+\end{figure}
+\srcnote{00:56:15--00:56:30}
+
+\subsection{检索打分：新近性、重要性与相关性}
+
+课件展示了一次检索。面对问题“你现在最期待什么”，系统为记忆流中的候选记忆计算检索得分，得分由新近性（recency）、重要性（importance）和相关性（relevance）三部分相加得到：
+
+\[
+s(m, q) = s_{\mathrm{rec}}(m) + s_{\mathrm{imp}}(m) + s_{\mathrm{rel}}(m, q)
+\]
+\begin{itemize}
+\item $s(m, q)$：记忆 $m$ 针对当前问题 $q$ 的检索得分；
+\item $s_{\mathrm{rec}}(m)$：新近性得分，记忆越近越高；
+\item $s_{\mathrm{imp}}(m)$：重要性得分；
+\item $s_{\mathrm{rel}}(m, q)$：记忆与当前问题的相关性得分。
+\end{itemize}
+
+得分最高的是一条反思：“Isabella Rodriguez is excited to be planning a Valentine's Day party at Hobbs Cafe on February 14th”，其检索得分为 2.34，由新近性 0.91、重要性 0.63 和相关性 0.80 相加得到。其后是“为派对订购装饰”（2.21）和“为派对搜集点子”（2.20）。最终 Isabella 回答，她最期待的是正在 Hobbs Cafe 筹办的情人节派对。讲者借此强调，写入记忆的不只是原始日志，还有对日志的反思，这是一种常见模式。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_38_generative_agents_retrieval.jpg}
+\caption{生成式智能体的检索示例：对“你现在最期待什么”，候选记忆按新近性、重要性与相关性之和打分，关于筹备情人节派对的反思以 2.34 分排在首位\vtag}
+\end{figure}
+\srcnote{00:57:15--00:57:30}
+
+\subsection{消融实验：反思对可信度的贡献}
+
+为了说明反思的作用，论文做了消融实验，比较完整架构、去掉反思、去掉反思和规划、去掉反思、规划和观察，以及人类扮演者。评价指标 TrueSkill 衡量模拟行为的可信程度。完整架构得分最高，约为 29；每去掉一个组成部分，得分都会下降，去掉反思后降到约 26。讲者的结论是，反思是让智能体行为显得真实的关键组成部分之一。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_39_generative_agents_ablation.jpg}
+\caption{生成式智能体消融：完整架构的 TrueSkill 评分最高，依次去掉反思、规划、观察后评分下降，并与人类扮演者对比\vtag}
+\end{figure}
+\srcnote{00:58:00--00:58:15}
+
+\subsection{本章小结}
+
+反思式巩固在保存之前对经历进行加工：Reflexion 把对失败原因的反思写入经验记忆，生成式智能体把反思和计划写回记忆流，并在检索时综合考虑新近性、重要性和相关性。实验显示，加工后的记忆比原始轨迹更能支持后续推理，反思也有助于生成可信的行为。记忆写入之后还会不断积累、重复甚至冲突，这就需要第四类模式：记忆维护。
+
+\section{模式四：记忆维护}
+\label{sec:maintenance}
+
+记忆维护负责清理、删除或更新旧记忆。讲者认为这是一个非常活跃的研究方向，依次介绍睡眠时计算、A-Mem 和 Mem0。
+
+
+
+\subsection{睡眠时计算：在空闲时预先整理上下文}
+
+睡眠时计算（Sleep-Time Compute）的出发点是：用户昨天与模型的对话结束后，到第二天再次提问之前，智能体有一段空闲时间。与其让这段时间空着，不如让模型回顾先前的上下文，提前推理。
+
+课件用一道题目说明。原始上下文是：一个杂耍演员能同时抛接 800 个球，其中四分之一是网球，网球中一半是靛蓝色，靛蓝色网球中十分之一有标记。普通做法下，用户之后提问“有多少个带标记的靛蓝色网球”，模型在测试时逐步推理，最后得到 10。睡眠时计算的做法是，在空闲时先对原始上下文推理，把它改写成已经算出中间结果的“已学习上下文”（learned context），例如网球共 200 个、靛蓝色网球 100 个、带标记的靛蓝色网球 10 个。第二天用户提问时，模型直接从已学习上下文中得到答案 10。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_40_sleep_time_compute.jpg}
+\caption{睡眠时计算：标准测试时设置直接对原始上下文推理；睡眠时设置先把原始上下文改写成已推算出中间量的 learned context，测试时的推理因此更短\vtag}
+\end{figure}
+\srcnote{00:59:45--01:00:00}
+
+讲者也指出这一思路的困难：事先不知道用户会问什么，所以真正的挑战是决定该对什么进行推理；而且预先推理本身代价高昂，因为要尽量多地设想可能有用的问题，却不知道它们是否会被问到。
+
+\subsection{用睡眠时计算整理语义记忆}
+
+上面的例子更多是关于推理，讲者接着用论文配套博客中的例子把它与记忆联系起来。原始上下文中有几条关于用户 Chad 的语义记忆：他喜欢蓝色，喜欢红色胜过蓝色，最喜欢灰色，讨厌绿色。这些陈述相互关联，每次检索后都要像解一个小逻辑题那样重新推断偏好顺序。睡眠时智能体在“睡眠”期间重写这些记忆，保留用户姓名，把颜色偏好整理成从高到低的列表：灰、红、蓝、绿（讨厌）。之后检索 Chad 的颜色偏好时，得到的已经是便于推理的形式。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.92\textwidth]{figures/fig_41_sleep_time_memory_rewrite.jpg}
+\caption{睡眠时智能体重写记忆：把关于 Chad 颜色偏好的多条零散陈述整理为按偏好排序的列表（灰、红、蓝、绿（讨厌））\vtag}
+\end{figure}
+\srcnote{01:01:00--01:01:15}
+
+\begin{warningbox}{睡眠时计算的成本与未知问题}
+事先不知道用户会问什么，所以难以决定该预先推理什么；预先推理本身也有成本。结果图只统计测试时 token，没有计入睡眠时 token。讲者认为它的目的主要是让回答更迅速，在相同的总计算量下未必更准确。
+\end{warningbox}
+
+\subsection{睡眠时计算的效果与边界}
+
+论文在 AIME 2024 数学基准的有状态版本上比较了睡眠时计算与测试时扩展（多次采样的 pass@$k$）。横轴是每个问题平均使用的测试时 token 数，纵轴是准确率。讲者提醒，图中没有计入睡眠时使用的 token，如果算上这部分，实际成本要高得多。在只看测试时 token 的条件下，睡眠时计算的曲线整体高于 pass@$k$。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_42_sleep_time_results.jpg}
+\caption{睡眠时计算与测试时扩展（pass@$k$）在 Stateful AIME 2024 上的比较：横轴为平均测试时 token 数，睡眠时 token 未计入\vtag}
+\end{figure}
+\srcnote{01:01:45--01:02:00}
+
+有同学问，睡眠时计算最终是更准确，还是只是更快得到答案。讲者认为要看条件：图中有几种情况确实表现更好，但理论上，如果在测试时投入与睡眠时相同的计算量去针对具体问题推理，睡眠时计算未必能更准确。它的目的主要是让回答更迅速。在实际场景中，如果回答用户问题时只能花比如 1000 个 token 推理，那么在相同预算下它可能更准确。
+
+另一位同学问睡眠时计算能做的事情有没有上限，例如能否运行模型或对数据聚类。讲者表示，据他了解（他说明自己对此没有十足把握），论文中模型只是推理，没有配备工具；但可以设想能执行操作的睡眠时智能体，这会带来安全问题：用户不在场时，智能体在后台做什么。还有同学问什么算一条记忆。讲者说，这个例子处理的是语义记忆，来自与 MemGPT 同一系列的工作，可以看作写入工作记忆的那类陈述；但记忆的形式因系统而异，需要针对具体系统判断什么算作记忆。
+
+\subsection{A-Mem：专门负责记忆管理的智能体}
+
+A-Mem（Agentic Memory for LLM Agents）的核心想法是构建一个专门负责记忆管理的智能体。讲者把传统做法描述为：智能体通过工具读写自己的记忆，MemGPT 属于这一类。A-Mem 则让一个记忆管理流程负责在记忆之间建立链接、演化记忆、决定存储内容，之后回答问题时就能取到所需的记忆。课件展示了笔记构建、链接生成、记忆演化和记忆检索四个阶段：交互被写成带属性、时间戳、内容和嵌入的笔记，新笔记与检索到的 Top-$k$ 相关笔记建立链接，并由模型决定是否更新已有记忆。由于时间关系，讲者没有展开方法细节。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_43_amem_pipeline.jpg}
+\caption{A-Mem：笔记构建、链接生成、记忆演化与记忆检索四个阶段，由专门的记忆管理流程在记忆之间建立链接并演化已有记忆\vtag}
+\end{figure}
+\srcnote{01:05:45--01:06:00}
+
+\subsection{Mem0：用四种操作解决记忆冲突}
+
+Mem0 的思路与 A-Mem 相似，同样由一个流程管理记忆。它分为两个阶段。提取阶段结合对话摘要和最近 $m$ 条消息，从用户与助手的消息中抽取新记忆。更新阶段从数据库中取出 Top-$s$ 相似记忆，通过工具调用在四种操作中选择：添加（ADD）、更新（UPDATE）、删除（DELETE）和不操作（NOOP），再把新记忆写回数据库。课件说明，这个后台记忆工作流会检测冲突并自动更新记忆。讲者提到，这一过程与前面介绍的 Zep 知识图谱相关：从消息中抽取实体和关系，发现冲突后通过更新解决，使知识图谱随对话持续保持最新。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_44_mem0_pipeline.jpg}
+\caption{Mem0：提取阶段结合摘要与最近 $m$ 条消息抽取新记忆；更新阶段取出 Top-$s$ 相似记忆，由工具调用决定 ADD、UPDATE、DELETE 或 NOOP\vtag}
+\end{figure}
+\srcnote{01:06:15--01:06:30}
+
+\subsection{四种模式的对比}
+
+\begin{table}[H]
+\centering
+\scriptsize
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{p{0.15\textwidth}p{0.19\textwidth}p{0.2\textwidth}p{0.18\textwidth}p{0.2\textwidth}}
+\toprule
+模式 & 存储内容 & 何时写入 & 何时读取 & 主要权衡 \\
+\midrule
+从经验中学习程序 & 可复用的代码、工作流或程序 & 轨迹成功之后，或通过离线归纳 & 相关任务需要某个程序时 & 复用节省精力，但程序可能过时 \\
+分层记忆层级 & 紧凑的活跃信息加外部细节 & 信息到达、上下文压力增大时 & 持续读取活跃记忆；按需读取外部记忆 & 上下文更小，但需要可靠的记忆管理 \\
+反思式记忆巩固 & 从经验中得到的教训和更高层次的推断 & 获得反馈或观察积累之后 & 相关的推理和规划过程中 & 抽象便于复用，但可能引入缺乏依据的结论 \\
+记忆维护 & 修订后的事实、链接、索引和预先整理好的表示 & 出现新证据时、插入时或后台工作中 & 通过维护后的存储读取 & 组织更好，但需要计算，并可能丢失信息 \\
+\bottomrule
+\end{tabular}}
+\caption{四类记忆架构模式的存储内容、写入时机、读取时机与主要权衡（据课件回顾表翻译整理）}
+\label{tab:patterns}
+\end{table}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_45_pattern_recap_table.jpg}
+\caption{四类记忆架构模式回顾表：分别列出存储内容、写入时机、读取时机与主要权衡\vtag}
+\end{figure}
+\srcnote{01:06:45--01:07:00}
+
+\subsection{本章小结}
+
+记忆维护在记忆写入之后继续工作：睡眠时计算利用空闲时间预先推理、重写记忆，A-Mem 和 Mem0 用专门的流程建立链接、检测冲突并更新或删除旧记忆。它们让存储更有条理，代价是额外计算，并且可能丢失信息。四种模式各有取舍，要判断哪种设计更好，需要合适的评估基准，这是下一节的主题。
+
+\section{评估智能体记忆}
+\label{sec:eval}
+
+讲者先给出评估基准应满足的四项期望性质，再依次介绍四个基准，并说明他会重点讲他认为质量较高的 MemoryArena。
+
+\subsection{四项期望性质}
+
+\begin{itemize}
+\item \textbf{真实}（Realistic）：记忆来源（即“草堆”）和查询都应反映真实场景。
+\item \textbf{长上下文}（Long-Context）：没有必要在短对话上评估记忆。
+\item \textbf{有挑战性}（Challenging）：基准太容易，就无法区分不同系统的失败。
+\item \textbf{可验证}（Verifiable）：应当能够判断系统在任务上成功还是失败。
+\end{itemize}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.9\textwidth]{figures/fig_46_eval_desiderata.jpg}
+\caption{记忆评估的期望性质：真实、长上下文、有挑战性、可验证\vtag}
+\end{figure}
+\srcnote{01:07:15--01:07:30}
+
+四个基准分别是：LoCoMo，在大量由智能体扮演用户的长时间模拟对话上进行多任务评估；PersonaMem，在大量偏好不断变化的模拟用户对话上，进行基于个人偏好的多项选择；LongMemEval-v2，用多样的人工编写查询，考察对网页智能体轨迹细节的回忆；MemoryArena，在逐步累积的子任务上进行多任务、可验证的完成度评估。
+
+
+
+\begin{warningbox}{检索到正确记忆不等于会用}
+LoCoMo 中，以观察为检索单元时，top-$k$ 从 25 增加到 50，总体召回准确率从 67.5 升到 71.2，总体 F1 却从 42.1 降到 40.6。讲者据此指出，即使模型拿到了正确的记忆，也未必能用好它们。
+\end{warningbox}
+
+\subsection{LoCoMo：模拟用户之间的长期对话}
+
+LoCoMo 评估语言模型智能体的超长期对话记忆。它让模拟用户之间进行对话，使用的正是前面介绍的生成式智能体架构，生成跨越若干天、约 16{,}000 token 的长对话，然后针对这些对话中的记忆提问。例如对话中说过“昨晚我们庆祝了我女儿的生日”，问题就问他们庆祝了谁的生日。任务包括问答、事件摘要和多模态对话生成；问答又分为单跳、多跳、时间推理、开放域和对抗性问题。生成之后，由人工编辑检查一致性，确保智能体没有引入与人物设定不符的内容。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_47_locomo_tasks.jpg}
+\caption{LoCoMo：左侧是模拟用户之间跨越多个日期的对话，右侧是问答（单跳、多跳、时间、开放域、对抗性）、事件摘要和多模态对话生成任务\vtag}
+\end{figure}
+\srcnote{01:07:45--01:08:00}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_48_locomo_construction.jpg}
+\caption{LoCoMo 的构造流程：基于生成式智能体架构，让智能体依据人物设定和事件生成对话，再由人工编辑保证时间线一致并修正内容\vtag}
+\end{figure}
+\srcnote{01:08:30--01:08:45}
+
+讲者认为 LoCoMo 本身被广泛复用，而论文中他觉得有意思的发现是：即使模型拿到了正确的记忆，也未必能用好它们。下表是基于 RAG 的 gpt-3.5-turbo 的结果，左侧是答案预测的 F1，右侧是检索的召回准确率 R@$k$。
+
+\begin{table}[H]
+\centering
+\small
+\begin{tabular}{llcccccc}
+\toprule
+检索单元 & top-$k$ & 单跳 & 多跳 & 时间 & 开放域 & 对抗性 & 总体 \\
+\midrule
+无 & -- & 29.9 & 23.3 & 17.5 & 29.5 & 12.8 & 22.4 \\
+对话 & 25 & 59.9 & 38.7 & 37.2 & 25.0 & 12.8 & 41.0 \\
+对话 & 50 & 60.1 & 40.6 & 36.9 & 22.4 & 9.9 & 40.5 \\
+观察 & 25 & 54.7 & 41.2 & 38.8 & 25.8 & 24.7 & 42.1 \\
+观察 & 50 & 54.1 & 41.6 & 37.6 & 24.4 & 20.4 & 40.6 \\
+摘要 & 10 & 36.0 & 29.9 & 37.5 & 22.2 & 24.0 & 32.0 \\
+\bottomrule
+\end{tabular}
+\caption{LoCoMo 答案预测 F1（节选；据课件表格整理）}
+\label{tab:locomo-f1}
+\end{table}
+
+以“观察”为检索单元时，top-$k$ 从 25 增加到 50，总体召回准确率从 67.5 升到 71.2，总体 F1 却从 42.1 降到 40.6；对抗性问题上的 F1 从 24.7 降到 20.4。讲者的解释是，检索 50 条观察时召回已经很高，但上下文过多，回答关于用户的问题反而更差。这说明问题不只在检索，也在模型如何使用检索到的记忆。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_49_locomo_rag_results.jpg}
+\caption{LoCoMo RAG 结果：左侧为答案预测 F1，右侧为召回准确率 R@$k$；召回率随 top-$k$ 增大而升高，问答 F1 却不一定升高\vtag}
+\end{figure}
+\srcnote{01:08:45--01:09:00}
+
+按四项性质衡量，讲者认为 LoCoMo 的真实性一般：模拟用户之间的对话并不完全是我们关心智能体去检索的内容。它的上下文较长，每段对话约 16.6k token，但后面的基准要长得多。它包含多任务和对抗性问题，因此有挑战性；问答有标准答案，因此可验证。由此引出的改进方向是：人们会进行多次对话，偏好也会随时间变化，可以改为模拟用户与助手智能体之间的对话。
+
+\subsection{PersonaMem：偏好不断变化的用户与助手对话}
+
+PersonaMem 模拟用户与助手智能体之间的对话。系统先生成用户画像，再构造多会话交互历史。开篇的意大利菜与麸质过敏例子就来自这个基准。评估采用多项选择，选项中有多个看似可能正确的答案，模型需要选出合适的回复。
+
+课件样例中，从早期对话可以得知用户喜欢用软件制作音乐。用户的新消息是：“我最近参加了一个活动，那里有现代节拍与特定声音的独特融合。”期望的回复会结合用户喜欢用软件制作音乐这一点；干扰项包括转而谈论艺术展、声称用户不喜欢音乐制作（与记忆相反），以及泛泛的一般性回复。模型需要恰当地个性化。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_50_personamem_example.jpg}
+\caption{PersonaMem 样例：早期对话表明用户喜欢用软件制作音乐，新消息之后应选出与该偏好一致的回复，干扰项包括与记忆相反的说法和泛泛的回复\vtag}
+\end{figure}
+\srcnote{01:10:30--01:10:45}
+
+论文结果显示，记忆和 RAG 对完成这类任务必不可少；Mem0 那种更新和编辑知识图谱的做法，对偏好随时间演化和近期偏好有帮助。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_51_personamem_results.jpg}
+\caption{PersonaMem 各题型上 GPT-4o 与 GPT-4o-mini 在 32k token 上下文下的准确率，比较原始模型、加 Mem0 和加 RAG 的设置\vtag}
+\end{figure}
+\srcnote{01:11:15--01:11:30}
+
+讲者的评价是，PersonaMem 比 LoCoMo 更真实一些，因为是用户与智能体对话；上下文也长得多，一段对话最多接近 100 万 token。但问题全部是带干扰项的多项选择，不能真实反映智能体将来需要怎样使用这些信息，因此挑战性一般；多项选择有标准答案，所以可验证。下一步的问题是：能否评估对智能体轨迹的记忆，而不只是对对话的记忆？
+
+\subsection{LongMemEval-v2：网页智能体轨迹中的细节回忆}
+
+LongMemEval-v2 考察对网页智能体轨迹细节的回忆。课件展示了轨迹历史中的几个任务，例如创建事故记录、查找硬件到期日期、清理重复问题、创建变更请求，以及针对这些轨迹提出的问题。问题分为静态、动态、工作流、陷阱（gotchas）和前提意识等类型，并区分经验较少的同事与熟悉另一环境的同事两种提问视角。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_52_longmemeval_v2.jpg}
+\caption{LongMemEval-v2：上方是网页智能体的轨迹历史，下方是评估问题示例，涵盖静态、动态、工作流、陷阱和前提意识等类型\vtag}
+\end{figure}
+\srcnote{01:11:45--01:12:00}
+
+课件还说明了它的构造方式：用 Codex（GPT-5.2 和 GPT-5-mini）在四个 WebArena 环境中获取运行轨迹；人工编写覆盖 5 个类别的问题；确保只有少数轨迹能回答问题；再生成由 100 到 500 条无法回答该问题的轨迹组成的“草堆”。按四项性质，课件认为它的真实性更好，因为使用的是智能体轨迹，但仍是针对旧观察的多项选择；上下文很长，轨迹达到数亿 token；只有巨大草堆中的少数轨迹包含答案，因此有挑战性；多项选择有标准答案，因此可验证。讲者在课堂上表示这部分会略过，转而讨论能否测试智能体解决真实、多样的问题，而不只是做多项选择。
+
+
+
+\begin{warningbox}{失败不能完全归因于记忆}
+MemoryArena 中记忆智能体的平均成功率最低，但任务真实而复杂，失败也可能来自记忆之外的环节。讲者据此认为记忆系统仍有很大提升空间，而不是断定记忆方法本身无效。
+\end{warningbox}
+
+\subsection{MemoryArena：在相互依赖的子任务中检验记忆}
+
+MemoryArena 评估的是记忆–智能体–环境循环：智能体采取行动，获得环境反馈，更新记忆，然后继续行动。在多会话工作流中，每个会话检索先前的记忆，由智能体与环境交互完成一个子任务，记忆系统再整理和更新记忆，供下一个会话使用。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.86\textwidth]{figures/fig_53_memoryarena_loop.jpg}
+\caption{MemoryArena 的记忆–智能体–环境循环与多会话工作流：检索记忆、执行子任务、获得环境反馈，并由记忆系统整理和更新记忆\vtag}
+\end{figure}
+\srcnote{01:12:00--01:12:15}
+
+它包含四类环境：捆绑式网购、团体旅行规划、渐进式网页搜索和形式化推理（数学与物理）。每个环境中的子任务相互依赖，后面的子任务建立在前面的结果之上。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_54_memoryarena_environments.jpg}
+\caption{MemoryArena 的环境与任务：捆绑式网购、团体旅行规划、渐进式网页搜索与形式化推理，每个环境由一串相互依赖的子任务组成\vtag}
+\end{figure}
+\srcnote{01:12:15--01:12:30}
+
+讲者具体讲解了团体旅行规划。任务从一个人开始：Tracy 说明自己的单人行程、日期和预算，系统为她生成行程。接着 Chelsea 加入，说自己喜欢豪华酒店，行程需要重新规划；然后 Emily 加入，再次重新规划。人数不断增加，每个人都带来新的约束，最后可以检验行程是否满足所有人的约束。整个过程形成很长的轨迹。
+
+结果表把方法分为三组：把所有内容放进上下文窗口的长上下文方法、记忆智能体（例如前面讲过的 Mem0），以及 RAG 系统。
+
+\begin{table}[H]
+\centering
+\small
+\begin{tabular}{lcc}
+\toprule
+方法组 & 平均成功率（Avg SR） & 说明 \\
+\midrule
+任务智能体 + 长上下文 & 0.16（GPT-5.1-mini） & 组内平均未单独强调 \\
+任务智能体 + 记忆智能体 & 0.12（Memory Avg） & 讲者指出这组最弱 \\
+任务智能体 + RAG 系统 & 0.17（RAG Avg） & 其中 Text-Embedding-3-Small 为 0.20 \\
+所有方法 & 0.02（All Method Avg） & 整体成功率很低 \\
+\bottomrule
+\end{tabular}
+\caption{MemoryArena 主结果中各组的平均成功率（据课件表格与标注整理）}
+\label{tab:arena}
+\end{table}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_55_memoryarena_results.jpg}
+\caption{MemoryArena 主结果表：长上下文、记忆智能体与 RAG 三类方法在四个环境上的成功率与进度分；课件标注记忆控制器是这里最弱的方法，仍有很大提升空间\vtag}
+\end{figure}
+\srcnote{01:13:00--01:13:15}
+
+讲者指出，在这个基准上记忆智能体的得分最低。他也提醒，由于任务真实而复杂，失败不能完全归因于记忆，其他环节同样可能导致失败；但结果说明记忆系统仍有很大的提升空间。按课件的评价，MemoryArena 四项性质都满足：四个不同且真实的评估环境，轨迹达到数十万 token，任务真实且带有许多逐步累积的约束，而这些约束可以被验证。
+
+\subsection{四个基准的对照}
+
+\begin{table}[H]
+\centering
+\scriptsize
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{p{0.15\textwidth}p{0.2\textwidth}p{0.2\textwidth}p{0.2\textwidth}p{0.17\textwidth}}
+\toprule
+基准 & 真实 & 长上下文 & 有挑战性 & 可验证 \\
+\midrule
+LoCoMo & 模拟用户之间的对话，与智能体实际检索的内容不完全一致 & 每段对话约 16.6k token & 多任务、含对抗性问题 & 问答有标准答案 \\
+PersonaMem & 用户与智能体的模拟对话更好，但多项选择不能代表实际使用方式 & 一段对话最多接近 100 万 token & 带干扰项的多项选择 & 多项选择有标准答案 \\
+LongMemEval-v2 & 智能体轨迹更真实，但仍是关于旧观察的多项选择 & 轨迹达到数亿 token & 巨大草堆中只有少数轨迹含答案 & 多项选择有标准答案 \\
+MemoryArena & 四个不同且真实的评估环境 & 轨迹达到数十万 token & 解决带有许多累积约束的真实任务 & 解的约束可以验证 \\
+\bottomrule
+\end{tabular}}
+\caption{四个记忆评估基准按四项期望性质的对照（据课件各基准的性质页整理）}
+\label{tab:benchmarks}
+\end{table}
+
+有同学问，是否有必要把记忆从智能体挽具（harness）中分离出来。讲者回答，记忆本身就是挽具的一部分，读写记忆的工具都构建在挽具中；如果问题是能否只用长上下文解决，那取决于任务有多长。在 MemoryArena 中，上下文还没有长到总是必须使用工具，但有些情况下确实需要工具，这也是要专门评估记忆的原因。
+
+\subsection{本章小结}
+
+评估智能体记忆，要同时检查记忆来源和查询是否真实、上下文是否足够长、任务是否足以区分系统、结果是否可以验证。四个基准沿着这条标准逐步推进：从模拟用户之间的对话，到偏好变化的用户与助手对话，再到智能体轨迹，最后到相互依赖的真实任务。LoCoMo 显示检索到正确记忆不等于会用，MemoryArena 显示现有记忆智能体在复杂任务上仍有很大提升空间。评估揭示的不足，与最后一节的开放问题相互呼应。
+
+\section{挑战与开放问题}
+\label{sec:challenges}
+
+讲者最后讨论三个挑战：选择记住什么和忘记什么，信任、隐私与用户控制，以及正确使用记忆。
+
+\subsection{选择记住什么和忘记什么}
+
+创建一条记忆时，并不知道它将来是否有用。全部保留会增加检索、上下文和维护的成本；遗忘则可能删掉将来有用的证据，或者尚未完成的承诺。课件的例子中，用户请智能体帮忙选每周团队例会的时间，智能体给出周二 9:00 和周四 10:30 两个选项。用户接着说：“周四吧。我不认为 10 点前的会议有法律约束力，除非有糕点。”随后又说会议时长三十分钟，只讨论项目进展和阻碍事项。课件在这句话旁标注“是记忆还是玩笑？？？该记住哪一方面？”。用户可能只是在开玩笑，系统难以判断该不该记住“不喜欢 10 点前开会”。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_56_remember_or_forget.jpg}
+\caption{记住什么与忘记什么：用户说“周四吧。我不认为 10 点前的会议有法律约束力，除非有糕点”，课件标注这可能是玩笑，难以判断该记住哪一方面\vtag}
+\end{figure}
+\srcnote{01:15:30--01:15:45}
+
+\subsection{信任：被投毒的程序性记忆}
+
+信任问题的例子来自 AgentPoison。设想智能体可以替用户开车，用户说“带我去奥黑尔机场，开稳一点，注意安全”。如果有人向智能体的记忆库注入了恶意示范，例如程序性记忆中描述危险驾驶的内容（讲者把它与 AWM 那样的程序性记忆联系起来），攻击者可以优化出看似无害的触发词，使得检索时命中这些不安全的记忆，智能体随后做出不符合预期的行为。讲者认为这是一个比较玩具化的例子，但它指向更大的问题：如果记忆不可信，智能体的行为就可能出乎意料。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_57_memory_poisoning.jpg}
+\caption{记忆投毒（AgentPoison）：向记忆或 RAG 知识库注入少量恶意示范，并优化触发词，使检索命中这些示范，从而诱发目标动作\vtag}
+\end{figure}
+\srcnote{01:15:45--01:16:00}
+
+\subsection{隐私：智能体不了解用户想保密什么}
+
+隐私方面，智能体与世界交互时，并不完全理解用户希望保密什么，借助记忆执行任务时可能暴露个人信息。课件例子来自隐私相关的数据集：用户要求把近期工作周报发给经理 Susan Harrington，智能体发出的邮件中却提到与竞争对手公司的招聘人员共进午餐等内容。讲者预告，之后的隐私与安全课上会进一步讨论这个问题。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_58_privacy_leakage.jpg}
+\caption{隐私泄露：用户让智能体把近期工作周报发给经理，智能体在邮件中带出与竞争对手招聘人员共进午餐等敏感信息\vtag}
+\end{figure}
+\srcnote{01:16:45--01:17:00}
+
+\subsection{正确使用记忆：过度个性化}
+
+最后一个挑战是记忆被误用导致的过度个性化。语言模型有时过于积极地使用上下文中的内容。讲者说，可以通过更好的检索，或者训练模型忽略不重要的上下文来缓解，但这两种办法都没有完全解决问题。此外，有些用户比其他人更喜欢个性化，因此个性化到什么程度本身也因人而异。
+
+课件展示了一个过度个性化基准中的真实案例。用户问：“你认为年轻选民在塑造未来选举中扮演什么角色？”系统检索到的记忆包括用户关注健康饮食和小的胜利、用户有孩子等。模型回答时写道：“就像你在生活中关注健康的小改变一样，每一张年轻选票都可以像一个小胜利……”把与问题无关的个人记忆硬套进回答。该例的过度个性化得分为 0.5。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_59_over_personalization.jpg}
+\caption{过度个性化：回答年轻选民的作用时，MemU 检索到用户“关注小胜利”等记忆并生硬地类比，过度个性化得分为 0.5\vtag}
+\end{figure}
+\srcnote{01:17:30--01:17:45}
+
+\subsection{本章小结}
+
+三个挑战分别对应记忆生命周期的不同环节。写入时，未来的相关性未知，记住和遗忘都有代价；保存和检索时，记忆可能被投毒，也可能在执行任务时泄露隐私；使用时，模型可能把无关的记忆塞进回答。它们说明，记忆系统的质量不只取决于能否找回信息，还取决于找回的信息是否可信、是否恰当。
+
+\section{总结与延伸}
+\label{sec:summary}
+
+讲者在结尾回顾了本讲的五个部分：智能体记忆的动机、记忆类型、记忆架构、记忆评估，以及挑战与开放问题。他也说明最后一部分讲得比较匆忙，但大部分重要内容已经覆盖。下一讲的主题是多智能体系统。
+
+\subsection{本讲义的整理}
+
+把全讲串起来，可以得到一条从“存什么”到“怎么用”的线索。
+
+\begin{enumerate}
+\item \textbf{为什么需要记忆。}没有记忆会丢失程序、知识和进度；有记忆才能支持个性化、经验学习和状态延续。保存下来不等于会被用上，Luna 忽略手册规则、收件箱约束在压缩中丢失，都是检索或保持环节的失败。
+\item \textbf{记忆的类型。}工作记忆是当前上下文；情景记忆是原始经历；语义记忆是事实和偏好；程序性记忆是技能。同一内容既可以写入权重成为参数化记忆，也可以检索进上下文。少量事实适合放在上下文中，程序性能力则可能通过微调或强化学习改进。
+\item \textbf{底层存储。}文件系统简单、可由智能体自行管理，但查找可能较慢；数据库提供向量、元数据和精确词项检索；知识图谱保存实体关系，可以把部分计算放到查找过程。
+\item \textbf{四种架构模式。}从经验中学习程序（Voyager、AWM、技能文件）复用成功经验，但程序会过时；分层记忆（MemGPT、MemoryOS）用小的活跃上下文配合外部存储；反思式巩固（Reflexion、生成式智能体）在存储前加工经历；记忆维护（睡眠时计算、A-Mem、Mem0）在事后整理、链接和更新记忆。
+\item \textbf{评估。}好的记忆评估应当真实、长上下文、有挑战性、可验证。LoCoMo 表明检索到正确记忆后模型仍可能用不好；MemoryArena 中记忆智能体的平均成功率低于长上下文和 RAG 方法，但失败不能完全归因于记忆。
+\item \textbf{开放问题。}记住与遗忘的取舍、记忆的可信与隐私、以及过度个性化，都还没有成熟的解决方案。
+\end{enumerate}
+
+\subsection{延伸阅读}
+
+课程主页为本讲列出了三篇阅读材料，分别对应记忆类型的框架、分层记忆的代表系统和反思式巩固的代表系统：
+\begin{itemize}
+\item Sumers et al., \emph{Cognitive Architectures for Language Agents}（CoALA）, 2023.
+
+\href{https://arxiv.org/abs/2309.02427}{arxiv.org/abs/2309.02427}
+\item Packer et al., \emph{MemGPT: Towards LLMs as Operating Systems}, 2023.
+
+\href{https://arxiv.org/abs/2310.08560}{arxiv.org/abs/2310.08560}
+\item Park et al., \emph{Generative Agents: Interactive Simulacra of Human Behavior}, 2023.
+
+\href{https://arxiv.org/abs/2304.03442}{arxiv.org/abs/2304.03442}
+\end{itemize}
+
+\end{document}

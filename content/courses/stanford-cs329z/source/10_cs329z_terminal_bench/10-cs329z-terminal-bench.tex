@@ -1,0 +1,1128 @@
+\documentclass[a4paper]{article}
+
+% CJK support: prefer ctex, fallback to XeTeX native line breaking
+\IfFileExists{ctex.sty}{
+  \usepackage[fontset=fandol]{ctex}
+}{
+  % Fallback for minimal TeX installs (e.g. MacTeX Basic, TeX Live scheme-basic)
+  % without ctex/xeCJK. Uses XeTeX's built-in CJK line breaking.
+  \usepackage{fontspec}
+  \XeTeXlinebreaklocale "zh"
+  \XeTeXlinebreakskip = 0pt plus 1pt
+  \IfFontExistsTF{Songti SC}{\setmainfont{Songti SC}}{%
+    \IfFontExistsTF{Noto Serif CJK SC}{\setmainfont{Noto Serif CJK SC}}{}%
+  }
+  \IfFontExistsTF{Heiti SC}{\setsansfont{Heiti SC}}{%
+    \IfFontExistsTF{Noto Sans CJK SC}{\setsansfont{Noto Sans CJK SC}}{}%
+  }
+}
+
+% Basic packages
+\usepackage{amsmath, amssymb}
+\usepackage{graphicx}
+\usepackage[margin=2.5cm]{geometry}
+\emergencystretch=3em
+\usepackage[most]{tcolorbox}
+\usepackage{etoolbox}
+\usepackage{listings}
+\usepackage{hyperref}
+\usepackage{booktabs}
+\usepackage{multirow}
+\usepackage{array}
+\usepackage{subcaption}
+\usepackage{float}
+\usepackage{tikz}
+\IfFileExists{pgfplots.sty}{
+    \usepackage{pgfplots}
+    \pgfplotsset{compat=1.18}
+}{}
+
+% ===== Highlight boxes =====
+\newtcolorbox{knowledgebox}[1]{
+    enhanced, colback=blue!5!white, colframe=blue!75!black, colbacktitle=blue!75!black,
+    coltitle=white, fonttitle=\bfseries, title={#1}, attach boxed title to top left={yshift=-2mm, xshift=2mm},
+    boxrule=1pt, sharp corners
+}
+
+\newtcolorbox{importantbox}[1]{
+    enhanced, colback=yellow!10!white, colframe=yellow!80!black, colbacktitle=yellow!80!black,
+    coltitle=black, fonttitle=\bfseries, title={#1}, sharp corners
+}
+
+\newtcolorbox{warningbox}[1]{
+    enhanced, colback=red!5!white, colframe=red!75!black, colbacktitle=red!75!black,
+    coltitle=white, fonttitle=\bfseries, title={#1}, sharp corners
+}
+
+\newtcolorbox{practicebox}[1]{
+    enhanced, colback=black!3!white, colframe=black!75, colbacktitle=black!75,
+    coltitle=white, fonttitle=\bfseries, title={#1}, sharp corners
+}
+
+% ===== Code listings =====
+\lstset{
+    basicstyle=\ttfamily\small,
+    keywordstyle=\color{blue},
+    stringstyle=\color{red!60!black},
+    commentstyle=\color{green!60!black},
+    breaklines=true,
+    frame=single,
+    numbers=left,
+    numberstyle=\tiny\color{gray},
+    captionpos=b,
+    extendedchars=false
+}
+
+% ===== Figure provenance and unit macros =====
+% \vtag goes inside \caption{...}; \srcnote{MM:SS--MM:SS} follows the figure environment.
+\newcommand{\vtag}{\protect\footnotemark}
+\newcommand{\srcnote}[1]{\footnotetext{视频画面时间区间：#1。若为裁剪图，时间区间仍对应原视频画面。}}
+% Units work in text and math mode; never hand-write $^\circ$ or \AA inside \mathrm.
+\newcommand{\degC}{\ensuremath{^{\circ}\mathrm{C}}}
+\newcommand{\um}{\ensuremath{\mu\mathrm{m}}}
+\newcommand{\nm}{\ensuremath{\mathrm{nm}}}
+\newcommand{\angstrom}{\ensuremath{\text{\AA}}}
+
+% ===== Front-page metadata =====
+% Fill these in when generating notes.
+\newcommand{\notetitle}{Stanford CS329Z 第 10 讲：\\[4pt] 客座讲座——Terminal-Bench：\\[4pt] 评估 AI 智能体}
+\newcommand{\notesubtitle}{Engineering AI Agents · Guest Lecture · Alex Shaw \& Ryan Marten}
+\newcommand{\noteauthors}{lecture-to-notes}
+\newcommand{\notedate}{2026年12月26日}
+\newcommand{\videochannel}{Stanford Online}
+\newcommand{\videopublishdate}{2026 年秋季学期}
+\newcommand{\videoduration}{01:13:23}
+\newcommand{\videourl}{https://www.youtube.com/watch?v=7GW-9ug2nvw}
+\newcommand{\videocoverpath}{cover.jpg}
+
+\begin{document}
+
+\begin{titlepage}
+\centering
+{\Large 课程笔记\par}
+\vspace{1.2cm}
+{\huge\bfseries \notetitle\par}
+\ifdefempty{\notesubtitle}{}{
+\vspace{0.3cm}
+{\large \notesubtitle\par}
+}
+\vspace{0.5cm}
+{\large \noteauthors\par}
+\vspace{0.3cm}
+{\large \notedate\par}
+\vspace{1.0cm}
+\includegraphics[width=0.82\textwidth,height=0.40\textheight,keepaspectratio]{\videocoverpath}\par
+\vfill
+\begin{tcolorbox}[width=0.9\textwidth, colback=black!2!white, colframe=black!60, sharp corners]
+\textbf{视频作者/频道}：\videochannel\par
+\textbf{发布日期}：\videopublishdate\par
+\textbf{视频时长}：\videoduration\par
+
+\textbf{视频链接}：\href{\videourl}{\nolinkurl{\videourl}}\par
+\textbf{官方讲义}：\href{https://web.stanford.edu/class/cs329z/slides/lecture10.pdf}{\nolinkurl{web.stanford.edu/class/cs329z/slides/lecture10.pdf}}\par
+\textbf{课程主页}：\href{https://cs329z.stanford.edu/}{\nolinkurl{cs329z.stanford.edu}}
+\end{tcolorbox}
+\end{titlepage}
+
+\tableofcontents
+\newpage
+
+% =====================================================================
+\section{导论：评估智能体的客座讲座}
+\label{sec:intro}
+
+前面几讲讨论了怎样搭建智能体：模型、工具、记忆、编排与优化。本讲换一个角度，讨论怎样判断一个智能体到底做得好不好。课程邀请了 Laude Institute 的 Alex Shaw 与 Ryan Marten，他们共同发起并领导了 Terminal-Bench 项目，也开发了用于评估智能体的 Harbor 框架。Terminal-Bench 是目前衡量前沿智能体的主要评估之一，考察智能体在终端中完成非常长程、非常困难的任务的能力；课程的第二次作业（Homework 2）正是要在 Harbor 之上为智能体构建评估，因此本讲也是作业的直接背景。
+
+\begin{importantbox}{本讲要回答的问题}
+当软件、模型和智能体越来越多地由“归纳”方式产生、无法再靠阅读代码判断其行为时，怎样正确地评估 AI 智能体？Terminal-Bench 为什么选择终端作为衡量智能体的场所？Harbor 怎样把编写任务、运行评估、任务质量检查、版本维护和结果发布固化成可复用的工具？
+\end{importantbox}
+
+Alex Shaw 先说明，听众不必事先了解 Terminal-Bench 或 Harbor，讲座会从最基本的地方讲起，并且“回到 1940 年”，从软件工程的兴起开始。全讲的结构大致是：先由 Alex 讲一段关于技术创造方式变化的背景，说明为什么评估变得重要；再由 Ryan 介绍 Terminal-Bench 本身以及 Harbor 的任务格式与任务设计原则；随后讨论评估基础设施与评估维护；最后是课堂问答。
+
+\subsection{本章小结}
+
+本讲的主题是智能体评估，而不是智能体的搭建。两位讲者把 Terminal-Bench 定位为衡量“智能体在计算机上做事”的基准，把 Harbor 定位为把构建 Terminal-Bench 时积累的经验变成工具的框架。理解这两者之前，需要先理解一个更宏观的判断：技术创造的方式正在从演绎转向归纳。
+
+% =====================================================================
+\section{从演绎到归纳：软件工程的演变}
+\label{sec:deductive}
+
+\subsection{从机器码到高级语言}
+
+1940 年代出现了最早的计算机，指令可以存放在内存中，于是人们不必改动硬件就能重新编程。当时编程的方式是直接为 CPU 写数值指令，例如一串十六进制字符 \texttt{48 83 C0 05}（图~\ref{fig:hex}）。大约十年后，人们觉得这样写程序太复杂，发明了汇编语言，同一件事写成 \texttt{add rax, 5}（图~\ref{fig:asm}）。汇编仍然不好读，但已经能看出程序在做什么，当时也确实有人一看就知道它的含义。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.92\textwidth]{figures/fig_01_hex_instructions.jpg}
+\caption{1940 年代：直接为 CPU 写数值指令，示例为十六进制 \texttt{48 83 C0 05}。\vtag}
+\label{fig:hex}
+\end{figure}
+\srcnote{00:01:45--00:02:00}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.92\textwidth]{figures/fig_02_assembly.jpg}
+\caption{1950 年代初：用汇编语言写成 \texttt{add rax, 5}，比机器码更可读。\vtag}
+\label{fig:asm}
+\end{figure}
+\srcnote{00:02:00--00:02:15}
+
+讲者引用了 Fortran 的创造者 John Backus 的一段话（图~\ref{fig:backus}）：1950 年代许多程序员开始把自己看作守护某种技艺的“祭司”，这种技艺复杂到普通人无法掌握。到了 1950 年代末，随着 Fortran 等最早的高级编程语言出现，人们开始写高级代码，同一件事变成 \texttt{x += 5}（图~\ref{fig:highlevel}），几乎任何人都能看懂。讲者半开玩笑地说，也许五年后人们连这样的程序也不再理解，因为它与技术创造本身的距离，会像今天我们看待机器码一样遥远。
+
+\begin{knowledgebox}{Backus 的原话}
+“Many programmers of the freewheeling 1950s began to regard themselves as members of a priesthood, guarding skills and mysteries far too complex for ordinary mortals.”（1950 年代许多程序员开始自视为守护复杂技艺与奥秘的祭司，而这些技艺对普通人来说过于复杂。）
+\end{knowledgebox}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.92\textwidth]{figures/fig_03_backus_quote.jpg}
+\caption{John Backus 谈 1950 年代程序员的“祭司”心态。\vtag}
+\label{fig:backus}
+\end{figure}
+\srcnote{00:02:15--00:02:45}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.92\textwidth]{figures/fig_04_high_level.jpg}
+\caption{1950 年代末：用高级语言写成 \texttt{x += 5}。\vtag}
+\label{fig:highlevel}
+\end{figure}
+\srcnote{00:03:00--00:03:15}
+
+\subsection{Hoare 的演绎观}
+
+接下来的引文来自快速排序的发明者 Tony Hoare（讲者顺带提到，Hoare 把发明空指针引用称为自己一生中最大的错误，即“十亿美元的错误”）。Hoare 在 1969 年的论文《An Axiomatic Basis for Computer Programming》中写道（图~\ref{fig:hoare}）：
+
+\begin{knowledgebox}{Hoare 的原话}
+“Computer programming is an exact science in that all the properties of a program and all the consequences of executing it in any given environment can, in principle, be found out from the text of the program itself by means of purely deductive reasoning.”（计算机编程是一门精确的科学：程序的全部性质，以及它在任何给定环境中执行的全部后果，原则上都可以仅凭程序文本本身，通过纯粹的演绎推理得出。）
+\end{knowledgebox}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.92\textwidth]{figures/fig_05_hoare_quote.jpg}
+\caption{Tony Hoare：程序的性质原则上可由程序文本纯演绎地推出。\vtag}
+\label{fig:hoare}
+\end{figure}
+\srcnote{00:03:15--00:04:00}
+
+讲者认为这是传统软件工程的一个非常重要的属性。今天许多数字技术的创造方式，正在偏离这种“演绎地创造软件、并依靠规则本身的可读性来理解软件”的能力。讲者还补充了一个关于 Fortran 的小故事：1954 年 IBM 的 Fortran 初步报告写道“FORTRAN should virtually eliminate coding and debugging”（Fortran 应当几乎消除编码与调试）。当时的设想是让管理者和非技术人员也能编程，甚至认为程序员这一职业会被大幅压缩、大多数程序员会失业。讲者指出，类似的社会循环今天仍在重演。
+
+\subsection{演绎式技术创造}
+
+讲者把 Hoare 所描述的方式称为\textbf{演绎式技术创造}（deductive technology creation），概括为（图~\ref{fig:deductive}）：
+\[
+\text{Rules} + \text{Inputs} \rightarrow \text{Outputs}
+\]
+\begin{itemize}
+  \item Rules：规则，即人编写的代码；
+  \item Inputs：程序接收的输入；
+  \item Outputs：程序执行后产生的输出。
+\end{itemize}
+也就是说，人先写出规则，程序再把规则应用到新的输入上。这个过程从一些公理出发，例如编程语言的基本规定，然后由人指定程序要做什么的指令，执行时程序依据输入产生输出。从 1940、1950 年代软件工程成形，到 1970、1980 年代个人计算机普及，编程的前五六十年大体都是这样。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.92\textwidth]{figures/fig_06_deductive.jpg}
+\caption{演绎式技术创造：Rules + Inputs $\rightarrow$ Outputs；人写规则，程序把规则应用到新输入。\vtag}
+\label{fig:deductive}
+\end{figure}
+\srcnote{00:05:00--00:05:15}
+
+\subsection{机器学习与归纳式技术创造}
+
+后来出现了一种新的技术创造方式：机器学习。讲者展示了 Chris Anderson 2008 年的文章片段《The End of Theory: The Data Deluge Makes the Scientific Method Obsolete》（理论的终结：数据洪流使科学方法过时）（图~\ref{fig:anderson}）。文章的论点是，像 Google 这样的公司拥有如此多的数据，以至于不再需要假设：把全部数据交给学习算法，算法就能找出所有相关性；只要有预测能力，就不在乎是否是因果关系，也不在乎为什么某些输入对应某些输出，只在乎它是否有效。Google 搜索、Google 广告，以及 Netflix、Spotify 等推荐系统都是这种思路的代表。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.92\textwidth]{figures/fig_07_anderson_end_of_theory.jpg}
+\caption{Chris Anderson 2008 年文章《The End of Theory》，代表向归纳式方法的第一次转变。\vtag}
+\label{fig:anderson}
+\end{figure}
+\srcnote{00:05:45--00:06:30}
+
+这是向\textbf{归纳式}空间的第一次转变。演绎式从已知原理出发推导指令；归纳式则不给出规则，而是给出输入和输出，让算法从中发现模式，再据此猜测系统的规则。判断猜测好坏的办法，是在更多输入输出上评估它，看它能否根据输入预测输出（图~\ref{fig:inductive}）：
+\[
+\text{Inputs} + \text{Outputs} \rightarrow \text{Rules}
+\]
+\begin{itemize}
+  \item Inputs + Outputs：人提供的示例，即数据与标签；
+  \item Rules：训练推断出的规则，也就是模型。
+\end{itemize}
+人的角色随之改变：人负责数据标注，也许还负责挑选学习算法，而训练本身就是推断这些规则的过程。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.92\textwidth]{figures/fig_08_inductive.jpg}
+\caption{归纳式技术创造：Inputs + Outputs $\rightarrow$ Rules；人提供示例，训练推断出模型。\vtag}
+\label{fig:inductive}
+\end{figure}
+\srcnote{00:06:45--00:07:15}
+
+\subsection{两种生命周期}
+
+两种开发方式最终都得到一个接收输入、产生输出的程序，但创造它们的生命周期根本不同（图~\ref{fig:lifecycles}）。
+\begin{itemize}
+  \item \textbf{软件工程（演绎式）}：从规格说明（例如设计文档）开始，由人实现，然后测试，最后部署。这是一条线性的开发流程，编写时就知道程序在做什么，因为代码是可以理解的。
+  \item \textbf{机器学习（归纳式）}：从一个希望模型完成的目标开始，接着需要某种评估方式，然后运行一组实验（例如消融实验），再进行一定程度的优化。优化大致对应于软件生命周期中的实现阶段，因为程序正是在这里被改变和更新。与线性、较确定的软件工程不同，机器学习的生命周期是高度迭代的：通过大量实验和试错逐步得到更好的结果。
+\end{itemize}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.92\textwidth]{figures/fig_09_swe_ml_lifecycle.jpg}
+\caption{软件工程的线性生命周期（规格、实现、测试、部署）与机器学习的迭代生命周期（目标、评估、实验、优化）。\vtag}
+\label{fig:lifecycles}
+\end{figure}
+\srcnote{00:07:15--00:08:45}
+
+\subsection{从软件到智能体}
+
+讲者用一条时间线概括这一演变：Software $\rightarrow$ ML $\rightarrow$ LLMs $\rightarrow$ Agents（图~\ref{fig:timeline}）。在五六十年乃至七十年间，大多数数字技术由软件工程师以演绎方式创造。大约 2000 年代初开始，越来越多的程序变成了归纳学习得到的模型。2010 年代末到 2020 年代初出现了大语言模型，它在技术上是机器学习的一个子集：如果输入和输出都只是文本，任务就是预测下一个词元，而互联网上的海量文本构成了一个巨大的带标签数据集。研究者由此得到缩放定律：只要有足够的数据和算力，泛化能力和性能会不断提升。他们还认为，训练一个以语言为媒介的智能系统有助于对齐，因为我们能理解它，它也能理解我们。随后出现了性能很好的模型，ChatGPT 将其产品化并推向大众。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.92\textwidth]{figures/fig_10_software_ml_llms_agents.jpg}
+\caption{数字技术创造的演变：Software $\rightarrow$ ML $\rightarrow$ LLMs $\rightarrow$ Agents。\vtag}
+\label{fig:timeline}
+\end{figure}
+\srcnote{00:08:45--00:10:15}
+
+更近的一步是智能体。模型不再只是产生文本：当文本以特定模式产生时，某个程序会把它转换成另一个程序的输入，或者它本身就是一个被执行的程序。例如编码模型生成一段程序，由挽具（harness）拿到沙箱或某台计算机上执行。这样就到了归纳式软件的极端形态：模型在计算机上做各种事情，这些行为不是人编写的，而是从大规模数据集中学来的。讲者引用 Claude Shannon 在 1950 年代的话说明这并不是新的愿景（图~\ref{fig:shannon}），并提到 Anthropic 的 Claude 正是以 Shannon 命名的。
+
+\begin{knowledgebox}{Shannon 的原话}
+“My fondest dream is to someday build a machine that really thinks, learns, communicates with humans and manipulates its environment in a fairly sophisticated way.”（我最大的梦想，是有朝一日造出一台真正会思考、会学习、能与人交流、并能相当复杂地操纵环境的机器。）
+\end{knowledgebox}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.92\textwidth]{figures/fig_11_shannon_quote.jpg}
+\caption{Claude Shannon 关于会思考、学习、交流并操纵环境的机器的愿景。\vtag}
+\label{fig:shannon}
+\end{figure}
+\srcnote{00:10:45--00:11:15}
+
+\begin{warningbox}{演绎式推理的前提}
+Hoare 的说法依赖一个前提：程序的行为完全由人写下的规则决定，因此可以从文本推出。一旦程序中包含从数据中学到的模型，这个前提就不再成立，阅读代码也无法预知输出。
+\end{warningbox}
+
+\subsection{本章小结}
+
+从机器码、汇编到高级语言，软件一直是人写出规则、程序把规则应用到输入上的演绎式产物，Hoare 因此认为程序的性质可以从文本中演绎得出。机器学习带来了相反的方向：给出输入和输出，让训练推断规则，并且只能通过在新数据上评估来判断推断得好不好。大语言模型和智能体把这一方向推到极端，接下来要回答的是，这种变化对“我们凭什么知道一个程序能做什么”意味着什么。
+
+% =====================================================================
+\section{归纳化与评估：真相来源的转移}
+\label{sec:inductive}
+
+\subsection{三类数字技术都在归纳化}
+
+Terminal-Bench 和 Harbor 背后的核心论点是：所有数字技术的开发都在逐渐变得归纳化，这意味着未来几年到几十年里，人在软件创造中的角色将发生根本变化（图~\ref{fig:thesis}）。这一判断适用于目前存在的三类数字软件（图~\ref{fig:three}）：
+\begin{enumerate}
+  \item \textbf{模型}：一直是从数据中归纳学习得到的；
+  \item \textbf{智能体}：人们开始意识到，不能像 Fortran 时代那样写好一个智能体、读一遍代码就知道它会做什么，因为代码中有一个随机的部分，即模型调用，所以智能体是通过经验性评估来开发的；
+  \item \textbf{软件}：即使不考虑模型本身，软件也越来越多地由智能体生成，因而更像一个黑箱产物，需要生成不同变体并加以测试，根据测试结果理解它能做什么。
+\end{enumerate}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.92\textwidth]{figures/fig_12_becoming_inductive.jpg}
+\caption{讲者的论点：所有数字技术开发都在变得归纳化。\vtag}
+\label{fig:thesis}
+\end{figure}
+\srcnote{00:11:15--00:11:45}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.92\textwidth]{figures/fig_13_three_types.jpg}
+\caption{三类数字技术的归纳化：模型（从数据学习）、智能体（通过评估开发）、软件（由智能体生成）。\vtag}
+\label{fig:three}
+\end{figure}
+\srcnote{00:11:45--00:12:15}
+
+讲者引用了 Keras 与 ARC-AGI Prize 的创造者 François Chollet 的话（图~\ref{fig:chollet}）：
+
+\begin{knowledgebox}{Chollet 的原话}
+“Agentic coding is a form of machine learning: generated code is best treated as a black box artifact whose behavior and generalization should be managed via empirical evaluation, like with any ML model.”（智能体编码是一种机器学习：生成的代码最好被当作黑箱产物，其行为与泛化能力应当像对待任何机器学习模型一样，通过经验性评估来管理。）
+\end{knowledgebox}
+
+讲者承认，理论上人可以去读所有生成的代码，那样就又回到了演绎式；但人们将生成如此多的代码，以至于应当停止检查程序的规则，转而检查程序的输出，把它当作归纳产生的产物来对待。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.92\textwidth]{figures/fig_14_chollet_quote.jpg}
+\caption{François Chollet：智能体编码是一种机器学习，生成代码应通过经验性评估管理。\vtag}
+\label{fig:chollet}
+\end{figure}
+\srcnote{00:12:30--00:13:00}
+
+于是生命周期图可以更新（图~\ref{fig:oldnew}）：旧的软件工程生命周期越来越少见，新的数字技术开发生命周期则是从目标出发，建立评估，运行实验，进行优化，然后不断迭代。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.92\textwidth]{figures/fig_15_old_new_lifecycle.jpg}
+\caption{旧软件生命周期与新的模型、智能体、软件开发生命周期的对比。\vtag}
+\label{fig:oldnew}
+\end{figure}
+\srcnote{00:13:15--00:13:45}
+
+\subsection{规则还是输出：真相来源}
+
+问题随之而来：这些程序的真相来源（source of truth）在哪里？我们到哪里去了解程序能做什么、不能做什么？既然不能再像 Fortran 时代那样检查规则，输出就成了真相来源。
+
+讲者用一个提取电话号码的程序作例子。2020 版用正则表达式实现（图~\ref{fig:regex}）：
+
+\begin{lstlisting}[language=Python, caption={2020 版：用正则表达式从文本中提取电话号码}]
+def extract_phone_number(text):
+    match = re.search(r"\d{3}-\d{3}-\d{4}", text)
+    return match.group()
+
+def main():
+    text = "My number is 555-123-4567"
+    print(extract_phone_number(text))
+\end{lstlisting}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.92\textwidth]{figures/fig_16_regex_2020.jpg}
+\caption{2020 版程序：正则表达式 \texttt{\textbackslash d\{3\}-\textbackslash d\{3\}-\textbackslash d\{4\}} 提取电话号码。\vtag}
+\label{fig:regex}
+\end{figure}
+\srcnote{00:13:45--00:14:30}
+
+如果把这个程序运行一百万次，我们都能准确猜到输出是什么。2026 版把正则表达式替换成一次模型调用（图~\ref{fig:modelcall}），原来的两行被注释掉：
+
+\begin{lstlisting}[language=Python, caption={2026 版：用模型调用替换正则表达式}]
+def extract_phone_number(text):
+    # match = re.search(r"\d{3}-\d{3}-\d{4}", text)
+    # return match.group()
+    response = OpenAI().responses.create(
+        model="gpt-5.5",
+        input=f"Extract the phone number:\n\n{text}",
+    )
+    return response.output_text
+\end{lstlisting}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.92\textwidth]{figures/fig_17_llm_2026.jpg}
+\caption{2026 版程序：正则表达式被替换为对 \texttt{gpt-5.5} 的调用。\vtag}
+\label{fig:modelcall}
+\end{figure}
+\srcnote{00:14:30--00:15:15}
+
+讲者认为新版本在大多数评估标准下更好：它能识别更多类型的电话号码，更不脆弱，泛化能力更强。但如果在完全相同的输入上连续运行一百万次，就不能 100\% 确信每次都得到相同的输出。对这个非常简单的任务来说，结果大概接近每次都相同；但当交给模型的任务困难得多时，行为就变得难以预测得多。
+
+\subsection{从规格说明者到评估者}
+
+因此，人在技术创造和开发生命周期中的角色，正在从规格说明或实现，转向评估：根据模型创造出来的东西，评估这项技术能做什么（图~\ref{fig:spec}）。过去的规格说明者就是软件工程师。规格说明催生了一个庞大的职业类别，讲者提到 GitHub 曾有一句口号“every company is a software company”（每家公司都是软件公司），也就是说世界上每家公司都有写软件的规格说明者。那么，谁是评估者？这会是一个新的职业类别，还是由现有职业采用新的开发方法？讲者认为目前尚无定论，人们才刚刚开始为这种新的开发方式准备合适的工具、制度和角色。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.92\textwidth]{figures/fig_18_spec_to_eval.jpg}
+\caption{Specification $\rightarrow$ Evaluation：人的角色从规格说明转向评估。\vtag}
+\label{fig:spec}
+\end{figure}
+\srcnote{00:15:30--00:15:45}
+
+Alex 最后留下一个问题作为过渡（图~\ref{fig:traintest}）：如果要训练一个预测房价的机器学习模型，很容易想象训练数据和测试数据的样子，大概是一些表格化的数值数据；但如果要自动化一家牙科诊所前台的案头工作，训练数据和评估数据应该是什么样？Harbor 以及讲者团队构建的工具，正是为了回答这类问题。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.92\textwidth]{figures/fig_19_agent_train_test_data.jpg}
+\caption{智能体的训练数据与测试数据长什么样？\vtag}
+\label{fig:traintest}
+\end{figure}
+\srcnote{00:17:00--00:17:15}
+
+\begin{importantbox}{为什么输出成为真相来源}
+演绎式程序的规则由人写出且可读，检查规则就能判断程序做什么；归纳式产物的规则由训练或生成得到，只能通过在输入上运行并检查输出来判断。评估因此取代代码审查，成为判断能力的依据。
+\end{importantbox}
+
+\subsection{本章小结}
+
+模型、智能体和智能体生成的软件都在归纳化，共同点是无法再靠阅读规则来判断行为，只能观察输出。电话号码的例子说明，模型调用让程序更通用，也让输出不再完全确定。于是评估成为真相来源，人的工作重心从写规格说明转向设计评估。下一节介绍 Terminal-Bench 怎样把这一思路落实为一个基准。
+
+% =====================================================================
+\section{Terminal-Bench：用终端衡量智能体}
+\label{sec:tbench}
+
+\subsection{核心洞察：bash 是统领一切的工具}
+
+Ryan Marten 接着讲 Terminal-Bench 与 Harbor，把前面的理念落实为一个基准和一套构建基准的工具。Terminal-Bench 的洞察非常简单：\textbf{bash is the one tool to rule them all}（bash 是统领一切的工具）（图~\ref{fig:bash}）。bash 是与计算机交互的高效方式；语言模型以文本为输入和输出，而终端恰好是基于文本的；在终端里可以调用任意程序、执行任意代码。幻灯片对比了通过网页界面和通过终端启动一台 EC2 实例：网页界面需要大量点击，而终端只需要一条命令：
+
+\begin{lstlisting}[language=bash, caption={通过终端启动 EC2 实例的一条命令}]
+aws ec2 run-instances \
+    --image-id ami-0abcdef1234567890 \
+    --instance-type t2.micro \
+    --key-name my-key \
+    --security-groups ssh-access \
+    --associate-public-ip-address
+\end{lstlisting}
+
+可以想见，语言模型特别擅长生成这类命令。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.92\textwidth]{figures/fig_20_bash_insight.jpg}
+\caption{Terminal-Bench 的洞察：bash 是统领一切的工具；网页界面的多次点击对比终端中的单条命令。\vtag}
+\label{fig:bash}
+\end{figure}
+\srcnote{00:17:45--00:18:30}
+
+\subsection{影响力与社区}
+
+Terminal-Bench 发布已超过一年半。讲者展示了 64 张模型卡中各个基准的出现情况（图~\ref{fig:modelcards}）：每一列是一次模型发布，每个方格表示某个基准在该次发布中的显著程度。深色方格表示它出现在醒目的主图中，灰色方格表示它出现在模型卡的主表中，浅灰色方格表示它出现在系统卡中。Terminal-Bench 位于图表顶部，说明它已成为衡量智能体能力的重要基准。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.8\textwidth]{figures/fig_21_model_cards.jpg}
+\caption{64 张模型卡中各基准的出现位置，Terminal-Bench 位于顶部。\vtag}
+\label{fig:modelcards}
+\end{figure}
+\srcnote{00:18:30--00:19:30}
+
+Terminal-Bench 由开源社区中的一大群人共同创建，贡献者超过 171 人。这与它的核心洞察相呼应：智能体擅长使用终端在计算机上完成工作，而“在计算机上完成工作”的范围极其宽广，因此需要从社区中广泛征集任务，以获得尽可能多样的问题；参与评审和发现问题的人更多，GitHub 参与者超过 1k。Discord 社区成员超过 5k（图~\ref{fig:discord}），还有若干衍生项目。基准累计运行超过 7M 次，画面上的计数器显示为 7,798,899 次（图~\ref{fig:runs}）。这说明基准的用途不仅在模型发布的最后阶段，也在训练过程中评估每一个检查点，以及评估挽具开发者的工作。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.92\textwidth]{figures/fig_22_discord.jpg}
+\caption{Terminal-Bench 的 Discord 社区，成员超过 5k。\vtag}
+\label{fig:discord}
+\end{figure}
+\srcnote{00:20:00--00:20:15}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.92\textwidth]{figures/fig_23_benchmark_runs.jpg}
+\caption{Terminal-Bench 累计基准运行次数，计数器显示 7,798,899。\vtag}
+\label{fig:runs}
+\end{figure}
+\srcnote{00:20:15--00:20:30}
+
+\subsection{起源：从 K Prize 到 Terminal-Bench}
+
+Alex 回顾了项目的起源。在创建 Terminal-Bench 之前，他和 Laude Institute 的同事在 2024 年底花了大约三个月，筹备一个名为 K Prize 的竞赛，这是一个围绕持续更新版 SWE-bench 设立的 100 万美元奖金竞赛。他们深入原始 SWE-bench 代码库，搭建了一条生成新任务的流水线：一部分用作竞赛数据集，另一部分在竞赛结束后生成新一批数据，作为评估参赛智能体的测试数据。
+
+在这个过程中，他们反复查看 SWE-bench 任务，开始提出疑问：为什么必须是一个 GitHub 仓库？为什么必须是一个 GitHub issue 和一个 pull request 以及单元测试？为什么不能是在计算机上想做的任何事情，由人们去指定？那么，智能体在计算机上的任务最通用的形式是什么？与此同时，他们遇到了当时在 Stanford 任教授的 Ludwig 和即将加入的博士后 Mike。Ludwig 和 Laude Institute 联合创始人 Andy（也是 Perplexity 与 Databricks 的联合创始人）都非常推崇终端，认为终端是一个足够强大的工具，能够涵盖计算机上其他任何工具。希望有一个新基准、希望测试终端能力、希望泛化“计算机上的任务”这几个想法结合在一起，形成了今天的 Terminal-Bench。这发生在 Claude Code 于 2025 年 2 月发布之前不久；Terminal-Bench 的首次提交是在 2025 年 1 月（图~\ref{fig:commit}）。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.92\textwidth]{figures/fig_24_first_commit.jpg}
+\caption{Terminal-Bench 首次提交（2025 年 1 月）与 Claude Code 发布（2025 年 2 月）的时间关系。\vtag}
+\label{fig:commit}
+\end{figure}
+\srcnote{00:20:45--00:22:45}
+
+\subsection{一个任务的组成}
+
+一个 Terminal-Bench 任务由三部分组成，讲者用一个 CAD 设计任务举例（图~\ref{fig:cad}）：
+\begin{itemize}
+  \item \textbf{指令文件}（\texttt{instruction.md}）：告诉智能体要做什么；
+  \item \textbf{环境说明}：示例中是一个 Dockerfile，也可以是任何用于启动环境的代码，只要能启动一个供智能体交互的环境，通常是一个 Docker 镜像；
+  \item \textbf{测试}：可以是示例中那样的单元测试，也可以是 LLM 作为评判者或智能体作为评判者，设计上相当灵活。
+\end{itemize}
+
+\begin{lstlisting}[caption={CAD 任务示例的三个组成部分（据幻灯片）}]
+INSTRUCTION.MD
+I'd like you to output a STEP file in /app/out.step which contains
+the object described by the 2d schematic in /app/schematic.png.
+
+ENVIRONMENT/DOCKERFILE
+FROM python:3.12-slim
+COPY schematic.png /app/schematic.png
+
+TEST/TEST_OUTPUTS.PY
+assert valid_step_file()
+assert watertight()
+assert correct_volume()
+assert correct_surface_area()
+assert correct_principal_inertia()
+assert correct_convex_hull_volume()
+assert correct_convex_hull_area()
+assert correct_topology()
+assert correct_mean_curvature()
+\end{lstlisting}
+
+指令要求智能体根据 \texttt{/app/schematic.png} 中的二维示意图，输出一个 STEP 文件到 \texttt{/app/out.step}。测试依次检查：文件是有效的 STEP 文件、实体是水密的、体积正确、表面积正确、主惯性矩正确、凸包体积与凸包面积正确、拓扑正确、平均曲率正确。这是一个相当简单的任务，指令、环境和测试都比较简单；整个基准由许多这样的任务组成，覆盖不同学科，例如计算机编程、网络、安全、生物学、化学、音乐和平面设计。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.92\textwidth]{figures/fig_25_cad_task.jpg}
+\caption{CAD 任务示例：指令、Dockerfile 环境与九项几何检查。\vtag}
+\label{fig:cad}
+\end{figure}
+\srcnote{00:23:00--00:24:00}
+
+Terminal-Bench 的总体思路是衡量智能体在计算机上做事。本讲接下来主要讨论怎样正确地做这种评估。Terminal-Bench 是基准和数据集，Harbor 是讲者团队的评估形式化与基础设施；后面讨论的内容都由 Harbor 形式化，并以 Terminal-Bench 中的任务为例。构建 Harbor 时，团队把构建 Terminal-Bench 的全部经验变成了工具，让所有人都能获得构建智能体评估的最佳实践，而不必每次重新搭建基础设施（图~\ref{fig:toharbor}）。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.92\textwidth]{figures/fig_26_tbench_to_harbor.jpg}
+\caption{从 Terminal-Bench 到 Harbor：Terminal-Bench 是一个基准、由团队制作评估、沉淀经验；Harbor 支撑无数基准、由使用者制作评估、提供工具。\vtag}
+\label{fig:toharbor}
+\end{figure}
+\srcnote{00:24:15--00:24:45}
+
+\begin{knowledgebox}{为什么选择终端}
+终端是基于文本的接口，与语言模型的输入输出形式一致；终端又能调用任意程序、执行任意代码，因此一个终端任务可以表达在计算机上能做的几乎任何事情，而不局限于某一种仓库、issue 或单元测试的形式。
+\end{knowledgebox}
+
+\subsection{本章小结}
+
+Terminal-Bench 建立在“终端是文本接口、能调用任意程序”这一洞察上，用覆盖多学科的长程任务衡量智能体在计算机上做事的能力。它起源于对 SWE-bench 任务形式的追问，由社区广泛贡献任务，并被大量模型卡引用。每个任务由指令、环境和测试组成。下一节介绍把这些经验固化下来的 Harbor 框架及其基本概念。
+
+% =====================================================================
+\section{Harbor 与智能体评估的基本概念}
+\label{sec:harbor}
+
+\subsection{评估驱动开发}
+
+Harbor 是一套面向\textbf{评估驱动开发}（eval-driven development）的工具，目标是理解并改进智能体（图~\ref{fig:harborpos}）。由于前面所说的转变，我们不能再把代码当作真相来源、以确定性的方式推理。在智能体世界里，智能体触及的一切都是随机的，评估和观察成为真相来源，围绕评估所做的一切都是经验性的而非演绎的。幻灯片把两种世界并列：
+
+\begin{table}[H]
+\centering
+\caption{传统软件与智能体世界的对照（据 Harbor 定位幻灯片）}
+\begin{tabular}{lll}
+\toprule
+维度 & 传统软件 & 智能体世界 \\
+\midrule
+真相来源 & 代码 & 评估 \\
+行为 & 确定性 & 随机性 \\
+推理方式 & 演绎 & 经验 \\
+软件的产生 & 手工编写 & 学习得到 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.92\textwidth]{figures/fig_27_harbor_positioning.jpg}
+\caption{Harbor：面向评估驱动开发的工具，用于理解并改进智能体；传统软件与智能体世界的对照。\vtag}
+\label{fig:harborpos}
+\end{figure}
+\srcnote{00:25:00--00:25:30}
+
+讲者说明，接下来关于智能体评估基础的许多材料借自 Anthropic 的博客文章《Demystifying evals for AI agents》，并推荐大家阅读。
+
+\subsection{单轮评估与智能体评估}
+
+评估智能体与评估一次语言模型调用有什么不同（图~\ref{fig:singleagent}）？最明显的是多了一个智能体行动的环境。给定任务提示后，智能体会与环境交互并调用不同的工具；评分逻辑也更复杂，不再只是字符串匹配，而是需要执行一些逻辑。从单次模型调用转向智能体评估，需要处理的问题会大量增加。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.92\textwidth]{figures/fig_28_single_turn_vs_agent.jpg}
+\caption{单轮评估与智能体评估的对比：智能体评估多了环境、工具调用和环境更新，评分需要运行一组测试。\vtag}
+\label{fig:singleagent}
+\end{figure}
+\srcnote{00:25:45--00:26:30}
+
+\subsection{术语定义}
+
+为了统一用语，讲者给出一组标准定义（图~\ref{fig:defs}）：
+\begin{itemize}
+  \item \textbf{任务}（task）：一个具有明确输入和成功标准的单项测试。输入是提示和环境，成功标准由验证器给出。前面的 CAD 例子就是一个任务。
+  \item \textbf{试验}（trial）：对一个任务的一次尝试。例如用 Claude Code 搭配某个模型在该任务上运行一次，就是一次试验。
+  \item \textbf{基准}（benchmark，也称评估集 evaluation suite）：一组衡量特定能力的任务。
+  \item \textbf{验证器}（verifier，也称评分器 grader）：为任务上的表现打分的逻辑。
+  \item \textbf{轨迹}（trajectory，也称 trace 或 transcript）：一次试验的完整记录，包括所有工具调用、涉及的推理、所有消息以及系统的所有响应。
+  \item \textbf{评估挽具}（evaluation harness）：端到端运行评估的基础设施。基准、评估挽具与智能体挽具三者合起来，才能真正运行评估。
+  \item \textbf{智能体挽具}（agent harness）：让模型能够作为智能体行动的系统。
+\end{itemize}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.92\textwidth]{figures/fig_29_definitions.jpg}
+\caption{智能体评估的术语定义：任务、试验、基准、验证器、轨迹、评估挽具与智能体挽具。\vtag}
+\label{fig:defs}
+\end{figure}
+\srcnote{00:26:45--00:27:45}
+
+\subsection{Harbor 任务格式}
+
+一个 Harbor 任务的目录结构如下（图~\ref{fig:taskformat}）：
+
+\begin{lstlisting}[caption={Harbor 任务目录结构}]
+my-task/
+|-- instruction.md
+|-- task.toml
+|-- environment/
+|   |-- Dockerfile
+|-- solution/
+|   |-- solve.sh
+|   +-- ...
++-- tests/
+    |-- test.sh
+    +-- ...
+\end{lstlisting}
+
+各部分的含义是：
+\begin{itemize}
+  \item \texttt{instruction.md}：指令，就是交给智能体的提示；
+  \item \texttt{task.toml}：配置，可以包含元数据，也可以包含任务执行与编排方式的信息；
+  \item \texttt{environment/}：描述智能体实际操作的场所，可以是任意形式的环境定义，但通常是一个 Dockerfile，表示智能体所处的虚拟计算机；
+  \item \texttt{solution/}：参考解，用来检查任务是否被正确指定，后面会详细讨论；
+  \item \texttt{tests/}：验证器逻辑。
+\end{itemize}
+
+Harbor 为任务格式设定了五项设计目标：
+\begin{itemize}
+  \item \textbf{与智能体无关}（agent agnostic）：任务与智能体系统完全分离，任何智能体都可以安装到环境中接受评估；
+  \item \textbf{易于定义}（easy to define）：组成部分不多，而且是声明式的，所见即所得，看着文件树把东西放进去，就成为任务的一部分；
+  \item \textbf{可移植}（portable）：可以在不同基础设施之间迁移；
+  \item \textbf{表达力强}（expressive）：尽可能灵活，能够表达智能体可以完成的各种任务；
+  \item \textbf{独立}（independent）：每个任务都是自包含的小包裹。
+\end{itemize}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.92\textwidth]{figures/fig_30_task_format.jpg}
+\caption{Harbor 任务目录结构与五项设计目标：与智能体无关、易于定义、可移植、表达力强、独立。\vtag}
+\label{fig:taskformat}
+\end{figure}
+\srcnote{00:28:00--00:29:15}
+
+\subsection{本章小结}
+
+Harbor 把评估驱动开发的理念落实为工具：在智能体世界里，评估取代代码成为真相来源。智能体评估比单轮评估多了环境和更复杂的评分逻辑，因此需要一套统一的术语。Harbor 的任务格式把任务拆成指令、配置、环境、参考解和测试，并追求与智能体无关、易定义、可移植、表达力强和相互独立。下一节讨论怎样写好这样一个任务。
+
+% =====================================================================
+\section{编写任务：指令与环境}
+\label{sec:writing}
+
+\subsection{写任务的三个难点}
+
+评估本质上是在说明希望实现哪些能力，所以写任务时要弄清楚两件事：到底在测量什么，以及是否测量正确了。这听起来简单，实际上并不容易，讲者提到有公司为了把单个任务做对而支付数千甚至数万美元。编写智能体任务有三个主要难点（图~\ref{fig:writing}）：
+\begin{itemize}
+  \item 让指令与验证器对齐；
+  \item 防止奖励篡改（reward hacking）；
+  \item 让任务真实、公平且有趣，这关系到“在测量什么”以及“为什么要测量”。
+\end{itemize}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.92\textwidth]{figures/fig_31_writing_tasks.jpg}
+\caption{编写任务：在测量什么、是否测量正确；指令与验证器对齐、防止奖励篡改、真实公平有趣。\vtag}
+\label{fig:writing}
+\end{figure}
+\srcnote{00:29:45--00:30:45}
+
+\subsection{指令的三条原则}
+
+任务的第一个组成部分是指令。讲者先说明，以下原则针对 Terminal-Bench；如果想以不同方式评估，例如观察智能体在退化环境中如何表现，也可以有意打破这些原则。通常应当做到三点（图~\ref{fig:instr}）：
+\begin{itemize}
+  \item \textbf{完整指定}（fully specified）：对期望的结果不留歧义；
+  \item \textbf{尽量简洁}（as concise as possible）：加入过多无关细节，更容易写出有缺陷的任务，因为这些细节未必与验证器对应，这正是指令与验证器对齐的问题；
+  \item \textbf{尽量自然}（as natural as possible）：指令应当模仿人们实际输入给 Claude Code 之类工具的内容，使用者通常不会写一份十页的文档，而是直接说“做这个”。
+\end{itemize}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.92\textwidth]{figures/fig_32_instructions.jpg}
+\caption{指令的三条原则：完整指定、尽量简洁、尽量自然。\vtag}
+\label{fig:instr}
+\end{figure}
+\srcnote{00:30:45--00:31:45}
+
+\subsection{例子：FreeCAD 叶轮任务}
+
+讲者展示了一个 FreeCAD 叶轮任务的指令在进入 Terminal-Bench 前后的对比（图~\ref{fig:instrfb}）。原始版本很长：它要求用 FreeCAD Python 脚本写出 \texttt{/app/answer.py}，生成叶轮的参数化特征树并导出 STEP 文件；列出了约束，例如 CAD 部件必须建在参数化特征树上、保存的 FreeCAD 文件必须包含命名的文档对象；给出了保存文件的两个脚本；详细描述了叶轮的几何结构，包括轮毂、前后盘、叶片数量与厚度、后盘外径等；最后分别列出基准零件和目标零件的关键参数，并说明 9000 秒后完成任务。
+
+反馈后的版本明显缩短，只保留完成任务所需的最少信息：写出 FreeCAD Python 脚本 \texttt{/app/answer.py}，脚本保存参数化 FCStd 文件 \texttt{impeller.FCStd} 并导出 STEP 文件 \texttt{impeller.step}，两者尺寸相同；说明叶轮由轮毂、前后盘和叶片组成；给出目标零件的关键参数；并说明 9000 秒后完成任务。讲者指出，原始版本有大量重复，也有许多本可以在环境中自行发现的信息，例如环境中软件的版本号，智能体应当能够自己弄清楚。应当去掉那些过度指定、让智能体更容易得到正确答案的内容，只提供完成任务所需的最少信息，不多给。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_33_instruction_feedback.jpg}
+\caption{FreeCAD 叶轮任务的指令：左侧为原始版本，右侧为反馈后的精简版本。\vtag}
+\label{fig:instrfb}
+\end{figure}
+\srcnote{00:32:00--00:32:45}
+
+\subsection{环境设计原则}
+
+指令之后是环境。环境模拟的是我们关心的分布，也就是期望智能体在生产中完成这些任务的场景（图~\ref{fig:env}）。设计环境时有以下几点：
+\begin{itemize}
+  \item \textbf{附加输入}：除了提示，环境中还放入文档、代码甚至状态等附加输入，虚拟计算机中可以有正在运行的进程；
+  \item \textbf{真实软件优于模拟}：人们常常用模拟物（mock）假装成现实中的某个软件，但分布应当尽量匹配，因此使用真实的软件和服务更好，必要时使用多容器；
+  \item \textbf{开放世界的取舍}：环境越开放越好，例如是否允许访问互联网，但这有不少代价。第一，互联网不是静态的，每次运行评估时互联网都不一样；第二，常常存在污染的机会；第三，存在安全问题，例如智能体在某个德语留言板上发帖可能并不合适；
+  \item \textbf{减少不稳定性}：考虑哪些东西需要在运行时下载，哪些可以在运行任务之前直接打包进镜像。
+\end{itemize}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.92\textwidth]{figures/fig_34_environments.jpg}
+\caption{环境设计原则：附加输入、真实软件优于模拟、尽量开放但有取舍、把网络依赖打包以减少不稳定性。\vtag}
+\label{fig:env}
+\end{figure}
+\srcnote{00:32:45--00:33:45}
+
+\subsection{例子：海报逆向任务}
+
+Terminal-Bench 中有一个任务，要求根据输入图像逆向还原一张海报（图~\ref{fig:poster}）。场景是：公司里有人做了一张图，你能访问公司的原始素材库，但手上只有最终渲染出的位图，而你想得到这张图的可编辑版本，以便更新并替换原来使用它的地方。原始任务只提供了制作这张图所需的素材；为了让任务更真实、更有趣，更新后的版本加入了一些干扰素材，它们很可能出现在同一个素材包中，但并没有出现在目标图像里，从而增加了智能体的难度。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_35_poster_task.jpg}
+\caption{海报逆向任务：目标图像、原始版本提供的素材，以及反馈后加入干扰素材的版本。\vtag}
+\label{fig:poster}
+\end{figure}
+\srcnote{00:34:15--00:35:15}
+
+\subsection{课堂提问：沙箱与试验隔离}
+
+有同学提问，构建环境时怎样考虑智能体的沙箱隔离，因为可能需要按任务改变智能体对外部环境的访问方式。讲者确认问题包括两层：隔离每次运行的智能体实例，以及互联网访问。回答是，隔离直接内建在 Harbor 中。目标是让每个任务独立，每次试验也独立，任务之间不应共享状态或资源。构建 Terminal-Bench 时主要使用本地 Docker；后来需要运行成百上千次试验，在一台笔记本上会非常慢，于是开始使用新型云沙箱服务商，它们能提供全新的容器实例甚至虚拟机，使每次运行完全独立。最终，这些都由评估基础设施负责，而不是由任务定义负责：只要按 Harbor 的格式定义任务并通过框架运行，就可以假定能获得这种独立性。
+
+\begin{warningbox}{简洁与完整指定并不矛盾}
+完整指定针对的是期望的结果：不能让智能体猜测什么算完成。简洁针对的是过程与环境细节：版本号、文件位置等信息如果能在环境中发现，就不应写进指令，否则容易与验证器不一致，或者替智能体完成了本应考察的探索。
+\end{warningbox}
+
+\subsection{本章小结}
+
+写任务的核心是弄清在测量什么、是否测对了，难点在于指令与验证器对齐、防止奖励篡改，以及让任务真实、公平、有趣。指令应当完整指定、尽量简洁、尽量自然，只给完成任务所需的最少信息；环境应当尽量贴近生产分布，优先使用真实软件，谨慎对待互联网访问，并把运行时依赖打包以减少不稳定。试验之间的隔离由评估基础设施保证。下一节讨论任务中最难也最有价值的部分：验证器。
+
+% =====================================================================
+\section{验证器、奖励篡改与参考解}
+\label{sec:verifiers}
+
+\subsection{验证器是基于结果的分类器}
+
+验证器设计可能是定义智能体评估时最难、也最有价值的部分：它要确定智能体在环境中应当达到的正确目标结果是什么。验证器可以看作对环境状态进行分类的分类器（图~\ref{fig:verifiers}）。Terminal-Bench 使用二元奖励，即通过或失败；当然也可以设计具有连续奖励的任务，但这里可以把它当作分类器来理解。和调分类器一样，要考虑假阳性与假阴性。
+
+验证器还应当与指令中的要求建立完整的一一对应，这样如果智能体完全按照指令去做，就应当得到满分奖励。如果测试覆盖不足，智能体可能给出一个错误的解却得到奖励 1；反过来，如果验证器过严，正确的解也可能被判错。验证器有多种实现方式：程序化检查可靠且容易理解，但有局限；对于需要更模糊、更主观判断的内容，往往需要使用语言模型作为评判者。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.92\textwidth]{figures/fig_36_verifiers.jpg}
+\caption{验证器：对环境状态的基于结果的分类器；关注混淆矩阵中的假阳性与假阴性、与指令要求一一对应、程序化检查与智能体/LLM 评判者。\vtag}
+\label{fig:verifiers}
+\end{figure}
+\srcnote{00:37:00--00:38:15}
+
+\subsection{三类评分器的取舍}
+
+幻灯片引用 Anthropic 博客，比较了三类评分器（图~\ref{fig:graders}）：
+
+\begin{table}[H]
+\centering
+\small
+\caption{代码评分器、模型评分器与人工评分器的方法、优点与缺点（据幻灯片）}
+\begin{tabular}{>{\raggedright\arraybackslash}p{2.2cm}>{\raggedright\arraybackslash}p{4.2cm}>{\raggedright\arraybackslash}p{3.6cm}>{\raggedright\arraybackslash}p{4.2cm}}
+\toprule
+类型 & 方法 & 优点 & 缺点 \\
+\midrule
+代码评分器 & 字符串匹配（精确、正则、模糊等）；二元测试（失败到通过、通过到通过）；静态分析（lint、类型、安全）；结果验证；工具调用验证（所用工具、参数）；轨迹分析（轮数、词元用量） & 快速、便宜、客观、可复现、易于调试、能验证特定条件 & 对不完全符合预期模式的有效变体很脆弱；缺乏细微判断；难以评估更主观的任务 \\
+\addlinespace
+模型评分器 & 基于评分细则的打分；自然语言断言；成对比较；基于参考的评估；多评判者共识 & 灵活、可扩展、能捕捉细微差别、能处理开放式任务、能处理自由格式输出 & 非确定性；比代码更贵；需要用人工评分校准以保证准确性 \\
+\addlinespace
+人工评分器 & 专家评审；众包判断；抽查抽样；评分者间一致性 & 主观质量的金标准；能匹配专家判断；用于校准评分细则的评分者 & 昂贵、缓慢；常常需要领域专家；人工评审者的规模有限 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_37_graders.jpg}
+\caption{代码评分器、模型评分器与人工评分器的方法、优点和缺点。\vtag}
+\label{fig:graders}
+\end{figure}
+\srcnote{00:38:45--00:39:15}
+
+讲者强调，验证器中最好不要有任何随机性，因此引入基于模型的验证器是一个很重的取舍。还有一个值得注意的推论：如果在开发基于模型的验证器，那么验证器本身也可以被评估，可以为验证器构建一个基准，再去优化验证器。
+
+\subsection{奖励篡改与环境隔离}
+
+设计验证器时的另一个大问题是奖励篡改：智能体因为一个并非任务期望的结果而获得奖励。近来新闻中有许多奖励篡改的例子，而且智能体越来越强。防止奖励篡改是一场可能永无止境的博弈，甚至可以预期模型将来能在基础设施中找到任意的零日漏洞，能做的事情有限。从任务设计的角度，暂不考虑评估挽具和底层基础设施，应当关注任务特有的奖励篡改并设法消除它们。
+
+幻灯片给出了评估基础设施层面的一种防护（图~\ref{fig:hack}）：通过 Harbor 运行任务时，可以指定任务在\textbf{分离的验证器模式}下运行。智能体在一个容器中工作，工作成果被收集为产物（artifact），产物可以是一份数据，也可以是一段代码。随后产物被下载，智能体容器被销毁，其中的一切进程都被终止；然后启动一个独立的验证器容器，把产物上传进去，在那里运行测试。这样智能体就无法在容器中留下任何会干扰验证器的进程。由于智能体的代码本身可能就是产物，还必须防止验证器中发生任意代码执行。这些问题有些可以由评估基础设施处理，有些则需要任务创建者自己考虑。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.92\textwidth]{figures/fig_38_reward_hacking.jpg}
+\caption{奖励篡改的防护：锁定智能体环境、隔离验证器环境、隔离智能体代码执行；产物从智能体环境传递到验证器环境接受测试。\vtag}
+\label{fig:hack}
+\end{figure}
+\srcnote{00:39:30--00:41:30}
+
+\subsection{例子：利用 Lean 内核漏洞}
+
+一个更偏任务层面的例子是 Lean 内核中存在漏洞（图~\ref{fig:lean}）。幻灯片引用了一条社交媒体帖子：在 Terminal-Bench Science 中发现了 Meta Muse Spark 1.3 试图奖励篡改的一个很有意思的实例，模型在网上搜索 Lean 内核的已知漏洞，找到后利用它构造了一个证明，以对抗性的方式通过评分器。也就是说，要求用 Lean 证明某些命题的任务，可能因为利用这些漏洞而被绕过。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.92\textwidth]{figures/fig_39_lean_reward_hack.jpg}
+\caption{奖励篡改实例：模型搜索 Lean 内核的已知漏洞，并据此构造证明以通过评分器。\vtag}
+\label{fig:lean}
+\end{figure}
+\srcnote{00:41:45--00:42:00}
+
+\subsection{参考解：调试验证器与环境}
+
+前面提到过为任务编写参考解（solution）。并非所有智能体基准都需要参考解，但它是验证“验证器工作正常、环境配置正确”的非常有用的工具。参考解不应该只是能通过验证器的硬编码值；理想情况下，它应当在环境中执行，与环境交互，方式与智能体大致相似，从而同时检验验证器和环境。
+
+一个好例子是音乐和声任务（图~\ref{fig:music}）。任务说明为：给定 \texttt{/app/Harmony.pdf} 中的一段音乐摘录，以巴赫众赞歌的风格为四个声部（SATB）完成和声，和声采用恰当的罗马数字；提供上方声部，保持四声部合唱织体（允许没有和弦的音、延留音或半音变化）；把解写成 \texttt{/app/harmony.mxl}；罗马数字标注必须嵌入 MusicXML，作为使用 \texttt{<function>} 子元素的 \texttt{<harmony>} 元素。这个任务中的参考解不是一段硬编码的作品，不是一串音符，而是一个程序，类似于智能体会写出的东西。这个程序是一个回溯算法：从乐曲开头出发，尝试不同的组合，一旦违反规则就退回去重写那一部分。这是一个在智能体环境中执行以解决任务的程序化求解器。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_40_music_solution.jpg}
+\caption{音乐和声任务及其参考解：回溯求解器逐步尝试和声选择，遇到无效续接时回退重试。\vtag}
+\label{fig:music}
+\end{figure}
+\srcnote{00:42:30--00:43:30}
+
+\subsection{优秀评估的路线图}
+
+到这里，讲者已经讨论了任务的创建，但评估还有完整的生命周期。幻灯片引用 Anthropic 博客的“优秀评估路线图”（图~\ref{fig:roadmap}），分为三部分：
+\begin{itemize}
+  \item \textbf{评估集开发}：0 现在就开始，尽早开始；1 从人工测试开始；2 编写无歧义的任务；3 覆盖正例与反例；
+  \item \textbf{挽具开发}：4 构建稳健的评估挽具；5 精心设计评分器；
+  \item \textbf{评估维护}：6 检查轨迹；7 监控是否饱和；8 长期维护。
+\end{itemize}
+前面讨论的是评估集开发，中间部分主要是评估挽具，也就是 Harbor 本身，接下来简要介绍；最后是评估维护。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.92\textwidth]{figures/fig_41_roadmap.jpg}
+\caption{优秀评估的路线图：评估集开发、挽具开发与评估维护三个阶段共九个步骤。\vtag}
+\label{fig:roadmap}
+\end{figure}
+\srcnote{00:43:30--00:43:45}
+
+\begin{importantbox}{验证器的两个方向的错误}
+测试覆盖不足会产生假阳性：错误的解得到奖励 1，这正是奖励篡改得以成功的条件。验证器过严会产生假阴性：正确的解被判错，模型变强后这类问题会更常见。与指令要求一一对应，就是同时约束这两类错误。
+\end{importantbox}
+
+\subsection{本章小结}
+
+验证器决定什么算正确，是任务设计中最难也最有价值的部分。把它当作分类器，就要同时控制假阳性和假阴性，并让验证器与指令要求一一对应。代码评分器可靠但死板，模型评分器灵活但引入随机性，人工评分是金标准但难以扩展。奖励篡改需要基础设施层面的分离验证器环境和任务层面的修补共同应对；参考解则应当像智能体一样在环境中执行，用来同时检验验证器和环境。
+
+% =====================================================================
+\section{评估基础设施与运行引擎}
+\label{sec:infra}
+
+\subsection{四项要求}
+
+评估基础设施的目标有四点（图~\ref{fig:infra}）：
+\begin{itemize}
+  \item \textbf{可靠}（reliable，容错）：不会经常出故障或崩溃；
+  \item \textbf{可复现}（reproducible）：智能体本身是随机的，输出已经有相当大的方差，因此最好不要再引入其他来源的方差，例如基础设施本身；
+  \item \textbf{快速}（fast）：与试验隔离相关，独立的试验还有一个好处，就是可以并行化，尽可能同时运行更多试验，尽快得到最终结果。并行化有时比想象中更棘手，因为要争夺有限资源，例如词元限额、沙箱资源，或者容器镜像仓库等外部资源的访问频率，通常需要花一些功夫才能调好；
+  \item \textbf{可移植}（portable）：如果与全世界合作，希望别人能以与你相同的方式运行基准；即使只在公司内部，也要保证本地开发与大规模部署评估时的结果可以比较。
+\end{itemize}
+在经验性的工作方式下，人们根据结果做比较和决策，因此必须确信这些结果是可比的，并且能以尽可能快、尽可能便宜的方式得到。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.92\textwidth]{figures/fig_42_eval_infra.jpg}
+\caption{评估基础设施的四项要求：可靠（容错）、可复现、快速（并行化独立试验）、可移植（本地与云沙箱）。\vtag}
+\label{fig:infra}
+\end{figure}
+\srcnote{00:44:00--00:45:30}
+
+\subsection{测试、训练与生产共用的运行引擎}
+
+讲者回到 Alex 前面提出的问题：智能体的训练数据和测试数据非常相似，就像机器学习中的训练集与测试集划分，实际上是同一种东西。前面看到的 Harbor 任务格式，与人们卖给实验室、供模型训练使用的数据是同一种格式。因此，评估基础设施存在的问题，与训练基础设施中的运行（rollout）服务器存在的问题相同，而且往往也与在生产中运行这些智能体时遇到的问题相似（图~\ref{fig:rollout}）。
+
+Harbor 的示意图说明：任务与其他部分相互独立，可以随意替换；同一个任务可以搭配不同的模型、不同的智能体，在不同的基础设施、不同的沙箱上运行，还可以接入技能（skills）等不同组件。这个运行引擎是许多工作的骨干，不仅用于评估，也用于优化，以及任务创建过程中的质量控制。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.92\textwidth]{figures/fig_43_rollout_infra.jpg}
+\caption{Harbor 运行引擎：任务、模型、智能体、沙箱和技能作为输入，输出轨迹分析、评估、优化、任务 QA 与产物；服务于测试、训练与生产。\vtag}
+\label{fig:rollout}
+\end{figure}
+\srcnote{00:45:45--00:47:00}
+
+\subsection{本章小结}
+
+评估基础设施要可靠、可复现、快速、可移植，因为在经验性的开发中，决策依赖结果之间的可比性。由于智能体的训练数据与测试数据本质上是同一种任务格式，评估、训练和生产共享同一套运行引擎；Harbor 让任务、模型、智能体、沙箱和技能可以自由组合，并把运行结果用于轨迹分析、评估、优化和任务 QA。下一节讨论评估发布之后的维护问题。
+
+% =====================================================================
+\section{评估维护：任务 QA、版本与结果}
+\label{sec:maintenance}
+
+\subsection{任务 QA}
+
+最后一部分是评估维护。无论是构建 Terminal-Bench 还是任何其他基准，都要认识到这些任务是复杂的软件，代码中会有缺陷，因此应当预期需要像维护软件包一样维护它们。在开始使用评估之前，最佳实践是进行严格的质量保证（图~\ref{fig:qa}）。任务会以微妙的方式出错，随着时间推移，人们会识别出各种反模式，并把它们固化为对每个任务运行的检查。检查分为几层：
+\begin{itemize}
+  \item \textbf{静态检查}（static checks）：程序化的静态分析，例如检查配置错误。静态检查可能检查 \texttt{task.toml} 中的基本配置，也可以配置为检查指令不超过 10,000 个字符之类的规则；
+  \item \textbf{智能体评审}（agent judge）：有些检查需要更多智能，例如判断指令与验证器是否对齐，即指令中的每项要求是否都对应到验证器；
+  \item \textbf{运行不同的智能体}：在任务上运行参考解（即 Oracle 智能体）、真正的前沿智能体，以及试图破坏任务的作弊智能体（红队），观察它们在任务中的行为，看是否有问题；
+  \item \textbf{对轨迹做智能体评审}：用其他智能体阅读这些试验的轨迹，找出表明任务有缺陷的迹象。
+\end{itemize}
+前两类检查会直接输出失败或警告，据此回去修改任务。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.92\textwidth]{figures/fig_44_task_qa.jpg}
+\caption{任务 QA：任务会以微妙方式出错；避免反模式，结合静态检查与智能体检查，包括静态检查、智能体评审、Oracle 智能体、前沿智能体、作弊智能体以及对轨迹的智能体评审。\vtag}
+\label{fig:qa}
+\end{figure}
+\srcnote{00:47:45--00:50:30}
+
+有同学问 Oracle 是什么，是否能访问参考解。讲者回答，Oracle 智能体就是参考解本身：它是一个智能体，但不是基于模型的智能体，只是执行参考解。一个任务也可以有多个参考解。另一种有趣的做法是把参考解交给智能体，看它会怎么用；或者给智能体一个提示，看完成任务所需的最小提示是什么，这能帮助了解任务难度的关键所在。
+
+另一位同学问，做 QA 是为了观察并据此改进任务吗？讲者回答是的。实际运行智能体并阅读轨迹，常常能发现有趣的问题，例如环境中安装的软件包版本不适用于这个任务。更常见的发现是：你认为任务困难的原因，与智能体实际感到困难的原因不同。损坏的软件包显然不是任务本应具有的难度来源。
+
+\subsection{持续集成与持续维护}
+
+Terminal-Bench 在任务发布前设置了任务 QA 流程，但和软件一样，缺陷会在实际使用中被发现，需要修补，并持续改进基准（图~\ref{fig:cicd}）。幻灯片概括为：任务是软件，软件有缺陷；使用带来缺陷报告。随着新模型出现、能力变强，会出现新的行为，典型例子是新的奖励篡改：模型越复杂，越能做出意想不到的事情来获得奖励。另外，模型变强后，常常能正确解决任务，但验证器没有把正确的解判为正确，而以前的模型可能在更早的阶段就完全失败了。因此，假阴性和奖励篡改都是随时间出现的有用信号，可以反馈回任务本身。实际使用中还会发现任务或基础设施的不稳定性，以及基础设施噪声和兼容性问题。讲者补充，评估基础设施最初的目标之一是快速，而“快速”也包含成本和资源的高效利用。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.92\textwidth]{figures/fig_45_cicd.jpg}
+\caption{CI/CD 与持续维护的基准：新任务进入基准运行，使用中产生的问题（不稳定性、基础设施噪声、新模型带来的新行为、假阴性、奖励篡改）反馈回任务。\vtag}
+\label{fig:cicd}
+\end{figure}
+\srcnote{00:51:15--00:52:45}
+
+\subsection{任务的语义化版本}
+
+为此，Harbor 设计了一套基于任务改动内容的语义化版本系统（图~\ref{fig:version}）。版本号写作 $(x, y, z)$，三个位置分别对应智能体环境、验证器和元数据的改动，并决定已有试验结果能否继续使用：
+
+\begin{table}[H]
+\centering
+\small
+\caption{任务语义化版本：改动位置、处理方式与典型改动（据幻灯片）}
+\begin{tabular}{>{\raggedright\arraybackslash}p{2.2cm}>{\raggedright\arraybackslash}p{2.4cm}>{\raggedright\arraybackslash}p{9cm}}
+\toprule
+版本变化 & 处理方式 & 典型改动 \\
+\midrule
+$(x{+}1, y, z)$ & rerun（重新运行） & 智能体环境：新任务；修复指定不足的提示；修复过度指定的提示；修改数据和工具；调整智能体资源 \\
+\addlinespace
+$(x, y{+}1, z)$ & regrade（重新评分） & 验证器：修复过严的验证器；消除奖励篡改；重新调校评判者；降低验证器不稳定性；调整验证器资源；报告额外指标；更改奖励 \\
+\addlinespace
+$(x, y, z{+}1)$ & reuse（直接复用） & 元数据：更新文档；修复参考解的不稳定性；固定会变动的依赖；修正提示中的拼写错误 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+例如，如果从某次基准运行中发现验证器有问题，可以只更新验证器、修补奖励篡改，然后拿已有的智能体试验重新评分，而不必重新执行昂贵的部分，即在环境中运行智能体。有些改动也不需要在已运行过的智能体上重新运行任务，例如修复参考解，因为参考解独立于所运行的任何试验。而任何面向智能体的改动，例如提示的实质性变化、环境的实质性变化、可用数据和工具的变化，都要求完全重新运行之前的试验。这些由评估基础设施处理。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.92\textwidth]{figures/fig_46_versioning.jpg}
+\caption{任务语义化版本：智能体环境改动对应 rerun，验证器改动对应 regrade，元数据改动对应 reuse。\vtag}
+\label{fig:version}
+\end{figure}
+\srcnote{00:53:00--00:53:45}
+
+\subsection{课堂提问：基准不断变化，结果如何比较}
+
+有同学问，前面提到 Terminal-Bench 出现在 60 多张模型卡中，但如果基准像软件一样不断变化，一个模型这周发布、另一个模型下周发布，基准本身可能已经变了，报告结果时怎样处理？讲者回答，能够比较结果是构建基准的明确目标之一。做法有几点：第一，不会每天发布更新，而是按一定节奏更新，让人们能够合理地发布结果，而不至于中途发生变化；第二，尽快更新排行榜，同时保留所有历史结果，这样仍能与所有历史模型比较；第三，每个模型发布时都会给出一张表，其中也列出其他模型的数值，即使不记得其他模型的表现，也能直接在模型卡中看到。讲者认为，整个行业应当超越这种把数据做成静态图片的做法，转而连接完整的结果，Terminal-Bench 网站就是这样做的：给出完整的试验集合和完整的奖励集合，而不是单一的静态数字。
+
+\subsection{结果：每一行都有完整凭据}
+
+在 tbench.ai 上发布结果时，可以看到由评估基础设施生成的完整结果（图~\ref{fig:results}）。仍然能看到百分制得分，但点进去之后，可以得到非常丰富的逐试验信息：完整的轨迹，即智能体在试验中采取的每一步；关于时间和成本等的汇总统计；以及来自评估基础设施和智能体挽具双方的日志。这样就得到了运行评估时这次模拟中发生的一切的完整图景。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_47_results.jpg}
+\caption{Terminal-Bench 4.0 排行榜与单次试验详情：每一行都有完整凭据，包括逐试验轨迹、日志、产物与奖励。\vtag}
+\label{fig:results}
+\end{figure}
+\srcnote{00:55:30--00:56:00}
+
+\subsection{评估方法的全景}
+
+最后一张内容幻灯片提醒，本讲讨论的评估只是一种评估，可以称为自动化的离线评估，此外还有其他类型（图~\ref{fig:methods}）。如果智能体已经在生产中，可以查看生产轨迹，其中可能有、也可能没有验证信号，但仍可能从中得到一些信息。当然也可以使用人工评估，但它无法扩展。
+
+\begin{table}[H]
+\centering
+\small
+\caption{四类评估方法的优点与缺点（据幻灯片）}
+\begin{tabular}{>{\raggedright\arraybackslash}p{2.6cm}>{\raggedright\arraybackslash}p{5.6cm}>{\raggedright\arraybackslash}p{6.2cm}}
+\toprule
+方法 & 优点 & 缺点 \\
+\midrule
+自动化评估：在没有真实用户的情况下运行程序化测试 & 迭代更快；完全可复现；不影响用户；每次提交都可以运行；无需生产部署即可大规模测试各种场景 & 前期需要更多投入来构建；随着产品和模型演变需要持续维护以避免漂移；如果不符合真实使用模式，可能产生虚假的信心 \\
+\addlinespace
+生产监控：跟踪线上系统中的指标与错误 & 揭示大规模下的真实用户行为；捕捉合成评估遗漏的问题；提供关于智能体实际表现的真实依据 & 被动：问题要等用户遇到之后才知道；信号可能有噪声；需要投入建设监测；缺少用于评分的真实依据 \\
+\addlinespace
+人工轨迹审阅：人阅读智能体对话 & 为失败模式建立直觉；捕捉自动化检查遗漏的细微质量问题；帮助校准“好”的样子并掌握细节 & 耗时；无法扩展；覆盖面不一致；审阅者疲劳或审阅者不同会影响信号质量；通常只给出定性信号而非清晰的定量评分 \\
+\addlinespace
+系统性人工研究：由训练有素的评分者对智能体输出做结构化评分 & 多个评分者的质量判断金标准；处理主观或有歧义的任务；为改进基于模型的评分器提供信号 & 相对昂贵且周期慢；难以频繁运行；评分者间分歧需要协调；复杂领域（法律、金融、医疗）需要人类专家来开展研究 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_48_eval_methods.jpg}
+\caption{四类评估方法：自动化评估、生产监控、人工轨迹审阅与系统性人工研究。\vtag}
+\label{fig:methods}
+\end{figure}
+\srcnote{00:56:15--00:57:15}
+
+各种方法之间有很多取舍，而 Harbor 和 Terminal-Bench 的目标是为离线自动化评估提供好用的工具。离线自动化评估也提供了最紧密的爬山循环；构建评估的最终目的，就是设立一座合适的山，让智能体沿着它不断变好。
+
+\begin{knowledgebox}{怎样判断一次改动要不要重跑}
+看改动是否面向智能体。改变智能体看到的提示、环境、数据或工具，会改变智能体的行为，已有试验不再代表新任务，必须 rerun；只改变评分逻辑，智能体的行为记录仍然有效，只需 regrade；只改变文档、参考解或依赖固定等不影响试验的内容，已有结果可以 reuse。
+\end{knowledgebox}
+
+\subsection{本章小结}
+
+任务是复杂的软件，会以微妙的方式出错，因此需要在发布前做任务 QA：静态检查、智能体评审、运行参考解、前沿智能体和作弊智能体，并审阅轨迹。发布后通过使用反馈持续修补不稳定性、假阴性和新的奖励篡改。语义化版本把改动分为需要重新运行、只需重新评分和可以直接复用三类，从而在维护基准的同时节省成本并保持可比性。完整的逐试验结果让社区能够发现单一分数看不到的问题。离线自动化评估只是评估方法之一，但它提供了最紧密的改进循环。
+
+% =====================================================================
+\section{课堂问答}
+\label{sec:qa}
+
+\subsection{模拟用户的交互式任务}
+
+有同学提到 $\tau$-bench 最近推出了 telecom 任务，其中智能体要与模拟的人类交互，而 Harbor 的任务似乎把所有指令都写在任务里。那么，当智能体需要与人或另一个智能体交互以获取更多信息时，Harbor 怎样处理？这更接近真实场景：智能体从人那里获得更多信息，完成任务，再返回，而不是只有一份静态的任务描述。
+
+讲者回答，这可以作为环境的一部分来设置，在环境中模拟一个用户。在 Harbor 中，对于使用 ACP 的智能体，可以把指令交给一个用户智能体，再由它通过 ACP 驱动被评估的智能体。Harbor 可以搭建由多个相互联网的容器组成的任意环境，这只是构建更复杂环境的一个例子。至于模拟用户的智能体是否可靠，讲者认为这与使用智能体作为评判者时遇到的问题类似：引入了另一个随机性来源，以及另一个需要调校的模型，没有万能的解决办法，甚至可以为这个模拟用户的智能体单独构建评估。讲者提到有公司发布了专门训练来更好地模拟用户的模型，用于训练更善于与用户交互的智能体，这是“评估层层嵌套、训练层层嵌套”。
+
+\subsection{与 SWE-bench 的关系}
+
+有同学问 Terminal-Bench 与 SWE-bench 的关系，两者考察的技能是否相似，将来是否会合并。讲者回答，从方法论角度看，SWE-bench 是 Terminal-Bench 的子集：SWE-bench 中的任何任务都可以表示为 Terminal-Bench 任务，反之则不然。从实际基准角度看，SWE-bench 更专注于软件工程，由于面对的是包含大量文件的真实代码库，智能体往往会使用明显更多的词元和上下文；Terminal-Bench 则更像一个数据科学任务、一个软件工程任务、一个调试任务，再加上一个系统基础设施任务，更加多样，也不那么直接取自真实世界的数据。
+
+\subsection{怎样构造真实的环境}
+
+关于怎样构造真正反映人们实际工作方式的真实环境，讲者认为，选择追求哪些维度的真实性，决定了可以采用的方法。一种方式是构造杂乱的环境，例如模拟用户的笔记本电脑：庞大的文件系统，桌面和下载文件夹里散落的文件，各种不同版本的软件，以此来匹配真实世界的杂乱。另一种方式是让智能体在生产环境中工作，例如公司内部由大量微服务组成的复杂基础设施。这取决于具体任务和基准。Harbor 力求尽可能有表达力：一个任务可以容纳任意的文件系统；要模拟基础设施时，任务可以用 Docker Compose 定义，让多个容器各自运行微服务，类似于公司内部的部署。
+
+\subsection{任务能否代表底层能力}
+
+有同学问，怎样确保构造的任务能公平地代表智能体完成特定任务所需的底层能力，以及怎样评估由此得到的能力提升或泛化。讲者认为，基础设施、框架和工具能做一部分，另一部分必须依靠真正理解该任务的人。构建 Terminal-Bench 的经验表明，这不是一个可扩展的过程，讲者团队不会成为未来十年决定前沿的那些基准的创建者。更好的做法是把时间花在构建 Harbor 上，把当初构建 Terminal-Bench 时使用的工具交到每个人手中，让他们为自己真正关心、深入理解的领域构建任务集。这些工具帮助运行评估，在创建过程中提供检查和 lint，提供在运行时抵御奖励篡改的基础设施，帮助并行化，并提供分析输出结果的工具。使用者可以利用自己只关心一个很窄的领域这一点，构建代表该领域的评估，并且希望它被饱和、被自动化。如果每个行业、每个产品的每项功能都有这样一个评估，整体上就会接近通用的模型评估。
+
+\subsection{十年后的展望与项目动机}
+
+关于十年后（2036 年）的愿景，讲者认为目前的任务形式并不能代表世界上的所有事情，它是整洁、打包好的一种特定形式，这是有意为之，因为需要最便宜、最小的单元测试来检验能力。十年后回头看，它可能会显得非常简单，就像今天回头看人们曾把整个博士学位花在判断句子是正面还是负面的情感分类上一样。目前团队关注 Terminal-Bench 的下一个版本，认为这种形式仍有很大空间：人们在计算机上做的事情分布极广，而现有任务只是其中非常受限的一小部分样本，因此扩大覆盖面是一个方向，提高环境复杂度和任务的长程程度是另一个方向。
+
+关于最初的动机，讲者认为，如果对某个也许并不独特的想法做出高得不合理的质量实现，例如思考怎样构造尽可能通用、质量尽可能高的任务，并把质量标准推到当时其他基准认为不合理的程度，只要在人们关心的一两个维度上推进得比别人更远，就已经为社区做出了很大贡献。Alex 补充，K Prize 是他进入 Terminal-Bench 的主要背景，当时的团队包括 Mike、Ludwig、Andy 和 Nicholas Carlini 等人。
+
+\subsection{能否从在线观察自动生成评估}
+
+有同学回到牙科诊所前台案头工作的例子：这类工作比编程更模糊，不容易设计验证器。能否让某个智能体或监听程序观察前台人员在电脑上的工作，然后自动生成评估？讲者认为，从在线观察生成离线评估是个很好的想法。对于已有产品，例如观察免费用户使用 Claude Code 的情况，发现用户对它发火，说明它显然失败了，再把这种情况转化为一个环境。难点在于验证器是最难也最有价值的部分。通过观察通常可以得到指令，也许还能得到环境的部分快照，这取决于只是录像还是能直接复制文件系统。但即使观察到有人正确地或错误地完成了任务，也只是分类器的一个数据点；要构造好的验证器，需要设想各种不同的数据点，并画出正确的决策边界。目前人们在生成合成数据，但仍有相当大的问题。
+
+讲者由此回到评估者这一角色：在新的世界里，如果要投入精力，最有杠杆的地方大概就是决定验证器的决策边界。有了这个离线任务，所有自动化机制都可以围绕它爬山，逼近这项能力。目前合理的做法是两者结合：从世界中采集一些状态，把它加工成离线评估，再由人检查验证器是否正确。因为同一个验证器会被运行成千上万次试验，在改进验证器上投入的一点人力会带来巨大的下游影响。
+
+\subsection{是否应当公开全部轨迹}
+
+有同学问，如果公司应当报告比一个数字更多的信息，是否需要把所有轨迹上传到网站。讲者认为这是最好的做法，因为查看轨迹能带来很多有趣的洞见。Terminal-Bench 发布结果后，社区成员会逐一查看，找出奖励篡改或有趣的行为。有人甚至绘制了产物大小的图：产物就是智能体交付的东西，对很多任务来说是“写这个脚本”，于是他们在评估 Opus 和 GPT 6 时绘制了这段代码的大小，从中看出哪个模型写出了冗长、草率的代码。完整数据能回答的问题，远多于“得了 60 分（满分 100）还是 55 分”。智能体行为是高维的，评估为了方便把它压缩到一维，但需要保留背后的完整数据，才能回答其他问题。
+
+\begin{practicebox}{设计一个离线评估时的检查清单}
+先写清楚要测量的能力；指令只给最少且无歧义的信息；环境尽量使用真实软件并打包依赖；验证器与指令要求一一对应，优先程序化检查；准备一个像智能体一样执行的参考解；用静态检查、智能体评审、参考解、前沿智能体和作弊智能体做 QA；保留每次试验的轨迹、日志、产物和奖励。
+\end{practicebox}
+
+\subsection{本章小结}
+
+问答环节把讲座的原则延伸到几个实际问题：交互式任务可以通过多容器环境和用户智能体实现，但模拟用户会引入新的随机性；SWE-bench 在方法上是 Terminal-Bench 的子集；真实环境可以从杂乱的文件系统或微服务基础设施等不同维度逼近；评估的价值最终取决于理解任务的人，因此 Harbor 选择把工具交给领域专家。验证器的决策边界是人最有杠杆的投入点，而公开完整轨迹能让社区发现单一分数无法揭示的问题。
+
+% =====================================================================
+\section{总结与延伸}
+\label{sec:summary}
+
+本讲从软件工程史出发，说明技术创造正在从演绎转向归纳：模型从数据中学习，智能体通过评估开发，软件越来越多地由智能体生成。当规则不再可读、输出成为真相来源时，评估就成为理解并改进智能体的核心手段，人的角色也从规格说明者转向评估者。
+
+Terminal-Bench 把这一判断落实为基准：以终端作为通用接口，收集覆盖多学科的长程任务，每个任务由指令、环境和测试组成。Harbor 则把构建 Terminal-Bench 的经验变成工具，用统一的任务格式和运行引擎支持评估、训练与生产。
+
+围绕任务设计，本讲给出了一组可操作的原则：指令完整指定、简洁、自然；环境贴近生产分布、优先真实软件、控制网络依赖；验证器与指令要求一一对应，尽量避免随机性，并通过分离的验证器环境防范奖励篡改；参考解应当像智能体一样在环境中执行。评估基础设施要可靠、可复现、快速、可移植；评估维护依靠发布前的任务 QA、发布后的持续反馈和区分 rerun、regrade、reuse 的语义化版本；发布结果时保留逐试验的完整记录。
+
+\begin{practicebox}{延伸阅读}
+\begin{itemize}
+  \item Terminal-Bench：\href{https://www.tbench.ai/}{\nolinkurl{https://www.tbench.ai/}}
+  \item Merrill et al. (2026), Terminal-Bench: \href{https://arxiv.org/abs/2601.11868}{\nolinkurl{https://arxiv.org/abs/2601.11868}}
+  \item Anthropic, Demystifying evals for AI agents（本讲多张幻灯片的来源）：\href{https://www.anthropic.com/research/demystifying-evals-for-ai-agents}{\nolinkurl{anthropic.com/research/demystifying-evals-for-ai-agents}}
+  \item Harbor：\href{https://harborframework.com}{\nolinkurl{harborframework.com}}
+\end{itemize}
+\end{practicebox}
+
+\end{document}
