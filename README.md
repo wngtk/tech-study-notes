@@ -270,9 +270,10 @@ This is a separate course from the FastAPI series. The YouTube channel is Tailsc
 | PDF | `docs/pdfs/orca_ceo_managing_hundreds_of_ai_agents_zh.pdf` |
 | Thumbnail | `docs/thumbnails/98b3f4c4e9c9f167.webp` |
 | Source course record | `content/courses/orca-ceo-managing-hundreds-of-ai-agents/course.json` |
+| Lecture source | `content/courses/orca-ceo-managing-hundreds-of-ai-agents/source/01_orca_ceo_managing_hundreds_of_ai_agents/orca_ceo_managing_hundreds_of_ai_agents_zh.tex` |
 | Video | https://youtu.be/LZlbXApG60E |
 
-This is a separate talk, not a FastAPI lecture and not a paper. The guest is 梁津晶 (Jinjing Liang), Orca CEO and founder; the YouTube channel is 课代表立正. The cover records the publish date as 2026-09-18 and the length as 01:06:53 (4013 seconds). The catalogue stores that length as 67 minutes and the term as 2026. The PDF filename is English; `_zh` marks the Chinese notes. The catalogue and course record keep the Chinese display title from the first page.
+This is a separate talk, not a FastAPI lecture and not a paper. The guest is 梁津晶 (Jinjing Liang), Orca CEO and founder; the YouTube channel is 课代表立正. The cover records the publish date as 2026-09-18 and the length as 01:06:53 (4013 seconds). The catalogue stores that length as 67 minutes and the term as 2026. The PDF filename is English; `_zh` marks the Chinese notes. The catalogue and course record keep the Chinese display title from the first page. The `.tex`, `cover.jpg`, and `figures/fig_01_interview_roadmap.jpg` live under `content/courses/orca-ceo-managing-hundreds-of-ai-agents/source/01_orca_ceo_managing_hundreds_of_ai_agents/`, and the lecture item in `course.json` records `"tex": "source/01_orca_ceo_managing_hundreds_of_ai_agents/orca_ceo_managing_hundreds_of_ai_agents_zh.tex"`. Recompile from that directory with `xelatex orca_ceo_managing_hundreds_of_ai_agents_zh.tex`.
 
 ## Lecture source files
 
