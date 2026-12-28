@@ -1,0 +1,594 @@
+\documentclass[a4paper]{article}
+
+% CJK support: prefer ctex, fallback to XeTeX native line breaking
+\IfFileExists{ctex.sty}{
+  \usepackage[fontset=fandol]{ctex}
+}{
+  % Fallback for minimal TeX installs (e.g. MacTeX Basic, TeX Live scheme-basic)
+  % without ctex/xeCJK. Uses XeTeX's built-in CJK line breaking.
+  \usepackage{fontspec}
+  \XeTeXlinebreaklocale "zh"
+  \XeTeXlinebreakskip = 0pt plus 1pt
+  \IfFontExistsTF{Songti SC}{\setmainfont{Songti SC}}{%
+    \IfFontExistsTF{Noto Serif CJK SC}{\setmainfont{Noto Serif CJK SC}}{}%
+  }
+  \IfFontExistsTF{Heiti SC}{\setsansfont{Heiti SC}}{%
+    \IfFontExistsTF{Noto Sans CJK SC}{\setsansfont{Noto Sans CJK SC}}{}%
+  }
+}
+
+% Basic packages
+\usepackage{amsmath, amssymb}
+\usepackage{graphicx}
+\usepackage[margin=2.5cm]{geometry}
+\emergencystretch=3em
+\usepackage[most]{tcolorbox}
+\usepackage{etoolbox}
+\usepackage{listings}
+\usepackage{hyperref}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{subcaption}
+\usepackage{float}
+\usepackage{tikz}
+\IfFileExists{pgfplots.sty}{
+    \usepackage{pgfplots}
+    \pgfplotsset{compat=1.18}
+}{}
+
+% ===== Highlight boxes =====
+\newtcolorbox{knowledgebox}[1]{
+    enhanced, colback=blue!5!white, colframe=blue!75!black, colbacktitle=blue!75!black,
+    coltitle=white, fonttitle=\bfseries, title={#1}, attach boxed title to top left={yshift=-2mm, xshift=2mm},
+    boxrule=1pt, sharp corners
+}
+
+\newtcolorbox{importantbox}[1]{
+    enhanced, colback=yellow!10!white, colframe=yellow!80!black, colbacktitle=yellow!80!black,
+    coltitle=black, fonttitle=\bfseries, title={#1}, sharp corners
+}
+
+\newtcolorbox{warningbox}[1]{
+    enhanced, colback=red!5!white, colframe=red!75!black, colbacktitle=red!75!black,
+    coltitle=white, fonttitle=\bfseries, title={#1}, sharp corners
+}
+
+\newtcolorbox{practicebox}[1]{
+    enhanced, colback=black!3!white, colframe=black!75, colbacktitle=black!75,
+    coltitle=white, fonttitle=\bfseries, title={#1}, sharp corners
+}
+
+% ===== Code listings =====
+\lstset{
+    basicstyle=\ttfamily\small,
+    keywordstyle=\color{blue},
+    stringstyle=\color{red!60!black},
+    commentstyle=\color{green!60!black},
+    breaklines=true,
+    frame=single,
+    numbers=left,
+    numberstyle=\tiny\color{gray},
+    captionpos=b,
+    extendedchars=false
+}
+
+% ===== Figure provenance and unit macros =====
+% \vtag goes inside \caption{...}; \srcnote{MM:SS--MM:SS} follows the figure environment.
+\newcommand{\vtag}{\protect\footnotemark}
+\newcommand{\srcnote}[1]{\footnotetext{视频画面时间区间：#1。若为裁剪图，时间区间仍对应原视频画面。}}
+% Units work in text and math mode; never hand-write $^\circ$ or \AA inside \mathrm.
+\newcommand{\degC}{\ensuremath{^{\circ}\mathrm{C}}}
+\newcommand{\um}{\ensuremath{\mu\mathrm{m}}}
+\newcommand{\nm}{\ensuremath{\mathrm{nm}}}
+\newcommand{\angstrom}{\ensuremath{\text{\AA}}}
+
+\newcommand{\docshorttitle}{AI Coding for Real Engineers}
+\newcommand{\docshortkind}{速查手册}
+\input{preamble-extra.tex}
+
+%% ===== Front-page metadata =====
+\newcommand{\notetitle}{AI Coding for Real Engineers}
+\newcommand{\notesubtitle}{速查手册}
+\newcommand{\noteauthors}{整理：Grok Bot}
+\newcommand{\notedate}{2026-12-20}
+
+\begin{document}
+
+% ===== Title page (template layout, adapted: no video cover image) =====
+\begin{titlepage}
+\centering
+{\Large 学习资料\par}
+\vspace{1.2cm}
+{\huge\bfseries AI Coding for Real Engineers\par}
+\vspace{0.3cm}
+{\large 速查手册\par}
+\vspace{0.8cm}
+{\large \noteauthors\par}
+\vspace{0.3cm}
+{\large \notedate\par}
+\vspace{1.0cm}
+
+\begin{tcolorbox}[width=0.9\textwidth, enhanced, colback=yellow!10!white, colframe=yellow!80!black, colbacktitle=yellow!80!black, coltitle=black, fonttitle=\bfseries, sharp corners, title={内容概览}]
+按 Matt Pocock 的 skills 体系与最新工作流整理的日常查阅手册，供日常随时翻阅。
+
+\begin{itemize}
+\item 安装与初始化，主流程与各阶段要点
+\item Skill 速查，上下文与 Smart Zone，阶段边界决策树
+\item 引导 Agent，Claude Code 操作，AFK Agent 与 Sandcastle
+\item 工程原则与常见陷阱
+\end{itemize}
+\end{tcolorbox}
+
+\vfill
+\begin{tcolorbox}[width=0.9\textwidth, colback=black!2!white, colframe=black!60, sharp corners]
+\textbf{内容来源}：\href{https://github.com/mattpocock/skills}{\nolinkurl{https://github.com/mattpocock/skills}}（Skills 与工作流）\par
+\textbf{官方文档}：\href{https://www.aihero.dev/skills}{\nolinkurl{https://www.aihero.dev/skills}}\par
+\textbf{AFK 工具}：Sandcastle：\href{https://github.com/mattpocock/sandcastle}{\nolinkurl{https://github.com/mattpocock/sandcastle}}\par
+\textbf{课程}：AI Hero 课程 \emph{AI Coding for Real Engineers}（工程原则、示例与练习思路）
+\end{tcolorbox}
+\end{titlepage}
+
+\tableofcontents
+\newpage
+
+% --- 正文内容开始 --- %
+
+\begin{knowledgebox}{关于本文}
+按 Matt Pocock 的 skills 体系与最新工作流整理的日常查阅手册。Skill 名称、命令和流程以 \href{https://github.com/mattpocock/skills}{mattpocock/skills} 与 \href{https://www.aihero.dev/skills}{AI Skills for Real Engineers} 为准；工程原则与示例来自 AI Hero 课程 \emph{AI Coding for Real Engineers}。
+\end{knowledgebox}
+
+\needspace{5\baselineskip}
+\section{安装与初始化}
+
+\begin{center}
+\small
+\begin{tabular}{>{\raggedright\arraybackslash}p{0.465\textwidth}>{\raggedright\arraybackslash}p{0.465\textwidth}}
+\toprule
+\textbf{场景} & \textbf{命令} \\
+\midrule
+Claude Code 安装 skills（插件，自动更新） & \texttt{claude plugin install mattpocock-skills@\allowbreak{}claude-plugins-official} \\
+Codex & \texttt{codex plugin marketplace add mattpocock/\allowbreak{}skills}，然后 \texttt{codex plugin add mattpocock-skills@\allowbreak{}mattpocock} \\
+其他 agent，或需要可编辑的文件 & \texttt{npx skills@\allowbreak{}latest add mattpocock/\allowbreak{}skills -a <agent>}；更新：\texttt{npx skills@\allowbreak{}latest update} \\
+每个仓库初始化一次 & 在 agent 中运行 \texttt{/\allowbreak{}setup-matt-pocock-skills} \\
+查看可用 skills & \texttt{/\allowbreak{}skills} \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\begin{itemize}
+\item 插件方式和 \texttt{npx skills} 方式\textbf{只选一种}，否则每个 skill 会出现两次。
+\item 用 \texttt{npx skills} 安装时，务必勾选 \texttt{setup-matt-pocock-skills}。
+\item \textbf{安装 \ensuremath{\neq} 配置}：安装让 agent 拥有这些 skills（全局一次）；\texttt{/\allowbreak{}setup-matt-pocock-skills} 在\textbf{某一个仓库}里运行，告诉 skills 这个仓库的 issue 放在哪里、triage 标签叫什么、领域文档放在哪里。
+\end{itemize}
+
+\textbf{\texttt{/\allowbreak{}setup-matt-pocock-skills} 做了什么}
+
+\begin{enumerate}
+\item \textbf{探索（只读）}：\texttt{git remote}、\texttt{CLAUDE.md} / \texttt{AGENTS.md}（及其中是否已有 \texttt{\#\# Agent skills} 区块）、\texttt{GLOSSARY.md} / \texttt{GLOSSARY-MAP.md}、\texttt{docs/\allowbreak{}adr/\allowbreak{}}、\texttt{docs/\allowbreak{}agents/\allowbreak{}}、\texttt{.scratch/\allowbreak{}}、是否安装了 \texttt{triage}。
+\item \textbf{逐项提问}：A. issue tracker（总是问；GitHub / GitLab / 本地 \texttt{.scratch/\allowbreak{}<feature>/\allowbreak{}} / 自定义如 Jira）；B. 是否保留默认 triage 标签（仅当安装了 \texttt{triage}）；C. 领域文档布局（默认单上下文，只有发现多个 bounded context 才问）。多数情况只需确认两次。
+\item \textbf{展示草稿}：写入前给你看 \texttt{\#\# Agent skills} 区块和 \texttt{docs/\allowbreak{}agents/\allowbreak{}*.md} 的内容，可以先修改。
+\item \textbf{写入}：在 \texttt{CLAUDE.md}（存在时）否则 \texttt{AGENTS.md} 中加入或原地更新 \texttt{\#\# Agent skills} 区块，指向 \texttt{docs/\allowbreak{}agents/\allowbreak{}issue-tracker.md}、\texttt{docs/\allowbreak{}agents/\allowbreak{}domain.md}（以及安装了 \texttt{triage} 时的 \texttt{docs/\allowbreak{}agents/\allowbreak{}triage-labels.md}）。两者都不存在时，它会问你创建哪一个。
+\item 它\textbf{不创建} \texttt{GLOSSARY.md}、ADR 或 \texttt{.agents/\allowbreak{}skills/\allowbreak{}}：\texttt{GLOSSARY.md} 与 ADR 由 \texttt{/\allowbreak{}grill-with-docs} 等按需创建，\texttt{.agents/\allowbreak{}skills/\allowbreak{}} 是项目自有 skill 的位置。
+\item \textbf{何时运行}：新仓库或首次使用前；已有项目也可以（会读取现有内容）；下游 skill 猜 issue 去向或用错标签时。日常调整直接编辑 \texttt{docs/\allowbreak{}agents/\allowbreak{}*.md}；只有更换 tracker 或从头配置时才需要重跑。只能由你手动输入触发。
+\item \textbf{示例}：\texttt{/\allowbreak{}setup-matt-pocock-skills}，或带上偏好 \texttt{/\allowbreak{}setup-matt-pocock-skills use JIRA as a ticket tracker}。
+\item \textbf{成功标志}：\texttt{docs/\allowbreak{}agents/\allowbreak{}issue-tracker.md}、\texttt{docs/\allowbreak{}agents/\allowbreak{}domain.md} 存在；agent 实际读取的引导文件中有 \texttt{\#\# Agent skills} 区块。
+\item 项目级 skill 放在 \texttt{.agents/\allowbreak{}skills/\allowbreak{}<skill-name>/\allowbreak{}SKILL.md}；需要时让 \texttt{.claude/\allowbreak{}skills} 作为指向它的符号链接，多个 agent 即可共用一份。
+\end{enumerate}
+
+\needspace{5\baselineskip}
+\section{主流程：从想法到交付}
+
+\begin{center}
+\small
+\begin{tabular}{>{\raggedright\arraybackslash}p{0.050\textwidth}>{\raggedright\arraybackslash}p{0.262\textwidth}>{\raggedright\arraybackslash}p{0.284\textwidth}>{\raggedright\arraybackslash}p{0.284\textwidth}}
+\toprule
+\textbf{\#} & \textbf{步骤} & \textbf{Skill} & \textbf{产物} \\
+\midrule
+0 & 仓库初始化（每个仓库一次） & \texttt{/\allowbreak{}setup-matt-pocock-skills} & \texttt{docs/\allowbreak{}agents/\allowbreak{}*.md}、\texttt{\#\# Agent skills} 区块 \\
+1 & 通过访谈打磨想法，建立共享理解 & \texttt{/\allowbreak{}grill-with-docs}（不在仓库中工作时用 \texttt{/\allowbreak{}grill-me}） & 清晰的需求、更新后的 \texttt{GLOSSARY.md} 与 ADR \\
+2 & 有问题需要“跑起来才知道”时，绕道原型 & \texttt{/\allowbreak{}handoff} \ensuremath{\rightarrow} \texttt{/\allowbreak{}prototype} \ensuremath{\rightarrow} \texttt{/\allowbreak{}handoff} & 回答设计问题的一次性原型 \\
+2' & 需要外部知识时，先做调研 & \texttt{/\allowbreak{}research} & 带引用的调研 Markdown \\
+3a & 跨多个会话的工作：把对话写成 spec & \texttt{/\allowbreak{}to-spec} & 发布到 issue tracker 的 spec（\texttt{ready-for-agent}） \\
+3b & 把 spec 拆成 tracer-bullet ticket & \texttt{/\allowbreak{}to-tickets} & 带阻塞边的 ticket 集合 \\
+3c & 实现 & 逐个 ticket 运行 \texttt{/\allowbreak{}implement}（ticket 之间 \texttt{/\allowbreak{}clear}）；或用 \texttt{/\allowbreak{}implement-spec} 并行实现整个 spec & 通过测试的代码与提交 \\
+3d & 一个上下文能装下的小改动 & 直接 \texttt{/\allowbreak{}implement} & 同上 \\
+4 & 审查 & \texttt{/\allowbreak{}code-review}（\texttt{/\allowbreak{}implement} 会自动调用） & Standards + Spec 双轴审查报告 \\
+5 & 回顾 & \texttt{/\allowbreak{}retro} & 对 agent 环境的改进建议 \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\begin{importantbox}{上下文规则}
+
+\begin{itemize}
+\item 第 1–3 步（grilling、spec、tickets）保持在\textbf{同一个连续上下文}中，\texttt{/\allowbreak{}to-tickets} 之后再 clear。
+\item 每个 \texttt{/\allowbreak{}implement} 从新上下文开始，只需要它的 ticket 和 spec。
+\item \texttt{/\allowbreak{}to-spec} 与 \texttt{/\allowbreak{}to-tickets} 之间不要 clear 或 compact，否则 \texttt{/\allowbreak{}to-tickets} 可能读不全很大的 spec。
+\item 在 \texttt{/\allowbreak{}to-tickets} 之前接近 smart zone 上限（约 150k token）时，在最近的阶段边界 \texttt{/\allowbreak{}compact}。
+\end{itemize}
+\end{importantbox}
+
+\begin{knowledgebox}{其他入口}
+
+\begin{center}
+\small
+\begin{tabular}{>{\raggedright\arraybackslash}p{0.441\textwidth}>{\raggedright\arraybackslash}p{0.489\textwidth}}
+\toprule
+\textbf{情况} & \textbf{做法} \\
+\midrule
+别人报来的 bug 或请求堆积 & \texttt{/\allowbreak{}triage} 把它们整理成 agent-ready 的 issue，再交给 \texttt{/\allowbreak{}implement} \\
+难以定位的 bug、偶发失败、回归 & \texttt{/\allowbreak{}diagnosing-bugs}，修复后在同一会话 \texttt{/\allowbreak{}retro} \\
+巨大而模糊的工作（新项目或超大功能） & \texttt{/\allowbreak{}wayfinder} 画出 decision ticket 地图，地图清晰后交给 \texttt{/\allowbreak{}to-spec} \\
+代码库维护 & 空闲时运行 \texttt{/\allowbreak{}improve-codebase-architecture} \\
+不确定用哪个 skill & \texttt{/\allowbreak{}ask-matt} \\
+\bottomrule
+\end{tabular}
+\end{center}
+\end{knowledgebox}
+
+\needspace{5\baselineskip}
+\section{Skill 速查}
+
+User = 只能由你输入触发；Model = 你或 agent 都可以触发。
+
+\begin{center}
+\small
+\begin{tabular}{>{\raggedright\arraybackslash}p{0.356\textwidth}>{\raggedright\arraybackslash}p{0.078\textwidth}>{\raggedright\arraybackslash}p{0.471\textwidth}}
+\toprule
+\textbf{Skill} & \textbf{调用} & \textbf{用途} \\
+\midrule
+\texttt{/\allowbreak{}setup-matt-pocock-skills} & User & 配置 issue tracker、triage 标签、领域文档布局 \\
+\texttt{/\allowbreak{}ask-matt} & User & 询问当前情况适合哪个 skill 或流程 \\
+\texttt{/\allowbreak{}grill-with-docs} & User & 在仓库中 grilling，同时维护 \texttt{GLOSSARY.md} 与 ADR \\
+\texttt{/\allowbreak{}grill-me} & User & 不在仓库中时的无状态 grilling \\
+\texttt{/\allowbreak{}grilling} & Model & 访谈原语：按轮次提问，每轮覆盖当前可问的问题 \\
+\texttt{/\allowbreak{}to-spec} & User & 把当前对话综合成 spec 并发布到 issue tracker \\
+\texttt{/\allowbreak{}to-tickets} & User & 把 plan、spec 或对话拆成带阻塞边的 tracer-bullet ticket \\
+\texttt{/\allowbreak{}implement} & User & 实现 spec 或 ticket：驱动 \texttt{/\allowbreak{}tdd}，提交后 \texttt{/\allowbreak{}code-review} \\
+\texttt{/\allowbreak{}implement-spec} & User & 在一个 integration branch 上用并行 subagent 实现整个 spec \\
+\texttt{/\allowbreak{}tdd} & Model & red \ensuremath{\rightarrow} green 循环，只在事先确认的 seam（测试入口／公开接口）上写测试 \\
+\texttt{/\allowbreak{}code-review} & Model & Standards + Spec 双轴审查 \\
+\texttt{/\allowbreak{}retro} & User & 回顾会话，建议改进 agent 的环境 \\
+\texttt{/\allowbreak{}pr} & Model & 规范 PR 描述 \\
+\texttt{/\allowbreak{}prototype} & Model & 一次性原型：逻辑问题用单个 HTML 文件，UI 问题用同一路由上的多个变体 \\
+\texttt{/\allowbreak{}research} & Model & 后台 agent 按第一手来源调研，写出带引用的 Markdown \\
+\texttt{/\allowbreak{}wayfinder} & User & 把巨大工作画成 decision ticket 地图并逐个解决 \\
+\texttt{/\allowbreak{}handoff} & User & 写交接文档到系统临时目录 \\
+\texttt{/\allowbreak{}improve-codebase-architecture} & User & 扫描可加深的模块，输出 HTML 报告，再对选中项 grilling \\
+\texttt{/\allowbreak{}triage} & User & 把外部进来的 issue 按 triage 角色流转 \\
+\texttt{/\allowbreak{}diagnosing-bugs} & Model & 疑难 bug 的诊断循环，先建立会失败的反馈回路 \\
+\texttt{/\allowbreak{}domain-modeling} & Model & 打磨领域语言，记录 ADR \\
+\texttt{/\allowbreak{}codebase-design} & Model & deep module 词汇：module、interface、depth、seam、adapter、leverage、locality \\
+\texttt{/\allowbreak{}writing-for-agents} & Model & 写 skills、AGENTS.md 等给 agent 读的文档 \\
+\texttt{/\allowbreak{}wizard} & Model & 为只能由人完成的步骤生成交互式脚本 \\
+\texttt{/\allowbreak{}to-questionnaire} & User & 把只有别人能回答的问题写成问卷 \\
+\texttt{/\allowbreak{}wait-what} & User & 让 agent 用更直白的话重新解释 \\
+\texttt{/\allowbreak{}teach} & User & 跨多个会话学习一个概念 \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\needspace{5\baselineskip}
+\section{各阶段要点与检查清单}
+
+\needspace{4\baselineskip}
+\subsection{Grilling}
+
+\begin{itemize}
+\item 在仓库中输入 \texttt{/\allowbreak{}grill-with-docs} 加一句粗略想法；不在仓库中（打磨计划、设计、文章）用 \texttt{/\allowbreak{}grill-me}。
+\item Agent 按\textbf{轮次}提问：每轮列出当前所有可以回答的问题，逐条编号并给出推荐答案。回答“yes”表示接受推荐。
+\item 查事实是 agent 的工作（它会派 subagent 去查代码）；做决策是你的工作。
+\item 你可以反驳推荐、追问“哪种方案最容易回退”，也可以要求它解释。
+\item 所有分支都走完、没有隐含假设时结束；你确认达成共享理解之前，agent 不应动手。
+\item \texttt{/\allowbreak{}grill-with-docs} 会把确定下来的术语写入 \texttt{GLOSSARY.md}，把难以逆转的决策写成 ADR。
+\end{itemize}
+
+\needspace{4\baselineskip}
+\subsection{Spec（\texttt{/\allowbreak{}to-spec}）}
+
+\begin{itemize}
+\item 不重新访谈，只综合已经讨论过的内容。
+\item 写之前先勾画\textbf{测试 seam}：优先现有 seam、尽量少、尽量高，并与你确认。
+\item 模板：Problem Statement、Solution、User Stories（大量编号的用户故事）、Implementation Decisions、Testing Decisions、Out of Scope、Further Notes。
+\item 不写具体文件路径或代码片段；例外是原型产出的关键片段（状态机、schema、类型形状）。
+\item 发布到 issue tracker，打上 \texttt{ready-for-agent} 标签。
+\end{itemize}
+
+\needspace{4\baselineskip}
+\subsection{Tickets（\texttt{/\allowbreak{}to-tickets}）}
+
+\begin{itemize}
+\item 每个 ticket 是一个 \textbf{tracer bullet}：穿过所有层（schema、API、UI、测试）的窄而完整的纵向切片，完成后可以单独演示或验证，大小适合一个全新的上下文窗口。
+\item 每个 ticket 声明\textbf{阻塞边}（Blocked by）；没有阻塞的 ticket 可以立即开始。
+\item 先找 prefactoring：“Make the change easy, then make the easy change.”
+\item 大范围机械重构用 \textbf{expand–contract}：先加新形式 \ensuremath{\rightarrow} 分批迁移调用点 \ensuremath{\rightarrow} 删除旧形式。
+\item 发布前以编号列表请你确认：粒度是否合适、阻塞边是否正确、是否需要合并或拆分。
+\item 本地 tracker：\texttt{.scratch/\allowbreak{}<feature-slug>/\allowbreak{}issues/\allowbreak{}<NN>-<slug>.md}，一个 ticket 一个文件，按依赖顺序编号。GitHub 等真实 tracker：每个 ticket 一个 issue，优先使用原生阻塞关系与子 issue。
+\item 自检：每个 ticket 都能回答“做完后我能演示什么？”；答不上来的就是横向切片。
+\end{itemize}
+
+\needspace{4\baselineskip}
+\subsection{实现（\texttt{/\allowbreak{}implement}）}
+
+\begin{enumerate}
+\item 读取 spec 或 ticket；传入 ticket 引用时从 tracker 取出并说出标题。
+\item 尽可能在事先确认的 seam 上调用 \texttt{/\allowbreak{}tdd}。
+\item 经常运行 typecheck 和单个测试文件，最后运行完整测试套件。
+\item 提交到当前分支。
+\item 调用 \texttt{/\allowbreak{}code-review} 审查本会话的提交，把修复提交在其上。
+\end{enumerate}
+
+\texttt{/\allowbreak{}implement-spec}：把 tickets 当作任务图，为每个就绪的 ticket 启动一个新的 implementer subagent（各自的 worktree 和分支），完成后由 merger subagent 合入 integration branch；全部完成后对集成分支做一次 \texttt{/\allowbreak{}code-review}。
+
+\needspace{4\baselineskip}
+\subsection{TDD（\texttt{/\allowbreak{}tdd}）}
+
+\begin{itemize}
+\item \textbf{Red}：先写一个失败的测试，确认它因为正确的原因失败。\textbf{Green}：写最少的代码让它通过。重复。
+\item 一次一个测试、一个纵向切片；不要先写完全部测试再写实现（横向切片）。
+\item 只在\textbf{事先与用户确认的 seam} 上写测试。
+\item 测试通过公共接口验证行为，不测实现细节。
+\item 反模式：与实现耦合的测试、同义反复的断言（期望值由代码同样的逻辑算出）、mock 行为与真实依赖不符。
+\item 重构不属于这个循环，放到 review 阶段（\texttt{/\allowbreak{}code-review}）处理。
+\end{itemize}
+
+\needspace{4\baselineskip}
+\subsection{审查与回顾}
+
+\begin{itemize}
+\item \texttt{/\allowbreak{}code-review}：指定一个固定点（commit、分支、tag），由两个并行 subagent 分别审查 \textbf{Standards}（仓库编码规范 + Fowler 坏味道基线）和 \textbf{Spec}（是否实现了 issue/spec 的要求），分开报告。
+\item \texttt{/\allowbreak{}retro}：回顾会话，从导航、自动检查、编码规范、引导文件、工具效率等方面提出改进；机械性错误变成确定性检查，判断性问题写进编码规范。
+\end{itemize}
+
+\needspace{5\baselineskip}
+\section{上下文与 Smart Zone}
+
+\begin{center}
+\small
+\begin{tabular}{>{\raggedright\arraybackslash}p{0.266\textwidth}>{\raggedright\arraybackslash}p{0.664\textwidth}}
+\toprule
+\textbf{概念} & \textbf{要点} \\
+\midrule
+Smart zone & 模型仍能敏锐推理的上下文范围，在当前先进模型上约为 150k token；接近上限时推理质量下降 \\
+注意力二次方增长 & 新增 token 带来的注意力关系按二次方增长 \\
+无状态 & 每个新会话都是白纸；代码库的质量决定 agent 的效果 \\
+幻觉 & 不能把 LLM 当数据库；把文档和示例放进上下文 \\
+知识截止 & 截止日之后的库版本，模型并不知道；用 \texttt{/\allowbreak{}research} 或文档补足 \\
+非确定性 & 同样的输入可能得到不同结果；反馈循环能提高一致性，但不能完全消除 \\
+Subagents & 把聚焦的工作交给新的上下文窗口，只带回摘要；可以并行 \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\textbf{阶段边界决策树}（只在两个阶段之间判断，按顺序问，第一个“是”胜出）：
+
+\begin{enumerate}
+\item 能在当前会话继续吗？下一阶段需要本阶段作为原始依据，或 smart zone 还够 \ensuremath{\rightarrow} \textbf{Continue}。
+\item 上下文对下一步无关吗？ \ensuremath{\rightarrow} \textbf{\texttt{/\allowbreak{}clear}}。
+\item 需要交接吗？仅限换工具、换目录、交给同事、阶段中途分出支线 \ensuremath{\rightarrow} \textbf{\texttt{/\allowbreak{}handoff}}。
+\item 任务能在你离开时完成吗？ \ensuremath{\rightarrow} 交给 \textbf{subagent}。
+\item 否则 \ensuremath{\rightarrow} \textbf{\texttt{/\allowbreak{}compact}}，并附上指令，例如 \texttt{/\allowbreak{}compact we're going to QA this area}。
+\end{enumerate}
+
+\textbf{\texttt{/\allowbreak{}handoff} 的行为}：保存到系统临时目录；文档开头写日期时间，并提醒下一个 agent 内容可能已过时；附上建议下一个会话使用的 skills；不重复 spec、ADR、issue、commit 中已有的内容，只引用路径或 URL；传入参数时按下一个会话的关注点定制。
+
+\needspace{5\baselineskip}
+\section{引导 Agent：AGENTS.md、Skills、记忆}
+
+\begin{itemize}
+\item \textbf{AGENTS.md / CLAUDE.md 要小}：每个 token 在每次请求都会加载。根文件只需一句话项目描述、非默认的包管理器、非标准的构建/检查命令，以及与每个任务都相关的内容。
+\item \textbf{渐进披露}：按主题把规则拆到独立文件或 skill 中，根文件只留指向它们的指针（context pointer）。
+\item \textbf{描述能力，不描述结构}：写死的文件路径在文件移动后会误导 agent。
+\item 不要用初始化脚本自动生成 AGENTS.md；定期删除过时、重复、显而易见的规则。
+\item Claude Code 可以直接读取 \texttt{AGENTS.md}（默认在没有 \texttt{CLAUDE.md} 时）；也可以让 \texttt{CLAUDE.md} 作为指向 \texttt{AGENTS.md} 的符号链接：\texttt{ln -s AGENTS.md CLAUDE.md}。
+\item \textbf{Skills}：agent 默认只看到 skill 的名称和描述，需要时才加载全文。\texttt{disable-model-invocation: true} 表示只能由用户调用。
+\item \textbf{自动记忆}：每隔几周检查一次 \texttt{MEMORY.md}，删除过时或多余的内容。
+\item 用 \texttt{/\allowbreak{}writing-for-agents} 获取写 skill 和引导文件的参考。
+\end{itemize}
+
+\needspace{5\baselineskip}
+\section{Claude Code 操作速查}
+
+\begin{center}
+\small
+\begin{tabular}{>{\raggedright\arraybackslash}p{0.320\textwidth}>{\raggedright\arraybackslash}p{0.610\textwidth}}
+\toprule
+\textbf{操作} & \textbf{命令 / 按键} \\
+\midrule
+查看当前上下文 & \texttt{/\allowbreak{}context} \\
+查看账号配额 & \texttt{/\allowbreak{}usage} \\
+清空会话 & \texttt{/\allowbreak{}clear} \\
+压缩上下文 & \texttt{/\allowbreak{}compact [下一步要做什么]} \\
+引用文件 & \texttt{@\allowbreak{}} + 文件名，\texttt{Tab} 选中 \\
+暂存当前 prompt & \texttt{Ctrl+S} \\
+粘贴图片 & \texttt{Ctrl+V} / \texttt{Cmd+V} \\
+IDE 集成（查看 diff） & \texttt{/\allowbreak{}ide} \\
+回退到历史点 & 连按两次 \texttt{Escape} \\
+恢复会话 & \texttt{claude --continue}、\texttt{/\allowbreak{}resume}、\texttt{claude resume <uuid>} \\
+立即执行命令 & \texttt{! npm run typecheck} \\
+后台运行长进程 & 输入命令后按 \texttt{Ctrl+B} \\
+切换模式 & \texttt{Shift+Tab} \\
+展开工具调用详情 & \texttt{Ctrl+O} \\
+选择模型 & \texttt{/\allowbreak{}model} \\
+查看/编辑记忆 & \texttt{/\allowbreak{}memory} \\
+列出 skills & \texttt{/\allowbreak{}skills} \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\begin{warningbox}{权限}
+\texttt{.claude/\allowbreak{}settings.local.json} 中的 \texttt{permissions.allow} / \texttt{deny}，支持通配符。把过宽的授权收窄成具体命令（例如只允许 \texttt{npm run typecheck} 和 \texttt{npm run test}）；\texttt{git add} / \texttt{git commit} 可以放开，因为提交可以回滚。重命名为 \texttt{.claude/\allowbreak{}settings.json} 并提交，即可与团队共享。
+\end{warningbox}
+
+\needspace{5\baselineskip}
+\section{AFK Agent 与 Sandcastle 速查}
+
+\textbf{AFK（away from keyboard）agent}：你离开键盘时自主工作的 agent。规划、QA、架构和用户体验需要人的品味，属于人在回路（HITL）的工作。
+
+\begin{center}
+\small
+\begin{tabular}{>{\raggedright\arraybackslash}p{0.241\textwidth}>{\raggedright\arraybackslash}p{0.689\textwidth}}
+\toprule
+\textbf{步骤} & \textbf{命令} \\
+\midrule
+安装 & \texttt{npm install --save-dev @\allowbreak{}ai-hero/\allowbreak{}sandcastle} \\
+初始化配置目录 & \texttt{npx @\allowbreak{}ai-hero/\allowbreak{}sandcastle init} \\
+配置登录 & \texttt{cp .sandcastle/\allowbreak{}.env.example .sandcastle/\allowbreak{}.env}，填入 \texttt{CLAUDE\_CODE\_OAUTH\_TOKEN}（由 \texttt{claude setup-token} 生成）或 \texttt{ANTHROPIC\_API\_KEY} \\
+运行 & \texttt{npx tsx .sandcastle/\allowbreak{}main.mts} \\
+沙箱 & Linux / WSL2：\texttt{bwrap()}（需安装 Bubblewrap）；macOS：\texttt{seatbelt()}；其他：Docker / Podman；远程：E2B、Modal 等 \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\texttt{init} 生成 \texttt{.sandcastle/\allowbreak{}main.mts}、\texttt{prompt.md}、\texttt{.env.example}、\texttt{.gitignore}，可选模板：
+
+\begin{center}
+\small
+\begin{tabular}{>{\raggedright\arraybackslash}p{0.383\textwidth}>{\raggedright\arraybackslash}p{0.547\textwidth}}
+\toprule
+\textbf{模板} & \textbf{作用} \\
+\midrule
+\texttt{blank} & 空白的主文件和 prompt \\
+\texttt{simple-loop} & 逐个领取任务并关闭 \\
+\texttt{sequential-reviewer} & 逐个完成任务，每个任务后做一次代码审查 \\
+\texttt{parallel-planner} & 规划可并行的任务，各自在独立分支上完成，然后合并 \\
+\texttt{parallel-planner-with-review} & 同上，并在每个分支上做审查 \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+循环 issue 队列示例：\texttt{npx @\allowbreak{}ai-hero/\allowbreak{}sandcastle init --issue-tracker github-issues --template simple-loop}
+
+\begin{itemize}
+\item \texttt{maxIterations} 限制最多迭代次数；agent 输出完成信号 \texttt{<promise>COMPLETE</\allowbreak{}promise>} 时提前停止。
+\item 每次迭代只处理\textbf{一个}任务；提交信息写清完成的任务、关键决策、改动的文件和给下一轮的备注；然后关闭 issue 或评论。
+\item 任务优先级：(1) 关键 bug \ensuremath{\rightarrow} (2) 开发基础设施（测试、类型、脚本）\ensuremath{\rightarrow} (3) tracer bullets \ensuremath{\rightarrow} (4) 打磨与 quick wins \ensuremath{\rightarrow} (5) 重构。按项目阶段调整。
+\end{itemize}
+
+\needspace{5\baselineskip}
+\section{工程原则速查}
+
+\begin{center}
+\small
+\begin{tabular}{>{\raggedright\arraybackslash}p{0.299\textwidth}>{\raggedright\arraybackslash}p{0.631\textwidth}}
+\toprule
+\textbf{原则} & \textbf{要点} \\
+\midrule
+拥有自己的流程 & 不依赖庞大的框架，依靠真实的工程技能和经验法则 \\
+共享设计概念 & 参与者之间共享的理解；grilling 的目标就是建立它 \\
+Tracer bullets & 先做穿过所有层的端到端小切片，尽快获得反馈，避免“outrunning your headlights” \\
+持久的决策 & 规划只记录不太会变的决策（路由、schema、模块、依赖），不写会过时的实现细节 \\
+软件熵 & 大多数改动都会让代码库变差；AI 是软件熵加速器，反馈循环是刹车 \\
+代码质量 = 易于修改 & agent 会照抄代码库中的模式，所以代码库质量比引导更重要 \\
+Deep modules & 简单的接口后面藏大量实现；让 AI 容易理解、容易测试 \\
+Ubiquitous language & 用 \texttt{GLOSSARY.md} 统一领域术语，减少冗长表达，让命名一致 \\
+ADR & 记录“为什么这样做”，回答代码本身回答不了的问题 \\
+反馈循环 & 类型、测试、lint、pre-commit、CI；反馈越快，agent 越可靠 \\
+Taste & 规划、QA、架构、用户体验需要人的判断 \\
+UX 与 AX & UX 是用户体验；AX 是 agent 在代码库中工作的体验，新项目要先把 AX 做好 \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\textbf{Pre-commit 反馈循环}（npm 项目）：
+
+\begin{lstlisting}
+npm install --save-dev husky lint-staged
+npx husky init
+\end{lstlisting}
+
+\texttt{.husky/\allowbreak{}pre-commit}：
+
+\begin{lstlisting}
+npm run typecheck
+npm run test
+npx lint-staged
+\end{lstlisting}
+
+\texttt{.lintstagedrc}：
+
+\begin{lstlisting}
+{
+  "*": "prettier --ignore-unknown --write"
+}
+\end{lstlisting}
+
+\needspace{5\baselineskip}
+\section{常见陷阱}
+
+\begin{warningbox}{注意避免}
+\begin{center}
+\small
+\begin{tabular}{>{\raggedright\arraybackslash}p{0.465\textwidth}>{\raggedright\arraybackslash}p{0.465\textwidth}}
+\toprule
+\textbf{陷阱} & \textbf{对策} \\
+\midrule
+依赖 plan mode，只问一两个问题就得到一大篇计划 & 先探索，再充分 grilling，最后实现 \\
+让上下文超出 smart zone & 观察 \texttt{/\allowbreak{}context}，按阶段边界决策树处理 \\
+在阶段中途压缩 & 只在阶段边界做上下文决策 \\
+横向分层拆分任务 & 用 tracer bullets 纵向切片 \\
+计划写得像伪代码 & 只记录持久的决策 \\
+臃肿的 AGENTS.md & 保持最小，其余渐进披露 \\
+权限放得过宽 & 收窄到具体命令 \\
+放任 MEMORY.md 不管 & 定期检查 \\
+调研文档长期留在仓库 & 实现和 QA 结束后删除（git 历史中仍可找回） \\
+无人监督地在本机运行 AFK agent & 放进沙箱 \\
+模块碎片化 & Deep modules；定期运行 \texttt{/\allowbreak{}improve-codebase-architecture} \\
+\bottomrule
+\end{tabular}
+\end{center}
+\end{warningbox}
+
+\needspace{5\baselineskip}
+\section{实战示例提示词（高频）}
+
+\textbf{探索陌生代码库}
+
+\begin{itemize}
+\item \texttt{Tell me what the tech stack of this repo is and what its intended purpose is.}　\textbf{[课程第 016 节《Codebase Exploration｜Day 1 Fundamentals》]}
+\item \texttt{Explore how PPP works in this repo.}　\textbf{[课程第 017 节《Codebase Exploration》（解答）]}
+\item \texttt{Which React Router mode is this app using, and how can you tell from the codebase?}　\textbf{[课程第 016 节《Codebase Exploration｜Day 1 Fundamentals》]}
+\item \texttt{Tell me about @\allowbreak{}routes.ts and @\allowbreak{}schema.ts}　\textbf{[课程第 009 节《Prompting In The Terminal｜Getting To Know Claude Code》]}
+\item \texttt{/\allowbreak{}teach me about this codebase}　\href{https://x.com/mattpocockuk/status/2107105629706018899}{\xicon}
+\item 用 \textbf{explore} 更容易触发探索型 subagent；追问时要求 agent 给出从代码得出结论的依据。
+\end{itemize}
+
+\textbf{引导、QA 与维护}
+
+\begin{itemize}
+\item \texttt{How do we make this change fully verifiable?}　\href{https://x.com/mattpocockuk/status/2118313863917564136}{\xicon}
+\item \texttt{/\allowbreak{}wait-what questions did you have for me}　\href{https://x.com/mattpocockuk/status/2108175792945676313}{\xicon}
+\item \texttt{/\allowbreak{}retro read my last 10 coding agent sessions and find ways to make my repo easier to navigate. Find where agents take too long to find relevant information, or rely on out-of-date docs.}　\href{https://x.com/mattpocockuk/status/2105951409887949107}{\xicon}
+\item \texttt{/\allowbreak{}retro take a look at as many GitHub PR review comments as you have access to from my team. Create suggestions for updates to CODING\_STANDARDS.md (breaking into multiple files as needed).}　\href{https://x.com/mattpocockuk/status/2107077843859513769}{\xicon}
+\item \texttt{/\allowbreak{}writing-for-agents my AGENTS.md is a hot mess, propose a series of restructurings that:}
+\begin{itemize}
+\item \texttt{- Remove no-ops}
+\item \texttt{- Use progressive disclosure}
+\item \texttt{- Move instructions to CODING\_STANDARDS.md}
+\end{itemize}
+\end{itemize}
+
+\texttt{Apply your work over three subagents, each more radical than the last. Create a single PR.}　\href{https://x.com/mattpocockuk/status/2107433940638457866}{\xicon}
+
+\begin{itemize}
+\item \texttt{/\allowbreak{}codebase-design Take a look in the repo for shallow modules, applying the deletion test and look for candidates for deletion.}　\href{https://x.com/mattpocockuk/status/2105563604384915639}{\xicon}
+\item \texttt{/\allowbreak{}compact we're going to QA this area}　\textbf{[仓库]}
+\item Grilling 时描述\textbf{问题（为什么）}而不是\textbf{方案（做什么）}，例如 \texttt{Admins can't currently see an overview of the important data in the app}。\href{https://x.com/mattpocockuk/status/2119888414736859356}{\xicon}
+\end{itemize}
+
+\textbf{核心 Skill 调用}
+
+\begin{itemize}
+\item \texttt{/\allowbreak{}setup-matt-pocock-skills use JIRA as a ticket tracker}　\href{https://x.com/mattpocockuk/status/2106732712149327942}{\xicon}
+\item \texttt{/\allowbreak{}wayfinder let's turn this into a map}　\href{https://x.com/mattpocockuk/status/2108216899439894574}{\xicon}
+\item \texttt{/\allowbreak{}to-spec and /\allowbreak{}to-tickets}　\href{https://x.com/mattpocockuk/status/2109917502142644665}{\xicon}
+\item \texttt{/\allowbreak{}triage Show me anything that needs my attention}　\textbf{[仓库]}
+\item \texttt{/\allowbreak{}triage What's ready for agents to pick up?}　\textbf{[仓库]}
+\item 中大型改动先 \texttt{/\allowbreak{}grill-with-docs}，规划超出一次会话时再说 \texttt{/\allowbreak{}wayfinder let's turn this into a map}。\href{https://x.com/mattpocockuk/status/2108216899439894574}{\xicon}
+\item 更多提示词（含完整长 prompt 与出处）见详细指南第 21 章“实战示例提示词库”。
+\end{itemize}
+
+
+%% --- 正文内容结束 --- %%
+
+\end{document}

@@ -1,0 +1,58 @@
+% ---- Additions on top of the lecture-to-notes template design ----
+\usepackage{enumitem}
+\setlist{itemsep=2pt, topsep=4pt, parsep=0pt}
+\usepackage{fancyhdr}
+\usepackage[titles]{tocloft}
+\usepackage{xcolor}
+
+% Running headers and footers (the template itself defines none)
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\small\sffamily \docshorttitle}
+\fancyhead[R]{\small\sffamily \docshortkind}
+\fancyfoot[C]{\small\thepage}
+\renewcommand{\headrulewidth}{0.4pt}
+\fancypagestyle{plain}{\fancyhf{}\fancyfoot[C]{\small\thepage}\renewcommand{\headrulewidth}{0pt}}
+
+% Listings: keep the template look (single frame, left numbers, breaklines), but
+% make Unicode (CJK text inside code) safe and add break markers for long lines.
+\lstset{
+    extendedchars=true,
+    inputencoding=utf8,
+    breaklines=true,
+    postbreak=\mbox{\textcolor{gray}{$\hookrightarrow$}\space},
+    showstringspaces=false,
+    columns=fullflexible,
+    keepspaces=true,
+    xleftmargin=2.2em,
+    framexleftmargin=1.8em,
+    aboveskip=8pt, belowskip=8pt,
+}
+\IfFontExistsTF{DejaVu Sans Mono}{\setmonofont[Scale=0.92]{DejaVu Sans Mono}}{}
+
+% Box rules (template): importantbox = core concepts/rules, knowledgebox = background,
+% warningbox = pitfalls, practicebox = examples/exercises. Headings get tight spacing.
+\tcbset{before skip=8pt, after skip=8pt}
+
+\hypersetup{colorlinks=true, linkcolor=black, urlcolor=blue!60!black, citecolor=black}
+\Urlmuskip=0mu plus 1mu
+\sloppy
+
+% Diagram listings (ASCII flow charts with CJK): CJK monospace keeps alignment and
+% box-drawing glyphs; no line numbers, no breaking.
+\newfontfamily\cjkmono{Noto Sans Mono CJK SC}[Scale=0.85]
+\lstdefinestyle{diagram}{basicstyle=\cjkmono\small, numbers=none, breaklines=false, xleftmargin=1em, framexleftmargin=0.6em}
+
+% Keep headings with the content that follows them
+\usepackage{needspace}
+
+% CJK fonts with genuine bold weights (Noto CJK), replacing the Fandol fontset.
+% Body text: Noto Serif CJK SC + Noto Serif CJK SC Bold; sans (headings,
+% headers, box titles): Noto Sans CJK SC + Noto Sans CJK SC Bold.
+\setCJKmainfont{Noto Serif CJK SC}[BoldFont={Noto Serif CJK SC Bold}]
+\setCJKsansfont{Noto Sans CJK SC}[BoldFont={Noto Sans CJK SC Bold}]
+\setCJKmonofont{Noto Sans Mono CJK SC}[BoldFont={Noto Sans Mono CJK SC Bold}]
+
+% Inline X (Twitter) icon used as a clickable source link: \href{url}{\xicon}
+% A small black rounded badge with the X mark drawn as two crossing strokes.
+\newcommand{\xicon}{\XeTeXLinkBox{\tikz[baseline=-0.55ex]{\fill[black, rounded corners=1.1pt] (0,0) rectangle (1.75ex,1.75ex); \draw[white, line width=0.55pt, line cap=round] (0.46ex,0.44ex) -- (1.29ex,1.31ex); \draw[white, line width=0.55pt, line cap=round] (1.29ex,0.44ex) -- (0.46ex,1.31ex);}}}
