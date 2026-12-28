@@ -301,9 +301,10 @@ These are Chinese study notes for Matt Pocock’s AI Hero course *AI Coding for 
 | PDF | `docs/pdfs/lauren_tan_agents_masterclass_zh.pdf` |
 | Thumbnail | `docs/thumbnails/9fbe3405104e5d90.webp` |
 | Source course record | `content/courses/lauren-tan-agents-masterclass/course.json` |
+| Lecture source | `content/courses/lauren-tan-agents-masterclass/source/01_lauren_tan_agents_masterclass/lauren_tan_agents_masterclass_zh.tex` |
 | Video | https://x.com/0xMortyx/status/2133607494563893559 |
 
-This is a separate talk from Lauren Tan’s other notes already in the catalogue. The speaker is Lauren Tan (@poteto). The source is an X post by Morty (@0xMortyx) that shares her Agents Masterclass livestream on running AI agents / Grok Bots without burning credits. The cover records the publish date as 2026-12-17 and the recording length as 5 hours 24 minutes, with the effective lecture ending at 04:24:20. The catalogue stores `duration_minutes: 324` and `term: 2026`. The PDF filename is English; `_zh` marks the Chinese notes. The catalogue and course record keep the Chinese display title `高效运行 AI Agents 而不烧光额度 — Lauren Tan`.
+This is a separate talk from Lauren Tan’s other notes already in the catalogue. The speaker is Lauren Tan (@poteto). The source is an X post by Morty (@0xMortyx) that shares her Agents Masterclass livestream on running AI agents / Grok Bots without burning credits. The cover records the publish date as 2026-12-17 and the recording length as 5 hours 24 minutes, with the effective lecture ending at 04:24:20. The catalogue stores `duration_minutes: 324` and `term: 2026`. The PDF filename is English; `_zh` marks the Chinese notes. The catalogue and course record keep the Chinese display title `高效运行 AI Agents 而不烧光额度 — Lauren Tan`. The `.tex`, `cover.jpg`, and `figures/` live under `content/courses/lauren-tan-agents-masterclass/source/01_lauren_tan_agents_masterclass/`, and the lecture item in `course.json` records `"tex": "source/01_lauren_tan_agents_masterclass/lauren_tan_agents_masterclass_zh.tex"`. Recompile from that directory with `xelatex lauren_tan_agents_masterclass_zh.tex`.
 
 ## Lecture source files
 
