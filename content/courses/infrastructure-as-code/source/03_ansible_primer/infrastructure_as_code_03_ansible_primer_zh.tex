@@ -1,0 +1,566 @@
+\documentclass[a4paper]{article}
+
+\IfFileExists{ctex.sty}{
+  \usepackage[fontset=fandol]{ctex}
+}{
+  \usepackage{fontspec}
+  \XeTeXlinebreaklocale "zh"
+  \XeTeXlinebreakskip = 0pt plus 1pt
+  \IfFontExistsTF{Noto Serif CJK SC}{\setmainfont{Noto Serif CJK SC}}{}
+}
+\usepackage{amsmath, amssymb}
+\usepackage{graphicx}
+\usepackage[margin=2.5cm]{geometry}
+\emergencystretch=3em
+\usepackage[most]{tcolorbox}
+\usepackage{etoolbox}
+\usepackage{listings}
+\usepackage[hidelinks]{hyperref}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{subcaption}
+\usepackage{float}
+\usepackage{tikz}
+\usetikzlibrary{positioning}
+
+\newtcolorbox{knowledgebox}[1]{
+    enhanced, colback=blue!5!white, colframe=blue!75!black, colbacktitle=blue!75!black,
+    coltitle=white, fonttitle=\bfseries, title={#1}, attach boxed title to top left={yshift=-2mm, xshift=2mm},
+    boxrule=1pt, sharp corners}
+\newtcolorbox{importantbox}[1]{
+    enhanced, colback=yellow!10!white, colframe=yellow!80!black, colbacktitle=yellow!80!black,
+    coltitle=black, fonttitle=\bfseries, title={#1}, sharp corners}
+\newtcolorbox{warningbox}[1]{
+    enhanced, colback=red!5!white, colframe=red!75!black, colbacktitle=red!75!black,
+    coltitle=white, fonttitle=\bfseries, title={#1}, sharp corners}
+\newtcolorbox{practicebox}[1]{
+    enhanced, colback=black!3!white, colframe=black!75, colbacktitle=black!75,
+    coltitle=white, fonttitle=\bfseries, title={#1}, sharp corners}
+
+\lstset{
+    basicstyle=\ttfamily\small,
+    commentstyle=\color{green!50!black},
+    breaklines=true,
+    frame=single,
+    numbers=left,
+    numberstyle=\tiny\color{gray},
+    captionpos=b,
+    extendedchars=false,
+    columns=fullflexible,
+    keepspaces=true
+}
+
+\newcommand{\vtag}{\protect\footnotemark}
+\newcommand{\srcnote}[1]{\footnotetext{视频画面时间区间：#1。若为裁剪图，时间区间仍对应原视频画面。}}
+
+\newcommand{\notetitle}{Ansible 入门：用 Ansible 配置 Caddy 反向代理}
+\newcommand{\notesubtitle}{Infrastructure as Code 系列 第 3 部分}
+\newcommand{\noteauthors}{lecture-to-notes}
+\newcommand{\notedate}{2026 年 12 月 20 日}
+\newcommand{\videochannel}{Tailscale（主讲：Alex）}
+\newcommand{\videopublishdate}{2024-08-26}
+\newcommand{\videoduration}{36 分 20 秒}
+\newcommand{\videourl}{https://www.youtube.com/watch?v=k5Xgt31yK2U}
+\newcommand{\videocoverpath}{cover.jpg}
+
+\sloppy
+\begin{document}
+
+\begin{titlepage}
+\centering
+{\Large 课程笔记\par}
+\vspace{1.2cm}
+{\huge\bfseries \notetitle\par}
+\vspace{0.3cm}
+{\large \notesubtitle\par}
+\vspace{0.5cm}
+{\large \noteauthors\par}
+{\large \notedate\par}
+\vspace{1.0cm}
+\includegraphics[width=0.82\textwidth,height=0.40\textheight,keepaspectratio]{\videocoverpath}\par
+\vfill
+\begin{tcolorbox}[width=0.9\textwidth, colback=black!2!white, colframe=black!60, sharp corners]
+\textbf{视频作者/频道}：\videochannel\par
+\textbf{发布日期}：\videopublishdate\par
+\textbf{视频时长}：\videoduration\par
+\textbf{视频链接}：\href{\videourl}{\nolinkurl{\videourl}}
+\end{tcolorbox}
+\end{titlepage}
+
+\tableofcontents
+\newpage
+
+%% --- 正文内容开始 --- %%
+
+\section{导读：这节课要解决什么问题}
+
+本讲是 Tailscale 的 \emph{Infrastructure as Code}（基础设施即代码）系列的第三部分。前两部分分别介绍了 cloud-init 和 Terraform：cloud-init 可以用几行文本配置一台全新的虚拟机，例如创建用户、配置网络、安装软件包，但它的能力有限；Terraform 则进一步把“创建云资源”这一步自动化，本系列的例子是在 DigitalOcean 上创建一台云主机（droplet）。主讲人 Alex 指出，Terraform 擅长\textbf{创建}基础设施，却不太擅长配置虚拟机内部的细节，而这正是 Ansible 的用武之地。因此第三部分的任务是：\textbf{用 Ansible 配置前两部分用 Terraform 创建出来的那台空白虚拟机}。
+
+具体的演示目标很生活化。主讲人的家庭网络里有一台名为 FakeNAS 的机器，上面运行着媒体服务器 Jellyfin，监听 2285 端口。他希望把这个只能在局域网或 tailnet（Tailscale 组成的私有网络）内访问的服务，发布到公网上，让自己在外面也能通过自己拥有的域名访问。办法是在 DigitalOcean 上开一台云主机（VPS），用 Ansible 在上面安装并配置反向代理 Caddy：公网用户访问 \nolinkurl{jf.initechlabs.dev}，Caddy 接收请求，再通过 Tailscale 加密隧道把请求转发回家里的 FakeNAS。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_01.jpg}
+\caption{FakeNAS 上的 Jellyfin 首页，浏览器地址为 \nolinkurl{fakenas:2285}。这是本讲要经公网反向代理暴露出去的局域网服务。\vtag}
+\end{figure}
+\srcnote{07:00--07:14}
+
+\begin{importantbox}{本讲的核心问题}
+如何用 Ansible 把一台空白云主机自动配置成 Caddy 反向代理，并借助 Tailscale 在\textbf{不手工管理 SSH 密钥}的情况下，把家庭网络中的 Jellyfin 以 HTTPS 形式发布到自己的域名上？
+\end{importantbox}
+
+对第一次接触 Ansible 的读者，建议带着三个问题阅读：第一，Ansible 与普通脚本有什么不同，为什么它能反复执行而不出错？第二，一个 Ansible 项目由哪些文件组成，它们各自负责什么？第三，从创建主机到销毁主机，整条流水线是怎样串起来的？
+
+\begin{practicebox}{阅读前的准备}
+如果你几乎没有用过 Ansible，可以先记住三个词：\textbf{清单}回答“配置哪些机器”，\textbf{任务}回答“在机器上做什么”，\textbf{幂等}回答“重复执行会不会出问题”。后文的每个文件都能归入这三类问题之一。
+\end{practicebox}
+
+\subsection{本章小结}
+本讲承接 cloud-init 与 Terraform，用 Ansible 完成“配置机器内部”的工作；演示目标是把 FakeNAS 上 2285 端口的 Jellyfin 经云端 Caddy 反向代理发布到公网域名。下一节先建立对 Ansible 本身的基本认识。
+
+\section{Ansible 是什么}
+
+\subsection{用 YAML 描述期望状态}
+主讲人说，Ansible 是他大学时期最早学习的 DevOps 技术之一，至今仍是基础设施工程师日常工作中最基础的工具之一，也是这个领域里最容易上手的技术之一，因为它用简单的 YAML 语法描述自己要做的事情。YAML 是一种以缩进表示层级的纯文本配置格式，人读起来比较直观。
+
+在“基础设施即代码”的思路下，人们希望用声明式的方式描述系统：写清楚“系统应该是什么样”，而不是逐条写“先做这一步、再做那一步”的操作指令。Ansible 允许我们定义一系列按特定顺序执行的\textbf{任务}（task），把这些任务组织成 \textbf{playbook}（可以理解为“剧本”），然后对远程系统执行 playbook，使远程系统达到我们期望的状态。Ansible 也可以在本机上运行，主讲人提到很多人正是通过在本机上练习来入门的。
+
+从最简单的角度看，Ansible 就是一种配置系统的方式：它读取 YAML 文件中的变量和任务作为输入，收集远程系统的一批\textbf{事实}（facts，即关于这台机器的实际信息，例如操作系统、已安装的软件等），然后确保“期望状态”和“实际状态”之间不存在差异。
+
+\subsection{推送模型与 SSH 连接}
+Ansible 通过 SSH 连接远程系统，采用所谓的\textbf{推送模型}（push model）：由运行 Ansible 的控制端主动把配置推送到远程主机。这与 Puppet 等工具的\textbf{拉取模型}（pull model）相反——拉取模型在远程主机上运行一个代理程序，由代理定期“回家”询问是否有配置变更。
+
+推送模型的实际含义是：控制端必须能够通过 SSH 连接到要配置的远程系统。这正是 Tailscale 发挥作用的地方。在系列前两部分中，远程系统已经通过 cloud-init 加入了 tailnet，从而省去了创建引导用 SSH 密钥、临时引导用户等一系列准备工作。只要机器在 tailnet 中，Tailscale 就能把你的身份提供给远程系统的 SSH 服务，验证“确实是你”并放行。由于 Ansible 通过 SSH 连接，只要使用 Tailscale 的节点名称来连接，就再也不必操心 SSH 密钥。主讲人在演示环节会实际展示这一点。
+
+\begin{knowledgebox}{推送模型与拉取模型}
+\textbf{推送模型}（Ansible）：控制端主动连接目标机器并推送配置，目标机器上不需要常驻代理，但控制端必须能连到目标。\textbf{拉取模型}（Puppet）：目标机器上的代理主动向服务器请求配置。对初学者而言，Ansible 的门槛更低，因为它只依赖 SSH 这一已有通道。
+\end{knowledgebox}
+
+\subsection{模块：不写 Python 也能控制系统}
+Ansible 是用 Python 编写的，但使用它并不需要懂 Python。真正需要掌握的是 Ansible 的\textbf{模块}（module）系统。模块是 Ansible 预先写好的功能单元，每个模块负责一类操作。视频中展示了模块列表，主讲人举例：\nolinkurl{lineinfile} 可以修改文件中的某一两处字符或某个值；文件复制模块可以把文件复制到远程主机；此外还有软件包模块、用户模块等。模块不仅面向 Linux 系统，也覆盖网络设备等其他对象。刚开始看到如此多的模块可能令人不知所措，但实际入门只需要用到其中少数几个。
+
+主讲人特别提到，他发现 Ansible 最有用的地方是借助 \textbf{Jinja 模板语言}管理配置文件。当然，不同的人用法不同：有人只用 Ansible 安装 cloud-init 阶段没有装的软件包、创建一些用户，也有人用它让虚拟机满足组织内部的某项策略。
+
+\subsection{幂等性：比 bash 脚本更“聪明”}
+主讲人把 Ansible 比作“一个很聪明的 bash 脚本”：它按顺序执行一批任务。区分 Ansible 与普通 bash 脚本的关键概念是\textbf{幂等性}（idempotency）。在视频的解释中，幂等意味着 Ansible 能够感知目标主机的当前状态：从笔记本上运行一个 playbook（按特定顺序排列的一系列任务）去配置某台远程主机时，Ansible 会先收集远程主机的事实与信息，再决定某个任务是否需要执行。例如它不会把同一个软件包重复安装 20 次；如果系统已经装了 git，它就知道不需要再装一次。
+
+另一方面，每个模块都有可以在运行时传入的配置参数，用来控制行为。比如既可以只确认某个软件“存在”，也可以要求安装“最新版本”。
+
+\begin{importantbox}{幂等性的含义}
+同一个 playbook 执行一次和执行多次，最终得到的系统状态应当一致。Ansible 通过收集目标主机的事实来判断每个任务是否真的需要改变什么；没有变化时，任务报告 \nolinkurl{ok}，发生改变时报告 \nolinkurl{changed}。这使 playbook 可以安全地反复运行。
+\end{importantbox}
+
+\subsection{YAML 与模块参数}
+Ansible 使用 YAML 进行配置。主讲人开玩笑说，他不想称 YAML 为编程语言，因为这会惹恼一些人，但到了 Kubernetes 等领域，YAML 实际上已经承担了类似编程语言的角色。在 Ansible 中，我们用 YAML 指定要运行的模块及其参数，底层由 Ansible 执行的 Python 代码对使用者是不可见的。除非要编写自定义过滤器（超出本讲范围），否则永远不需要写 Python，只需要写按特定顺序对远程主机执行任务的 YAML playbook。
+
+\subsection{本章小结}
+Ansible 用 YAML 描述期望状态，通过 SSH 以推送模型连接远程主机，借助模块完成具体操作，并以幂等的方式反复执行而不产生副作用。结合 Tailscale，SSH 连接甚至可以不依赖手工分发的密钥。下一节看本讲要搭建的具体架构。
+
+\section{演示目标与整体架构}
+
+\subsection{为什么不用 Tailscale Funnel 或 Cloudflare Tunnels}
+FakeNAS 上的 Jellyfin 运行在 2285 端口。主讲人考虑过用 Tailscale Funnel 把它暴露到公网，但认为这对视频流媒体来说不是好主意，原因涉及服务质量方面的问题。Cloudflare Tunnels 也类似，他提到 Cloudflare 的服务条款中似乎有一条明确说明不要通过它传输视频流，因为那不是它的设计用途。因此，如果要配置一个用于视频流的入口，更好的办法是开一台 VPS。
+
+\subsection{反向代理与 Tailscale 隧道}
+于是本讲的方案是：用前两部分的 Terraform 和 cloud-init 代码在 DigitalOcean 上创建一台 VPS，再用 Ansible 在上面配置反向代理 Caddy。\textbf{反向代理}的作用是：它位于公网上，等待有人访问某个网址（视频中举例为 \nolinkurl{jellyfin.something.com}），然后把请求通过 Tailscale 加密隧道安全地转发回局域网中的服务器。
+
+主讲人强调这个思路的推论：一台 VPS 可以反向代理 tailnet 上位于世界任何地方的任意节点和任意服务。一旦理解了这一点，就会发现它非常强大。
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[node distance=1.2cm, every node/.style={font=\small},
+  box/.style={draw, rounded corners, align=center, minimum height=1.1cm, minimum width=2.6cm}]
+  \node[box] (u) {公网用户\\浏览器};
+  \node[box, right=3.2cm of u] (c) {DigitalOcean VPS\\Caddy 反向代理\\（tailnet 节点）};
+  \node[box, right=3.2cm of c] (n) {FakeNAS\\Jellyfin :2285\\（家庭局域网）};
+  \draw[->, thick] (u) -- node[above]{HTTPS} node[below]{\nolinkurl{jf.initechlabs.dev}} (c);
+  \draw[->, thick, dashed] (c) -- node[above]{Tailscale} node[below]{加密隧道} (n);
+\end{tikzpicture}
+\caption{笔记根据视频讲解整理的访问路径示意：公网请求先到达云端 Caddy，再经 Tailscale 转发到家庭网络中的 Jellyfin。}
+\end{figure}
+
+\begin{table}[H]
+\centering
+\caption{本讲涉及的工具及其分工}
+\small
+\begin{tabular}{@{}>{\raggedright\arraybackslash}p{3.0cm}>{\raggedright\arraybackslash}p{5.2cm}>{\raggedright\arraybackslash}p{6.2cm}@{}}
+\toprule
+\textbf{工具} & \textbf{负责的事情} & \textbf{在本讲中的角色} \\
+\midrule
+Terraform & 创建和销毁云资源 & 在 DigitalOcean 上创建、销毁 VPS \\
+cloud-init & 首次启动时初始化空白虚拟机 & 创建用户、把新主机加入 tailnet \\
+Ansible & 配置机器内部的软件与文件 & 安装 Caddy、写入配置、启动服务 \\
+Tailscale & 组成私有加密网络并提供身份认证 & 让 Caddy 能访问家里的服务，并让 Ansible 免密钥 SSH \\
+Caddy & 反向代理与自动 TLS 证书 & 对外提供 HTTPS，转发到 Jellyfin \\
+Cloudflare & 域名 DNS 与 DNS 验证 & 添加 A 记录，配合 DNS 挑战签发证书 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{本章小结}
+为了把视频流服务发布到公网，本讲选择自建 VPS 加 Caddy 反向代理，而不是 Funnel 或 Cloudflare Tunnels；Caddy 与家里的 Jellyfin 之间通过 Tailscale 隧道通信。下一节进入 Ansible 项目本身，看它由哪些文件组成。
+
+\section{认识 Ansible 项目的组成文件}
+
+主讲人在 VS Code 中打开代码目录，说明会为新手逐步讲解每个文件。
+
+\subsection{ansible.cfg：项目级配置}
+首先是 Ansible 配置文件 \nolinkurl{ansible.cfg}。主讲人对新手说不必过于担心它，它主要配置一些 Ansible 自身的行为：主机清单文件在哪里、加密用的 vault 密码文件在哪里，以及从哪里引入第三方角色。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_02.jpg}
+\caption{\nolinkurl{ansible.cfg} 的内容：\nolinkurl{[defaults]} 中设置了 \nolinkurl{host\_key\_checking = False}、\nolinkurl{roles\_path}、\nolinkurl{inventory} 与 \nolinkurl{vault\_password\_file}，下方还有 \nolinkurl{[privilege\_escalation]} 与 \nolinkurl{[ssh\_connection]} 两段。\vtag}
+\end{figure}
+\srcnote{09:00--09:14}
+
+从画面中可以看到几个关键设置。\nolinkurl{roles\_path} 指向 \nolinkurl{./galaxy\_roles} 等目录，决定第三方角色下载后存放的位置；\nolinkurl{inventory = ./hosts.ini} 指定主机清单文件；\nolinkurl{vault\_password\_file = ./.vault-password} 指定解密加密文件时使用的密码文件；\nolinkurl{host\_key\_checking = False} 表示连接新主机时不交互式确认 SSH 主机指纹，这对自动化运行很方便。
+
+\subsection{任务、角色与 playbook 的层级}
+主讲人回顾：Ansible 是一批按特定顺序执行的任务，而这批任务的组合叫做\textbf{角色}（role）。设想要配置一台 Web 服务器，你希望它拥有一组特定的软件包、一组特定的用户，以及在本例中一套特定的反向代理配置，就可以给它一个角色，把服务器配置成承担这一“角色”。多个角色又可以组合在一起，这种组合叫做 \textbf{playbook}。主讲人也承认这种命名有点绕：多个任务组成角色，多个角色组成 playbook，playbook 按特定顺序执行。
+
+本讲要运行的 playbook 是 \nolinkurl{run.yaml}，其中目前只有一个角色。它针对的主机是 \nolinkurl{nyc1-terraform-caddy}，另外还有一个位于 \nolinkurl{vars/secrets.yaml} 的秘密文件。
+
+\subsection{requirements.yaml：声明第三方角色}
+这个角色在 \nolinkurl{requirements.yaml} 中声明。Ansible 有一个类似 Docker Hub 的机制，可以引入第三方角色和仓库。这里指定要从 Git 仓库 \nolinkurl{ironicbadger/ansible-role-caddy} 获取角色，并让它在 playbook 中以 \nolinkurl{ironicbadger.caddy} 的名字出现。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_03.jpg}
+\caption{\nolinkurl{requirements.yaml}：\nolinkurl{roles} 列表中的一项给出 \nolinkurl{src}（GitHub 仓库地址）和 \nolinkurl{name: ironicbadger.caddy}。\vtag}
+\end{figure}
+\srcnote{09:45--09:59}
+
+\begin{lstlisting}[caption={requirements.yaml（据视频画面整理）}]
+roles:
+  - src: https://github.com/ironicbadger/ansible-role-caddy.git
+    name: ironicbadger.caddy
+\end{lstlisting}
+
+\subsection{justfile：给长命令起短名字}
+要安装这个角色，需要执行 \nolinkurl{ansible-galaxy} 的安装命令。主讲人使用一个名为 \nolinkurl{just} 的命令运行工具来组织命令，它类似于基础设施岗位上常见的 Makefile 或脚本。这些命令本身与 Ansible 无关，但能帮助整理需要运行的命令，因为命令有时会变得很长，还要记住标签、主机等参数。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_04.jpg}
+\caption{\nolinkurl{justfile} 中的快捷命令：\nolinkurl{apply}、\nolinkurl{destroy} 调用 Terraform，\nolinkurl{run} 调用 \nolinkurl{ansible-playbook -b}，\nolinkurl{reqs} 调用 \nolinkurl{ansible-galaxy install}，\nolinkurl{vault} 调用 \nolinkurl{ansible-vault}。\vtag}
+\end{figure}
+\srcnote{10:30--10:44}
+
+画面中，\nolinkurl{reqs} 对应 \nolinkurl{cd ansible \&\& ansible-galaxy install -r requirements.yaml \{FORCE\}}；\nolinkurl{run} 对应 \nolinkurl{ansible-playbook -b run.yaml --limit \{\{HOST\}\}}；\nolinkurl{vault} 则用 \nolinkurl{EDITOR} 环境变量把密码文件传给 \nolinkurl{ansible-vault}。\nolinkurl{reqs} 是主讲人为 requirements 起的简写。
+
+\subsection{安装角色并确认存放位置}
+在终端输入 \nolinkurl{just reqs} 后，Ansible 会到 GitHub 拉取该角色的最新版本，并安装到 \nolinkurl{galaxy\_roles} 目录。这个位置由 \nolinkurl{ansible.cfg} 中的 \nolinkurl{roles\_path} 决定；终端中 \nolinkurl{pwd} 显示当前目录是 \nolinkurl{02-cloud-init-do-terraform}，安装完成后该目录下出现了 \nolinkurl{galaxy\_roles}，其中就是 \nolinkurl{ironicbadger.caddy} 角色。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_05.jpg}
+\caption{执行 \nolinkurl{just reqs} 后的结果：终端显示角色已安装到 \nolinkurl{galaxy\_roles/ironicbadger.caddy}，左侧文件树中出现了 \nolinkurl{galaxy\_roles}、\nolinkurl{group\_vars}、\nolinkurl{vars} 等目录。\vtag}
+\end{figure}
+\srcnote{11:15--11:29}
+
+\subsection{本章小结}
+一个 Ansible 项目通常由配置文件（\nolinkurl{ansible.cfg}）、主机清单（\nolinkurl{hosts.ini}）、playbook（\nolinkurl{run.yaml}）、变量与秘密文件，以及角色组成。第三方角色通过 \nolinkurl{requirements.yaml} 声明、用 \nolinkurl{ansible-galaxy} 安装。下一节打开下载下来的 Caddy 角色，看看它内部是怎样工作的。
+
+\section{解剖 Caddy 角色：任务、条件与模板}
+
+\subsection{从 main.yaml 读起}
+主讲人提醒，角色就是一组任务。要理解一个第三方角色在做什么，除了先看 README 之外，\nolinkurl{main.yaml} 几乎总是应该最先查看的文件。
+
+在 \nolinkurl{tasks/main.yaml} 中，角色做的第一件事是检查 caddy 二进制文件是否存在。这个检查的结果通过 \nolinkurl{register} 保存为一个事实，Ansible 随后据此决定是否执行下一整组任务。通过 \nolinkurl{include\_tasks}，可以有条件地引入另一个任务文件，效果相当于 if-then-else 语句：当检查结果为假时安装 caddy，为真时就不安装。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_06.jpg}
+\caption{角色入口 \nolinkurl{tasks/main.yaml}：\nolinkurl{stat} 检查 \nolinkurl{caddy\_binary\_path}，结果注册为 \nolinkurl{caddy\_installed}；\nolinkurl{include\_tasks: install.yaml} 带有 \nolinkurl{when: caddy\_installed == false}；最后无条件引入 \nolinkurl{configure.yaml}。\vtag}
+\end{figure}
+\srcnote{12:15--12:29}
+
+\begin{lstlisting}[caption={tasks/main.yaml 的关键结构（据视频画面整理）}]
+- name: is caddy binary present
+  stat:
+    path: "{{ caddy_binary_path }}"
+  register: caddy_installed
+
+- name: install caddy
+  include_tasks:
+    file: install.yaml
+  when: caddy_installed == false
+
+- name: configure caddy
+  include_tasks:
+    file: configure.yaml
+\end{lstlisting}
+
+注意画面中条件写的是 \texttt{when: caddy\_installed == false}，而任务名 \texttt{is caddy binary present} 注册的变量名叫 \texttt{caddy\_installed}：这里变量名容易让人误以为它表示“已经安装”，实际判断依据是角色对 \texttt{stat} 结果的记录方式。阅读第三方角色时，应以角色实际的变量定义和后续任务为准；本节关注的重点是\textbf{用检查结果控制后续任务是否执行}这一机制。它体现了幂等的思路：如果 Caddy 已经存在，就不必再执行安装步骤。
+
+\subsection{任务的基本结构}
+打开 \nolinkurl{install.yaml}，可以看到要做的事情：下载最新版 Caddy、添加用户、添加用户组、确保安装 systemd 服务，然后调用 systemd 模块。主讲人为第一次看到 playbook 的观众解释了 Ansible 任务的通用结构：使用 YAML，每个任务块以一个短横线 \nolinkurl{-} 开头；好的做法是给每个任务起一个 \nolinkurl{name}，然后写出要调用的模块，例如这里的 \nolinkurl{get\_url} 模块。若想了解某个模块的用法，可以在搜索引擎中搜索“Ansible + 模块名”，官方网站上有该模块的说明和示例。
+
+主讲人还提到代码里看起来像“小笔误”的写法，其实与 Ansible 几年前引入的 \textbf{collections}（集合）概念有关，这属于另一个话题；本讲使用的是 Ansible 内置的 \nolinkurl{get\_url} 模块来获取 Caddy 二进制文件。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_07.jpg}
+\caption{\nolinkurl{tasks/install.yaml}：\nolinkurl{get\_url} 下载最新版本，\nolinkurl{group} 与 \nolinkurl{user} 模块创建 caddy 组与用户，\nolinkurl{template} 模块安装 systemd 服务文件。\vtag}
+\end{figure}
+\srcnote{13:45--13:59}
+
+\subsection{变量从哪里来}
+\nolinkurl{get\_url} 任务的参数中有两个被替换的变量。其一是 Caddy 的 amd64 Linux 二进制下载地址，Caddy 项目在这里发布了兼容 Cloudflare 的版本。主讲人解释，如果要让 Caddy 配合其他 DNS 服务商（如 DuckDNS、Porkbun、Namecheap 等）工作，就需要下载针对相应 DNS 服务商的特定版本，DNS 挑战才能正常完成并取得 TLS 证书；本讲全部使用 Cloudflare。在角色的 \nolinkurl{defaults} 目录中可以看到，这个下载地址包含了 Caddy 的 DNS Cloudflare 插件。其二是 \nolinkurl{caddy\_binary\_path}，即二进制文件的安装目标位置；安装后文件会被设为可执行，属主和属组都是 root。随后文件依次创建用户组、创建用户、创建 systemd 服务。
+
+从画面中还可以看到，安装 systemd 服务文件的任务把目标文件权限设为 \texttt{0644}，即属主可读写、其他人只读，这是系统服务单元文件常见的权限设置。
+
+\subsection{template 模块与 Jinja2}
+安装 systemd 服务这一步特别有意思，因为它用到了前面提到的 Jinja 模板。任务调用 \nolinkurl{template} 模块，把 \nolinkurl{templates} 目录中的 \nolinkurl{caddy.service.j2} 文件渲染后安装到 \nolinkurl{/etc/systemd/system/caddy.service}。模板文件中含有变量，渲染时会被实际值替换。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_08.jpg}
+\caption{左侧为 \nolinkurl{install.yaml}，右侧为 \nolinkurl{caddy.service.j2}。任务文件中的变量写成带引号的形式，如 \nolinkurl{"\{\{ caddy\_group \}\}"}，而模板文件中的 \nolinkurl{\{\{ caddy\_user \}\}}、\nolinkurl{\{\{ caddy\_group \}\}} 没有引号。\vtag}
+\end{figure}
+\srcnote{16:45--16:59}
+
+\begin{warningbox}{任务文件与模板文件中的引号差异}
+主讲人认为这是 Ansible 中最容易让人困惑的地方之一：在任务文件中，要让变量被 Ansible 替换，需要使用引号和双花括号；而在 \nolinkurl{.j2} 模板文件中则没有引号。他的解释是，这与 Jinja2 使用的解释器和 Ansible 的 Python 解释器不同有关，本质上是字符串引号的问题。并排对比可以看到，任务文件里的 \nolinkurl{caddy} 用户名带引号，而模板文件里不带。这不是错误，本来就应该如此。
+\end{warningbox}
+
+模板中的 \nolinkurl{ExecStart} 和 \nolinkurl{ExecReload} 指向前面任务安装 Caddy 二进制文件的路径。到这里，Caddy 二进制和 systemd 服务都已安装，但此时还没有配置文件，下一步就是安装配置。
+
+\subsection{用变量生成 Caddyfile}
+回到 \nolinkurl{main.yaml}，可以看到多个按顺序执行的任务，最后一个是配置。\nolinkurl{configure.yaml} 的第一个任务确保配置文件的目标目录存在，即 \nolinkurl{defaults} 中定义的 Caddyfile 路径，这里是 \nolinkurl{/etc/caddy}。随后写入 Caddyfile。主讲人说，如果你和我一样是 Jinja 爱好者，会喜欢这一点：模板里可以写循环、for 循环，可以遍历文件，还可以使用各种 if 和 for 结构。
+
+模板需要一批变量，这些变量放在 \nolinkurl{group\_vars} 目录中。在 YAML 的术语中，这里的 \nolinkurl{caddy\_endpoints} 是一个“字典的列表”，每个字典条目以短横线开头。每个端点包含友好名称（friendly name）、完全限定域名（FQDN）、上游地址（upstream）、是否跳过 TLS 校验等信息。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_09.jpg}
+\caption{\nolinkurl{group\_vars/caddy.yaml}：\nolinkurl{caddy\_tls\_providers} 定义 \nolinkurl{cloudflare} 提供商、\nolinkurl{dns} 挑战类型和引用的 API 令牌；\nolinkurl{caddy\_endpoints} 定义 \nolinkurl{friendly\_name: jf}、\nolinkurl{fqdn: jf.initechlabs.dev}、\nolinkurl{upstream: "fakenas:2285"}、\nolinkurl{tls\_provider: cloudflare}。\vtag}
+\end{figure}
+\srcnote{18:30--18:44}
+
+\begin{lstlisting}[caption={group\_vars/caddy.yaml（据视频画面整理）}]
+caddy_tls_providers:
+  - provider: cloudflare
+    challenge_type: dns
+    provider_api_token: "{{ cloudflare_api_token }}"
+    resolver_ip: 1.1.1.1
+
+caddy_endpoints:
+  - friendly_name: jf
+    fqdn: jf.initechlabs.dev
+    upstream: "fakenas:2285"
+    tls_insecure: false
+    tls_provider: cloudflare
+\end{lstlisting}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_10.jpg}
+\caption{左侧 \nolinkurl{Caddyfile.j2} 与右侧 \nolinkurl{group\_vars} 变量并排：模板先判断 \nolinkurl{caddy\_tls\_providers} 是否已定义，再用 \nolinkurl{\{\% for item in caddy\_providers \%\}} 逐项生成 TLS 提供商配置，之后遍历端点生成反向代理配置。\vtag}
+\end{figure}
+\srcnote{19:00--19:14}
+
+模板的逻辑是：如果 \nolinkurl{caddy\_tls\_providers} 已定义，就对这个字典列表中的每一项进行遍历。因此这里可以放多个提供商。主讲人说明，按该角色目前的配置，Caddy 暂时只支持 Cloudflare，其他提供商留给读者自行扩展。遍历时 \nolinkurl{item.provider} 取到的值就是 \nolinkurl{cloudflare}，模板据此输出 Caddy 期望的、用于 DNS 挑战的配置格式。要完成 DNS 挑战，需要提供一些信息，其中包括一个 API 令牌。
+
+\subsection{本章小结}
+角色内部通过 \nolinkurl{stat} 检查加 \nolinkurl{when} 条件实现“已安装则跳过”，通过 \nolinkurl{get\_url}、\nolinkurl{group}、\nolinkurl{user}、\nolinkurl{template} 等模块完成安装，再由 \nolinkurl{group\_vars} 中的变量驱动 Jinja2 模板生成 Caddyfile。下一节处理模板中用到的 API 令牌：如何既让它可用，又不让它以明文进入版本控制。
+
+\section{用 Ansible Vault 保护秘密}
+
+\subsection{playbook 如何引入秘密文件}
+主讲人说，这是他最喜欢这种方法的原因所在：他多年来一直用这种方式管理 Docker Compose 文件，大约已经有六七年。他认为这是把明文秘密变得相对安全、从而能够提交到版本控制的最巧妙实现。Cloudflare API 令牌在磁盘上以加密形式保存。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_11.jpg}
+\caption{playbook \nolinkurl{run.yaml}：\nolinkurl{hosts: nyc1-terraform-caddy}，\nolinkurl{vars\_files} 引入 \nolinkurl{vars/secrets.yaml}，\nolinkurl{roles} 中列出 \nolinkurl{ironicbadger.caddy}。\vtag}
+\end{figure}
+\srcnote{20:30--20:44}
+
+\begin{lstlisting}[caption={run.yaml（据视频画面整理）}]
+- hosts: nyc1-terraform-caddy
+  vars_files:
+    - 'vars/secrets.yaml'
+  roles:
+    - ironicbadger.caddy
+\end{lstlisting}
+
+\nolinkurl{vars\_files} 表示在运行时加载秘密文件，其中定义的 \nolinkurl{cloudflare\_api\_token} 就可以被 \nolinkurl{group\_vars} 和模板引用。
+
+\subsection{加密前的明文}
+打开 \nolinkurl{vars/secrets.yaml}，可以看到 Cloudflare API 令牌的值。画面中一度出现两个令牌，主讲人解释其中一个应该是之前测试留下的，实际只需要一个。这个令牌是他在 Cloudflare 控制台生成的。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_12.jpg}
+\caption{加密前的 \nolinkurl{vars/secrets.yaml}：\nolinkurl{cloudflare\_api\_token} 以明文保存。笔记已将令牌值模糊处理。\vtag}
+\end{figure}
+\srcnote{20:45--20:59}
+
+\subsection{生成 Cloudflare API 令牌}
+主讲人顺带演示了令牌的来源：登录 Cloudflare 控制台，确认域名已激活并注册，然后进入右上角的个人资料（My Profile），点击 API Tokens。在令牌摘要中要确认启用了两项权限：\textbf{Zone Read} 和 \textbf{DNS Edit}。他随后滚动（roll）了这个令牌以获得一个新的值，粘贴进文件即可。
+
+\subsection{加密与解密}
+\nolinkurl{justfile} 中有一个 \nolinkurl{vault} 选项。执行 \nolinkurl{just vault encrypt} 会调用 Ansible Vault 的加密工具加密这个文件，所用的密码来自 \nolinkurl{ansible.cfg} 中配置的 \nolinkurl{vault\_password\_file}，即 \nolinkurl{.vault-password}。主讲人调侃这个密码“非常安全”，并说这样做的意义在于不必在命令行中手工输入密码，而是自动完成；当要把 Ansible 用于 CI 环境时，这个细节非常重要。
+
+执行加密后，他又执行解密，文件恢复明文，然后再加密一次。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_13.jpg}
+\caption{加密后的 \nolinkurl{secrets.yaml}：文件以 \nolinkurl{\$ANSIBLE\_VAULT;1.1;AES256} 开头，后面是十六进制密文；终端中依次记录了 \nolinkurl{just vault encrypt} 与 \nolinkurl{just vault decrypt}。\vtag}
+\end{figure}
+\srcnote{22:30--22:44}
+
+\begin{warningbox}{Vault 保护的边界}
+主讲人说，加密后的文件可以安全地提交到版本控制，但“相对安全”是有限度的：秘密最终仍会以明文形式出现在远程主机的磁盘上。Vault 保证的是秘密不会以明文形式出现在公开互联网上的源码仓库中。此外，密码文件本身也必须妥善保管，演示中使用的密码很弱，只适合演示。
+\end{warningbox}
+
+加密后的令牌会通过 Ansible 的 Jinja2 模板引擎替换进 Caddyfile。回到配置任务，模板前半部分已经配置好了 TLS 提供商，它告诉 Caddy 如何与 Cloudflare 通信，完成获取 TLS 证书所需的 DNS 挑战；最后一部分是 \nolinkurl{caddy\_endpoints}，它遍历 \nolinkurl{group\_vars} 中定义的字典列表。这个角色目前只配置了一个主机，但可以很容易地配置 2、3、4、20 甚至 1000 个不同的主机，由这台实例反向代理，只需再添加三四行配置。
+
+全部完成后，只需对远程主机运行一条命令，Caddyfile 就会被配置好，Caddy 与 systemd 服务也会启动。在这个过程中，Caddy 会自动处理 TLS，为自定义域名获取 Let's Encrypt 证书。这里不依赖 \nolinkurl{ts.net} 域名，也不依赖 Cloudflare Tunnels 或其他代理方式，而是由 Caddy 反向代理通过 Tailscale（几乎肯定是直连）连接回家里的 Jellyfin。
+
+\subsection{本章小结}
+秘密文件通过 \nolinkurl{vars\_files} 在运行时加载；Ansible Vault 用密码文件中的密码把它加密成可提交的密文，同时要注意秘密在远程主机上仍是明文。下一节进入实时演示，从创建云主机开始。
+
+\section{实时演示：从创建主机到成功访问}
+
+\subsection{用 Terraform 创建云主机}
+主讲人决定实时完成演示。第一步是用 \nolinkurl{justfile} 创建 Terraform 资源，即一台 DigitalOcean droplet。画面中可以看到虚拟机正在创建。
+
+\subsection{在 Cloudflare 添加 DNS 记录}
+主机创建完成并获得公网 IP 地址后，需要在 Cloudflare 中创建 DNS 记录，这样公网上的用户才能解析到反向代理。主讲人提醒，这在某种意义上确实是把局域网暴露到了互联网，只是并非直接暴露：请求到达反向代理之后的部分都通过 Tailscale 传输。但由于这个域名可以被互联网上的任何人访问，他建议设置防火墙规则，屏蔽一些你不在的国家或地区。
+
+他在 Cloudflare 的 DNS 页面为 \nolinkurl{initechlabs.dev} 添加了一条简单的 A 记录，名称设为 \nolinkurl{jf}（代表 Jellyfin），值填 DigitalOcean droplet 的 IPv4 地址，并取消勾选代理状态（橙色云朵），因为他不希望 Cloudflare 代理视频流量，然后保存。DNS 这一步可能是传播耗时最长的环节。
+
+\subsection{确认主机已加入 tailnet，并用 Tailscale SSH 登录}
+在等待 DNS 传播期间，主讲人检查虚拟机是否已正确加入 tailnet。打开 Tailscale 的 Machines 页面，可以看到 \nolinkurl{nyc1-terraform-caddy} 已经出现在 tailnet 中。他点击 SSH 按钮（因为他同时启用了 SSH），把用户名改为 \nolinkurl{zaphod}，浏览器中随即打开一个新的 SSH 会话——有时并不需要使用终端。通过 Tailscale SSH 连接虚拟机控制台后，背景中还能看到这个 SSH 控制台本身是临时的（ephemeral），断开后会自动从 tailnet 中移除。这证明 Tailscale SSH 工作正常，虚拟机已经稳定运行了两分钟。
+
+\subsection{主机清单 hosts.ini}
+运行 Ansible 之前，主讲人补讲了之前没有介绍的主机清单文件（hosts file）。第一行 \nolinkurl{[caddy]} 是主机分组。一个组里可以有多台主机，也可以有 \nolinkurl{[webservers]}、\nolinkurl{[database]} 等不同的组。分组的意义在于，可以使用 \nolinkurl{group\_vars} 把特定变量应用到该组内的所有主机。主讲人说自己几年前在主机清单上遇到过一些奇怪的问题，记不清细节了，此后他总是使用 group vars，并且可能在一个组里只放一台主机，这样对他来说能正常工作；具体怎么选取决于个人。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_14.jpg}
+\caption{\nolinkurl{hosts.ini}：组 \nolinkurl{[caddy]} 下列出主机 \nolinkurl{nyc1-terraform-caddy}，并设置 \nolinkurl{ansible\_ssh\_user=zaphod}。\vtag}
+\end{figure}
+\srcnote{29:15--29:29}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_15.jpg}
+\caption{Tailscale 管理后台的 Machines 页面：新建的 \nolinkurl{nyc1-terraform-caddy} 已加入 tailnet，并带有 \emph{ephemeral} 与 \emph{SSH} 标记；列表中还可见 \nolinkurl{fakenas}、\nolinkurl{mbp-baldrick} 等节点。\vtag}
+\end{figure}
+\srcnote{29:30--29:44}
+
+接着要看连接时使用的主机名或 IP 地址。这里的 \nolinkurl{nyc1-terraform-caddy} 是 Tailscale 为这台主机分配的 DNS 主机名。如果愿意，也可以换成 tailnet 的完全限定域名，但直接用节点名就能正常工作。这个位置也可以填写服务器的公网 IP 地址——前提是已经手工安装了 SSH 密钥。但这里没有这样做，主讲人没有为 \nolinkurl{zaphod} 用户安装任何 SSH 密钥，而是完全依赖 tailnet：仅仅因为控制端在自己的 tailnet 中，远程节点就通过认证确认“这确实是 Alex”，并允许他以 \nolinkurl{zaphod} 用户 SSH 登录。因此，要让 Tailscale SSH 以及整套流程正常工作，清单中的这个名称\textbf{必须与 Tailscale 管理后台中的名称一致}。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_16.jpg}
+\caption{实际使用的 \nolinkurl{hosts.ini} 与 Terraform 输出：清单中 \nolinkurl{[caddy]} 组只有一台主机，终端显示 \nolinkurl{Apply complete! Resources: 1 added, 0 changed, 0 destroyed}。\vtag}
+\end{figure}
+\srcnote{29:45--29:59}
+
+\begin{lstlisting}[caption={hosts.ini（据视频画面整理）}]
+[caddy]
+nyc1-terraform-caddy ansible_ssh_user=zaphod
+\end{lstlisting}
+
+\subsection{运行 playbook}
+确认 Terraform 已成功完成、机器已在 tailnet 上并支持 Tailscale SSH 之后，主讲人执行 \nolinkurl{just run caddy}。此前已经执行过 \nolinkurl{just reqs} 来安装前置的 Caddy 角色。此时完全限定域名 \nolinkurl{jf.initechlabs.dev} 将代理到上游地址 \nolinkurl{fakenas:2285}。\nolinkurl{just run} 是 \nolinkurl{ansible-playbook -b} 的简写，\nolinkurl{-b} 表示 become，即以 root 身份提权执行；随后运行 \nolinkurl{run.yaml}，并用 \nolinkurl{--limit} 限定到特定主机，这里是 \nolinkurl{caddy}。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_17.jpg}
+\caption{\nolinkurl{just run caddy} 的输出：先是 \nolinkurl{PLAY [nyc1-terraform-caddy]}，然后依次出现 \nolinkurl{Gathering Facts}、\nolinkurl{is caddy binary present}、\nolinkurl{install caddy}、\nolinkurl{download latest release}、\nolinkurl{add caddy group}、\nolinkurl{Add the caddy user}、\nolinkurl{install caddy systemd service}、\nolinkurl{restart caddy service} 等任务，状态为 \nolinkurl{ok} 或 \nolinkurl{changed}。\vtag}
+\end{figure}
+\srcnote{30:30--30:44}
+
+主讲人说，第一次看到 Ansible 的输出时，满屏的星号可能让人有些不知所措，但仔细看就会发现，它只是在运行我们此前在代码中逐一查看过的内容：先执行“caddy 二进制是否存在”的检查，然后安装 Caddy、引入相关文件、安装 systemd 服务。它做的事情都可以在 playbook、角色和任务中找到对应的名字。输出中的 \nolinkurl{ok} 表示任务执行成功但没有改变系统，\nolinkurl{changed} 表示任务对系统做了修改；下载任务旁还出现了一条关于权限模式的警告，提示以 0700 创建的模块目录可能带来问题。
+
+\subsection{验证结果}
+接着以 \nolinkurl{zaphod} 身份通过 Tailscale SSH 登录该主机，执行 \nolinkurl{systemctl status caddy}，可以看到 Caddy 正在运行。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_18.jpg}
+\caption{远端主机上的 \nolinkurl{systemctl status caddy}：服务为 \nolinkurl{loaded}、\nolinkurl{enabled}、\nolinkurl{active (running)}，\nolinkurl{CGroup} 中的启动命令为 \nolinkurl{/usr/local/bin/caddy run --environ --config /etc/caddy/Caddyfile}。\vtag}
+\end{figure}
+\srcnote{31:15--31:29}
+
+然后在浏览器中访问 \nolinkurl{jf.initechlabs.dev}，页面成功打开了 Jellyfin。主讲人很高兴这次演示第一次就成功了，没有任何“剪辑魔法”。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_19.jpg}
+\caption{浏览器通过 \nolinkurl{jf.initechlabs.dev} 打开 Jellyfin，显示 My Media 与 Shows 等内容，说明公网 HTTPS 反向代理已经生效。\vtag}
+\end{figure}
+\srcnote{31:45--31:59}
+
+主讲人总结：现在 Jellyfin 已经通过带 TLS 证书的、自己拥有的域名发布到了公网上，而这一切只使用了 cloud-init、Terraform 和 Ansible。
+
+\subsection{本章小结}
+演示流程是：Terraform 创建主机，Cloudflare 添加指向其公网 IP 的 A 记录，确认主机加入 tailnet，然后用 \nolinkurl{just run caddy} 通过 Tailscale SSH 执行 playbook，最后用 \nolinkurl{systemctl} 和浏览器验证。下一节讨论这套方案背后的网络原理与清理方式。
+
+\section{网络原理、自动化设想与清理}
+
+\subsection{不到五分钟的重建与自动化设想}
+主讲人承认视频里的讲解花了很长时间，但实际上可以销毁这台虚拟机，并在 5 分钟内重新创建、自动完成 Caddy 的配置。他设想：如果你一年中有几次出差，平时不一定需要访问 Jellyfin，但离家时可能想用。这时可以把它设置成 GitHub Action，或者用 Home Assistant 自动化触发某个 CI 任务，在五分钟内自动部署反向代理：用 cloud-init 自动把主机加入 tailnet，用 Terraform 自动在 DigitalOcean 上创建基础设施。还可以更进一步，用 Terraform 自动添加 DNS 记录，或者用 Ansible 来做，因为 Ansible 几乎为所有事情都提供了模块。最后再用 Ansible 自动配置 Caddy 反向代理。
+
+\subsection{Tailscale 的 NAT 穿透与直连}
+主讲人提醒，这台 Caddy 节点只是 tailnet 上的又一个节点。他回到 DigitalOcean droplet 的控制台执行 \nolinkurl{tailscale status}。他录制视频所用的笔记本电脑位于家庭住宅防火墙之后，没有开放任何端口，也没有使用游戏机常用的 UPnP 之类的端口穿透方式。这一切都通过 Tailscale 所说的 \textbf{NAT 穿透}（NAT traversal）实现。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_20.jpg}
+\caption{\nolinkurl{tailscale status} 列出 tailnet 中的节点；\nolinkurl{tailscale ping mbp-baldrick} 返回 \nolinkurl{pong ... via 71.70.150.69:41641 in 37ms}，即直接连接。\vtag}
+\end{figure}
+\srcnote{33:45--33:59}
+
+执行 \nolinkurl{tailscale ping mbp-baldrick}（录制用电脑的名称）后，可以看到得到的是直接连接：它甚至没有经过 Tailscale 称为 DERP 服务器的中继代理，而是从云端运行 Caddy 的主机直接连回本地笔记本电脑，中间没有任何中转。因此，你也可以在朋友家、父母家部署设备，或者使用托管机房中的服务器。有了 Tailscale，防火墙变得几乎“隐形”，这正是它的神奇之处之一。
+
+\subsection{销毁与临时节点}
+完成后，因为使用的是基础设施即代码，只需一条命令就能全部清理。执行 \nolinkurl{just destroy} 时，Terraform 会询问是否确认。回到 DigitalOcean 页面，几秒钟后 \nolinkurl{nyc1-terraform-caddy} 就消失了。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_21.jpg}
+\caption{\nolinkurl{just destroy} 之后的 Tailscale 后台：提示该机器是 ephemeral，离线后会自动移除；底部终端显示 \nolinkurl{Destroy complete!}。\vtag}
+\end{figure}
+\srcnote{35:00--35:14}
+
+主讲人还指出，这台机器在 tailnet 中是一个\textbf{临时节点}（ephemeral node），因为生成认证密钥时设置了 ephemeral，这一点在第二部分介绍过。他再次演示：进入 Settings、Keys，然后 Generate auth key，把 Ephemeral 打开。这意味着当设备从 tailnet 移除并离线后，经过几分钟，Tailscale 会定期自动清理这些临时节点。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_22.jpg}
+\caption{Tailscale 的 Generate auth key 对话框：Device Settings 中的 Ephemeral 开关已打开，说明文字为通过该密钥认证的设备在离线后会自动移除。\vtag}
+\end{figure}
+\srcnote{35:15--35:29}
+
+\subsection{本章小结}
+整套环境可以在五分钟内销毁并重建，适合交给 CI 按需部署；Caddy 与家庭网络之间依靠 Tailscale 的 NAT 穿透建立直连，无需开放端口；销毁云主机后，临时节点会由 Tailscale 自动清理。
+
+\section{总结与延伸}
+
+\subsection{主讲人的总结}
+主讲人表示，这可能不是 Infrastructure as Code 系列的永久终点，但目前暂时告一段落。过去几周介绍了三项核心 DevOps 技术：cloud-init、Terraform 和 Ansible。他邀请观众在评论区提出希望结合 Tailscale 了解的其他技术（例如 Pulumi），或其他云服务商（例如 AWS）。
+
+\subsection{面向初学者的整体回顾}
+把全片串起来，可以得到一条清晰的分工链：Terraform 负责“有没有这台机器”，cloud-init 负责“机器第一次启动时的基础设置并加入 tailnet”，Ansible 负责“机器上装什么、怎么配置、服务是否运行”。Ansible 的价值在于它用可读的 YAML 描述期望状态，通过模块把具体操作封装起来，并依靠幂等性让同一份配置可以安全地反复执行。
+
+对本讲的项目而言，阅读顺序可以是：先看 \nolinkurl{ansible.cfg} 了解清单、角色路径和密码文件的位置；再看 \nolinkurl{requirements.yaml} 知道角色从哪里来；然后看 \nolinkurl{run.yaml} 了解 playbook 针对哪台主机、加载哪些变量、应用哪些角色；接着看 \nolinkurl{hosts.ini} 确认主机名与登录用户；最后进入角色的 \nolinkurl{tasks/main.yaml}，顺着 \nolinkurl{install.yaml} 与 \nolinkurl{configure.yaml} 理解具体步骤。秘密则放在经 Vault 加密的 \nolinkurl{vars/secrets.yaml} 中。
+
+\subsection{延伸思考}
+\begin{itemize}
+  \item \textbf{安全边界}：Vault 防止秘密以明文进入源码仓库，但远程主机上仍会落地明文；公网域名对所有人可达，主讲人建议配合按地区屏蔽的防火墙规则。
+  \item \textbf{可重复性}：由于幂等性，playbook 可以在同一台机器上多次运行；已安装 Caddy 时，安装阶段会被条件跳过。
+  \item \textbf{自动化}：主讲人提出可以把创建主机、添加 DNS 记录和配置 Caddy 串成 CI 流程，按需在五分钟内部署或销毁。
+  \item \textbf{网络}：Tailscale 同时解决了两件事——让云端代理访问家庭网络中的服务，以及让 Ansible 无需手工管理 SSH 密钥就能登录主机。
+\end{itemize}
+
+%% --- 正文内容结束 --- %%
+
+\end{document}

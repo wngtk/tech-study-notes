@@ -22,7 +22,8 @@
       "instructor": "Alex",
       "source_url": "https://www.youtube.com/watch?v=e-X5FJwrkaA",
       "source_label": "YouTube",
-      "meta": "Alex · 9min · 18页"
+      "meta": "Alex · 9min · 18页",
+      "tex": "source/01_cloud_init_tailscale/infrastructure_as_code_01_cloud_init_tailscale_zh.tex"
     },
     {
       "file": "infrastructure_as_code_02_terraform_tailscale_zh.pdf",
@@ -33,7 +34,8 @@
       "instructor": "Alex",
       "source_url": "https://www.youtube.com/watch?v=PEoMmZOj6Cg",
       "source_label": "YouTube",
-      "meta": "Alex · 15min · 24页"
+      "meta": "Alex · 15min · 24页",
+      "tex": "source/02_terraform_tailscale/infrastructure_as_code_02_terraform_tailscale_zh.tex"
     },
     {
       "file": "infrastructure_as_code_03_ansible_primer_zh.pdf",
@@ -44,7 +46,8 @@
       "instructor": "Alex",
       "source_url": "https://www.youtube.com/watch?v=k5Xgt31yK2U",
       "source_label": "YouTube",
-      "meta": "Alex · 36min · 28页"
+      "meta": "Alex · 36min · 28页",
+      "tex": "source/03_ansible_primer/infrastructure_as_code_03_ansible_primer_zh.tex"
     },
     {
       "file": "infrastructure_as_code_04_jellyfin_vps_caddy_tailscale_zh.pdf",
@@ -55,7 +58,8 @@
       "instructor": "Alex",
       "source_url": "https://www.youtube.com/watch?v=8iRgvhRpyK4",
       "source_label": "YouTube",
-      "meta": "Alex · 43min · 32页"
+      "meta": "Alex · 43min · 32页",
+      "tex": "source/04_jellyfin_vps_caddy_tailscale/infrastructure_as_code_04_jellyfin_vps_caddy_tailscale_zh.tex"
     }
   ]
 }

@@ -1,0 +1,624 @@
+\documentclass[a4paper]{article}
+
+% CJK support: prefer ctex, fallback to XeTeX native line breaking
+\IfFileExists{ctex.sty}{
+  \usepackage[fontset=fandol]{ctex}
+}{
+  % Fallback for minimal TeX installs (e.g. MacTeX Basic, TeX Live scheme-basic)
+  % without ctex/xeCJK. Uses XeTeX's built-in CJK line breaking.
+  \usepackage{fontspec}
+  \XeTeXlinebreaklocale "zh"
+  \XeTeXlinebreakskip = 0pt plus 1pt
+  \IfFontExistsTF{Songti SC}{\setmainfont{Songti SC}}{%
+    \IfFontExistsTF{Noto Serif CJK SC}{\setmainfont{Noto Serif CJK SC}}{}%
+  }
+  \IfFontExistsTF{Heiti SC}{\setsansfont{Heiti SC}}{%
+    \IfFontExistsTF{Noto Sans CJK SC}{\setsansfont{Noto Sans CJK SC}}{}%
+  }
+}
+
+% Basic packages
+\usepackage{amsmath, amssymb}
+\usepackage{graphicx}
+\usepackage[margin=2.5cm]{geometry}
+\emergencystretch=3em
+\usepackage[most]{tcolorbox}
+\usepackage{etoolbox}
+\usepackage{listings}
+\usepackage{hyperref}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{subcaption}
+\usepackage{float}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning}
+\lstdefinelanguage{HCL}{morekeywords={terraform,required_providers,provider,variable,resource,source,version,token,image,name,region,size,ssh_keys,user_data,templatefile},morecomment=[l]{\#},morestring=[b]"}
+\lstdefinestyle{hcl}{language=HCL}
+\lstdefinestyle{sh}{language=bash}
+\lstdefinestyle{yaml}{morecomment=[l]{\#},morestring=[b]"}
+\IfFileExists{pgfplots.sty}{
+    \usepackage{pgfplots}
+    \pgfplotsset{compat=1.18}
+}{}
+
+% ===== Highlight boxes =====
+\newtcolorbox{knowledgebox}[1]{
+    enhanced, colback=blue!5!white, colframe=blue!75!black, colbacktitle=blue!75!black,
+    coltitle=white, fonttitle=\bfseries, title={#1}, attach boxed title to top left={yshift=-2mm, xshift=2mm},
+    boxrule=1pt, sharp corners
+}
+
+\newtcolorbox{importantbox}[1]{
+    enhanced, colback=yellow!10!white, colframe=yellow!80!black, colbacktitle=yellow!80!black,
+    coltitle=black, fonttitle=\bfseries, title={#1}, sharp corners
+}
+
+\newtcolorbox{warningbox}[1]{
+    enhanced, colback=red!5!white, colframe=red!75!black, colbacktitle=red!75!black,
+    coltitle=white, fonttitle=\bfseries, title={#1}, sharp corners
+}
+
+\newtcolorbox{practicebox}[1]{
+    enhanced, colback=black!3!white, colframe=black!75, colbacktitle=black!75,
+    coltitle=white, fonttitle=\bfseries, title={#1}, sharp corners
+}
+
+% ===== Code listings =====
+\lstset{
+    basicstyle=\ttfamily\small,
+    keywordstyle=\color{blue},
+    stringstyle=\color{red!60!black},
+    commentstyle=\color{green!60!black},
+    breaklines=true,
+    frame=single,
+    numbers=left,
+    numberstyle=\tiny\color{gray},
+    captionpos=b,
+    extendedchars=false
+}
+
+% ===== Figure provenance and unit macros =====
+% \vtag goes inside \caption{...}; \srcnote{MM:SS--MM:SS} follows the figure environment.
+\newcommand{\vtag}{\protect\footnotemark}
+\newcommand{\srcnote}[1]{\footnotetext{视频画面时间区间：#1。若为裁剪图，时间区间仍对应原视频画面。}}
+% Units work in text and math mode; never hand-write $^\circ$ or \AA inside \mathrm.
+\newcommand{\degC}{\ensuremath{^{\circ}\mathrm{C}}}
+\newcommand{\um}{\ensuremath{\mu\mathrm{m}}}
+\newcommand{\nm}{\ensuremath{\mathrm{nm}}}
+\newcommand{\angstrom}{\ensuremath{\text{\AA}}}
+
+% ===== Front-page metadata =====
+% Fill these in when generating notes.
+\newcommand{\notetitle}{用 Terraform 自动化 Tailscale 云端部署}
+\newcommand{\notesubtitle}{Infrastructure as Code 系列 · 第 2 部分：Terraform + cloud-init + DigitalOcean}
+\newcommand{\noteauthors}{lecture-to-notes}
+\newcommand{\notedate}{2026 年 12 月 20 日}
+\newcommand{\videochannel}{Tailscale（讲者：Alex）}
+\newcommand{\videopublishdate}{2024-08-14}
+\newcommand{\videoduration}{14 分 39 秒}
+\newcommand{\videourl}{https://www.youtube.com/watch?v=PEoMmZOj6Cg}
+\newcommand{\videocoverpath}{cover.jpg}
+
+\begin{document}
+
+% ===== Title page =====
+\begin{titlepage}
+\centering
+{\Large 课程笔记\par}
+\vspace{1.2cm}
+{\huge\bfseries \notetitle\par}
+\ifdefempty{\notesubtitle}{}{
+\vspace{0.3cm}
+{\large \notesubtitle\par}
+}
+\vspace{0.5cm}
+{\large \noteauthors\par}
+\vspace{0.3cm}
+{\large \notedate\par}
+\vspace{1.0cm}
+
+\ifdefempty{\videocoverpath}{
+{\small 请在生成笔记时填入视频封面图的本地路径。\par}
+}{
+\includegraphics[width=0.82\textwidth,height=0.40\textheight,keepaspectratio]{\videocoverpath}\par
+}
+
+\vfill
+\begin{tcolorbox}[width=0.9\textwidth, colback=black!2!white, colframe=black!60, sharp corners]
+\textbf{视频作者/频道}：\videochannel\par
+\textbf{发布日期}：\videopublishdate\par
+\textbf{视频时长}：\videoduration\par
+\textbf{视频链接}：
+\ifdefempty{\videourl}{
+未填写
+}{
+\href{\videourl}{\nolinkurl{\videourl}}
+}
+\end{tcolorbox}
+\end{titlepage}
+
+\tableofcontents
+\newpage
+
+%% --- 正文内容开始 --- %%
+
+\section{从手工开机到声明式部署}
+
+本讲要回答一个具体的工程问题：怎样让一台云端虚拟机“自己长出来”，并且在第一次启动完成后就已经装好 Tailscale、加入自己的 tailnet（Tailscale 为每个账户维护的私有网络），甚至装好 Docker？答案由三层工具叠成：cloud-init 负责“机器开机后做什么”，Terraform 负责“机器本身怎样被创建和销毁”，Tailscale 的 auth key 则把新机器自动接入私有网络。系列第 1 部分（part 1）已经讲过 cloud-init 的基础；本讲是第 2 部分（part 2），用 Terraform 在 DigitalOcean 上部署一台 Droplet（DigitalOcean 对虚拟机的称呼），并把它和 cloud-init、Tailscale 串起来。第 3 部分（part 3）会接着用 Ansible 在新机器上做进一步配置。
+
+理解这三层的分工，有助于读懂后面的每一段代码：
+
+\begin{table}[H]
+\centering
+\small
+\begin{tabular}{>{\raggedright\arraybackslash}p{3.2cm}>{\raggedright\arraybackslash}p{5.2cm}>{\raggedright\arraybackslash}p{5.4cm}}
+\toprule
+\textbf{层次} & \textbf{解决的问题} & \textbf{本讲中的载体} \\
+\midrule
+基础设施（创建/销毁机器） & 虚拟机、镜像、区域、规格、SSH 密钥 & Terraform 配置 \texttt{main.tf} 与 DigitalOcean Provider \\
+机器初始化 & 首次启动时创建用户、安装软件、执行命令 & cloud-init 模板 \texttt{digitalocean.tftpl}，经 \texttt{user\_data} 注入 \\
+网络接入 & 新机器无需人工登录即可加入 tailnet & 模板中的 \texttt{tailscale up --authkey=\ldots} \\
+密钥与变量 & 让令牌不写进代码、不进入 Git & 变量声明与 \texttt{*.auto.tfvars}、\texttt{.gitignore} \\
+\bottomrule
+\end{tabular}
+\caption{本讲涉及的四类关注点及其对应文件}
+\label{tab:layers}
+\end{table}
+
+\subsection{为什么需要一个统一的基础设施语言}
+
+讲者回顾了自动化配置基础设施的早期困难：每家云厂商都有自己的 API 和资源模型，要在 AWS 上创建虚拟机、S3 存储桶、负载均衡器和入口规则，就得了解 AWS 各自的接口，或者学习 AWS 专用的模板语言 CloudFormation。Terraform 由 HashiCorp 公司开发，讲者把它的思路概括为“一个工具，能说很多种语言”：使用者只学习 Terraform 自己的配置语言 HCL（HashiCorp Configuration Language），由 Terraform 负责把这份配置转成各家平台能理解的操作。
+
+这种转换依靠 \textbf{Provider}（提供商插件）。讲者把它比作一个连接器：它接收使用者写下的 Terraform 代码，并把它翻译成目标平台的 API 调用，例如对 AWS 就是 AWS 能理解的 API 调用。本讲使用 DigitalOcean 的 Provider，它“说”的是 DigitalOcean 需要的语言，而使用者始终只需要掌握 HCL。各个 Provider 的文档集中在 Terraform Registry 上；视频中展示的示例代码也放在随视频发布的 GitHub 仓库中。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_01_provider_concept.jpg}
+\caption{Terraform 文档页面：Terraform 经 Provider 与各类目标 API 交互，以及编写、规划、执行的工作流\vtag}
+\end{figure}
+\srcnote{00:01:33--00:01:37}
+
+\begin{knowledgebox}{Provider 这个比喻的边界}
+“翻译成各云厂商的专用语言”是讲者为了便于理解所做的类比。从实现上看，Provider 是一个插件，它知道如何调用目标平台的 API，并负责创建、读取、更新和删除对应的资源。它并不生成一份 CloudFormation 模板再交给 AWS 执行；对使用者而言，重要的是：换一家云，换的是 Provider 和资源类型，配置的写法与工作流程保持一致。
+\end{knowledgebox}
+
+\subsection{声明“要什么”，再由工具去实现}
+
+Terraform 的工作方式是声明式的：配置文件描述期望存在哪些资源，以及它们应具有哪些属性，例如“一台位于 nyc1、使用 Ubuntu 24.04 镜像、名为 \texttt{nyc1-terraform-caddy} 的 Droplet”。执行时，Terraform 把配置与它记录下来的现状比较，算出需要做哪些改动，再通过 Provider 调用云平台 API。这个“先算差异、再执行”的过程，在后面的 \texttt{terraform apply} 输出中会直接看到：它先列出一份执行计划（plan），等待确认后才真正创建资源。
+
+\begin{center}
+\begin{tikzpicture}[node distance=7mm and 9mm, every node/.style={font=\small},
+  box/.style={draw, rounded corners=2pt, align=center, minimum height=9mm, inner sep=4pt},
+  arr/.style={-{Stealth[length=2.2mm]}, thick}]
+\node[box, fill=yellow!15] (hcl) {\texttt{main.tf}\\（HCL 配置）};
+\node[box, fill=blue!8, right=of hcl] (tf) {Terraform\\核心};
+\node[box, fill=blue!8, right=of tf] (prov) {DigitalOcean\\Provider};
+\node[box, fill=green!10, right=of prov] (api) {DigitalOcean\\API};
+\node[box, fill=green!10, right=of api] (vm) {Droplet +\\cloud-init};
+\node[box, fill=red!6, below=of vm] (ts) {加入 tailnet};
+\draw[arr] (hcl) -- (tf);
+\draw[arr] (tf) -- (prov);
+\draw[arr] (prov) -- (api);
+\draw[arr] (api) -- (vm);
+\draw[arr] (vm) -- (ts);
+\node[box, fill=black!4, below=of tf] (vars) {\texttt{*.auto.tfvars}\\令牌与 auth key};
+\draw[arr] (vars) -- (tf);
+\node[box, fill=black!4, below=of prov] (tpl) {\texttt{digitalocean.tftpl}\\cloud-init 模板};
+\draw[arr] (tpl) -- (prov);
+\end{tikzpicture}
+\end{center}
+\begin{center}\small 图：本讲义根据视频内容整理的部署链路。变量文件提供密钥，模板经 \texttt{templatefile} 渲染后作为 \texttt{user\_data} 随 Droplet 一起创建。\end{center}
+
+\subsection{本章小结}
+
+Terraform 让使用者用一种语言 HCL 描述期望的基础设施，再由各平台的 Provider 把这份描述落实为 API 调用；cloud-init 则接手机器启动之后的初始化。下一节逐段阅读本讲的 \texttt{main.tf}，看这两层是如何在同一份配置里衔接的。
+
+\section{读懂 main.tf：Provider、变量与 Droplet 资源}
+
+\texttt{main.tf} 是本讲的核心配置。它只有二十多行，却完整地展示了一份 Terraform 配置的四个组成部分：声明需要哪些 Provider、声明输入变量、配置 Provider、定义资源。图~\ref{fig:main} 是视频中的完整文件。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_02_main_tf.jpg}
+\caption{\texttt{main.tf} 全文：\texttt{required\_providers}、两个变量、DigitalOcean Provider 配置与 \texttt{digitalocean\_droplet} 资源\vtag}
+\label{fig:main}
+\end{figure}
+\srcnote{00:02:09--00:02:13}
+
+\begin{lstlisting}[style=hcl, caption={main.tf（依据视频画面与随视频发布的示例仓库整理）}]
+terraform {
+  required_providers {
+    digitalocean = {
+      source  = "digitalocean/digitalocean"
+      version = "~> 2.0"
+    }
+  }
+}
+
+variable "do_token" {}
+variable "tailscale_auth_key" {}
+
+provider "digitalocean" {
+  token = var.do_token
+}
+
+resource "digitalocean_droplet" "droplet" {
+  image     = "ubuntu-24-04-x64"
+  name      = "nyc1-terraform-caddy"
+  region    = "nyc1"
+  size      = "s-1vcpu-1gb"
+  # doctl -t dop_v1_token compute ssh-key list
+  ssh_keys  = [42950830]
+  user_data = templatefile("digitalocean.tftpl", { tailscale_auth_key = var.tailscale_auth_key })
+}
+\end{lstlisting}
+
+\subsection{声明 Provider：告诉 Terraform 该用哪个插件}
+
+文件开头的 \texttt{terraform} 块中，\texttt{required\_providers} 列出这份配置依赖的 Provider。讲者强调这一步不可省略：Terraform 需要借此知道该使用哪个 Provider。如果要操作 AWS，就在这里声明 AWS 的 Provider；如果操作 Proxmox，就声明 Proxmox 的 Provider。本讲只关注 DigitalOcean，所以只声明 \texttt{digitalocean}，其中 \texttt{source} 指明它在 Registry 中的地址 \texttt{digitalocean/digitalocean}，\texttt{version = "\textasciitilde> 2.0"} 约束使用 2.x 系列的版本。真正下载 Provider 的动作发生在后面的 \texttt{terraform init}。
+
+\subsection{声明变量：把会变的、敏感的值留在外面}
+
+紧接着的两行 \texttt{variable} 声明了两个输入变量：\texttt{do\_token} 和 \texttt{tailscale\_auth\_key}。声明本身不给出取值，只说明“这份配置需要这两个值”。它们的值来自后面介绍的变量文件。这样做的好处是，\texttt{main.tf} 本身不含任何密钥，可以放心提交到版本库，也可以分享给别人。
+
+\subsection{配置 Provider：把令牌交给 DigitalOcean}
+
+\texttt{provider "digitalocean"} 块告诉 DigitalOcean Provider 用哪个令牌去调用 API：\texttt{token = var.do\_token}。\texttt{var.do\_token} 就是对上面声明的变量的引用。DigitalOcean 的 API 令牌相当于账号的访问凭证，因此这一行只引用变量，而不直接写出令牌字符串。
+
+\subsection{定义资源：一台 Droplet 的各项属性}
+
+\texttt{resource "digitalocean\_droplet" "droplet"} 定义一个类型为 \texttt{digitalocean\_droplet}、本地名称为 \texttt{droplet} 的资源。讲者指出，资源可以简单到只配置一台 Droplet，也可以是防火墙规则、存储桶等；DigitalOcean 对外提供的资源，几乎都可以经由它的 Terraform Provider 配置。每个资源需要若干参数，本例中的参数含义如下。
+
+\begin{table}[H]
+\centering
+\small
+\begin{tabular}{>{\raggedright\arraybackslash}p{2.6cm}>{\raggedright\arraybackslash}p{4.6cm}>{\raggedright\arraybackslash}p{6.6cm}}
+\toprule
+\textbf{参数} & \textbf{本例取值} & \textbf{含义与取值来源} \\
+\midrule
+\texttt{image} & \texttt{ubuntu-24-04-x64} & 操作系统镜像的 slug（镜像的短名称），由 DigitalOcean 规定，可用 \texttt{doctl} 列出 \\
+\texttt{name} & \texttt{nyc1-terraform-caddy} & 新建虚拟机的名称 \\
+\texttt{region} & \texttt{nyc1} & 数据中心所在区域 \\
+\texttt{size} & \texttt{s-1vcpu-1gb} & 规格；讲者说明演示用的是每月 6 美元的小型 Droplet，可选规格同样可用 \texttt{doctl} 查询 \\
+\texttt{ssh\_keys} & \texttt{[42950830]} & 预先安装进虚拟机的 SSH 公钥，以账户中密钥的 ID 列表表示 \\
+\texttt{user\_data} & \texttt{templatefile(...)} & 首次启动时交给 cloud-init 执行的内容 \\
+\bottomrule
+\end{tabular}
+\caption{\texttt{digitalocean\_droplet} 资源的参数}
+\label{tab:droplet}
+\end{table}
+
+其中 \texttt{ssh\_keys} 上方有一行注释，提示可以用 \texttt{doctl} 查出密钥 ID；\texttt{doctl} 的用法放在第~\ref{sec:doctl}~节。\texttt{user\_data} 则是本讲把 Terraform 与 cloud-init 连接起来的地方：它调用 Terraform 内置的 \texttt{templatefile} 函数，读取同目录下的 \texttt{digitalocean.tftpl}，并把变量 \texttt{tailscale\_auth\_key} 作为模板参数传进去。下一节专门看这个模板。
+
+\subsection{本章小结}
+
+\texttt{main.tf} 的结构可以按四块来记：\texttt{required\_providers} 声明依赖，\texttt{variable} 声明输入，\texttt{provider} 块用变量中的令牌完成认证，\texttt{resource} 块描述要创建的 Droplet。其中 \texttt{user\_data} 把 cloud-init 模板接进了资源定义，这正是下一节的主题。
+
+\section{用模板把 cloud-init 接入 Terraform}
+
+\subsection{模板文件的内容}
+
+图~\ref{fig:tpl} 是 \texttt{digitalocean.tftpl} 的内容。讲者说明，它本质上就是一个 cloud-init 文件，开头的 \texttt{\#cloud-config} 表明这一点；它之所以成为 Terraform 模板，只是因为其中有一处要注入 Tailscale auth key 的位置。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_03_cloud_init_template.jpg}
+\caption{\texttt{digitalocean.tftpl}：cloud-init 用户配置、IP 转发设置、带 auth key 的 \texttt{tailscale up}，以及 Docker 安装\vtag}
+\label{fig:tpl}
+\end{figure}
+\srcnote{00:04:21--00:04:25}
+
+\begin{lstlisting}[style=yaml, caption={digitalocean.tftpl（依据随视频发布的示例仓库整理；右侧被画面边缘截断的部分按仓库版本补全）}]
+#cloud-config
+ssh_pwauth: false
+users:
+- name: zaphod
+  gecos: Ansible User
+  groups: users,admin,wheel
+  sudo: ALL=(ALL) NOPASSWD:ALL
+  shell: /bin/bash
+  lock_passwd: true
+
+runcmd:
+  - curl -fsSL https://tailscale.com/install.sh | sh
+  - ['sh', '-c', "echo 'net.ipv4.ip_forward = 1' | sudo tee -a /etc/sysctl.d/99-tailscale.conf && echo 'net.ipv6.conf.all.forwarding = 1' | sudo tee -a /etc/sysctl.d/99-tailscale.conf && sudo sysctl -p /etc/sysctl.d/99-tailscale.conf" ]
+  - tailscale up --ssh --accept-routes --authkey=${tailscale_auth_key}
+  #- tailscale set --ssh --advertise-exit-node
+  - curl -fsSL https://get.docker.com | sh
+\end{lstlisting}
+
+文件分为两部分。上半部分定义用户：关闭 SSH 密码登录（\texttt{ssh\_pwauth: false}），创建一个名为 \texttt{zaphod} 的用户，加入 \texttt{users}、\texttt{admin}、\texttt{wheel} 组，允许免密码 \texttt{sudo}，并锁定密码。讲者提到，看过第 1 部分的读者会觉得这个文件很熟悉，顶部新增的几项都与 Ansible 有关：它们是在配置一个供 Ansible 通过 SSH 使用的用户，细节留到第 3 部分。
+
+下半部分 \texttt{runcmd} 列出首次启动时依次执行的命令：
+\begin{itemize}
+\item 用官方安装脚本安装 Tailscale；
+\item 打开 IPv4 与 IPv6 的转发，并写入 \texttt{/etc/sysctl.d/99-tailscale.conf}，这是让机器日后可以作为子网路由器或出口节点转发流量的前提；
+\item 执行 \texttt{tailscale up --ssh --accept-routes --authkey=\$\{tailscale\_auth\_key\}}，启用 Tailscale SSH、接受其他节点通告的路由，并用 auth key 自动完成认证；
+\item 一行被注释掉的 \texttt{tailscale set --ssh --advertise-exit-node}，保留了把机器设为出口节点的选项，本讲没有启用；
+\item 用官方脚本安装 Docker，为后续部署容器（机器名中的 caddy 指反向代理 Caddy）做准备。
+\end{itemize}
+
+\subsection{变量插值：auth key 如何进入新机器}
+
+\texttt{\$\{tailscale\_auth\_key\}} 是模板语法中的占位符。当 Terraform 处理 \texttt{user\_data = templatefile(...)} 时，会用传入的 \texttt{tailscale\_auth\_key = var.tailscale\_auth\_key} 替换它，再把渲染后的 cloud-init 内容随 Droplet 创建请求交给 DigitalOcean。虚拟机首次启动时，cloud-init 执行 \texttt{tailscale up}，新节点便凭这个 auth key 自动加入 tailnet，不需要有人登录机器去完成认证。讲者把这一步称为本讲的“魔法”所在：节点的预认证完全以编程方式完成。
+
+\begin{importantbox}{模板的价值：把密钥留在变量文件里}
+讲者指出，cloud-init 的内容本来也可以直接内联写在 \texttt{main.tf} 里。改用 Terraform 内置的模板机制，是为了让密钥以不透明的方式保存在变量文件中，从而不会通过 Git 暴露出去。换句话说，模板让“配置逻辑”和“密钥”分开存放：逻辑进版本库，密钥留在本地。
+\end{importantbox}
+
+\subsection{本章小结}
+
+\texttt{digitalocean.tftpl} 是一份普通的 cloud-init 配置，只多了一个 \texttt{\$\{tailscale\_auth\_key\}} 占位符；\texttt{templatefile} 在部署时把变量文件中的 auth key 填进去。既然密钥放在变量文件里，接下来就要弄清楚变量文件怎样组织、怎样避免被提交到 Git。
+
+\section{变量文件与密钥管理}
+
+\subsection{示例变量文件}
+
+视频左侧的目录中除了 \texttt{main.tf}，还有一个 \texttt{digitalocean.auto.tfvars.example}。它是一个示例变量文件，内容只是占位值，因此会被提交到 Git，供他人参照格式填写。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_04_tfvars_example.jpg}
+\caption{\texttt{digitalocean.auto.tfvars.example}：两个变量的占位值\vtag}
+\end{figure}
+\srcnote{00:05:27--00:05:31}
+
+\begin{lstlisting}[style=hcl, caption={digitalocean.auto.tfvars.example}]
+do_token = "dop_v1_1234"
+tailscale_auth_key = "tskey-auth-1234"
+\end{lstlisting}
+
+实际使用时，把示例文件复制或重命名为以 \texttt{.tfvars} 结尾的文件，例如 \texttt{digitalocean.\allowbreak auto.\allowbreak tfvars}，再把占位值换成真实的 DigitalOcean 令牌和 Tailscale auth key。文件名中的 \texttt{.auto.} 表示 Terraform 会在运行时自动加载它，无需在命令行用 \texttt{-var-file} 指定。变量名必须与 \texttt{main.tf} 中 \texttt{variable} 声明的名字一致。
+
+\subsection{为什么密钥不能进入 Git}
+
+讲者解释了这样做的原因：令牌本质上和密码一样好用，有时甚至比密码更方便，因为它直接提供 API 级别的账户访问。如果把 Tailscale auth key 提交到公开仓库，别人就能凭它把自己的设备认证进你的 tailnet；DigitalOcean 的 API 令牌泄露，则意味着别人可以操作你的云账户资源。因此，真正的变量文件必须被排除在版本控制之外。
+
+\subsection{.gitignore 的写法}
+
+排除规则写在 \texttt{.gitignore} 中。视频里的文件列出了若干 Terraform 相关条目，其中包括 \texttt{*.tfvars}，以及 Terraform 的状态文件和 \texttt{.terraform} 目录等。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_05_gitignore.jpg}
+\caption{\texttt{.gitignore}：排除 \texttt{*.tfvars}、状态文件与 \texttt{.terraform} 目录\vtag}
+\end{figure}
+\srcnote{00:06:24--00:06:28}
+
+讲者顺带推荐了 gitignore.io 这个网站：选择所用的工具（例如 Visual Studio Code、Terraform、Ansible），它会自动生成对应的 \texttt{.gitignore} 内容。规则 \texttt{*.tfvars} 会匹配所有以 \texttt{.tfvars} 结尾的文件，但不匹配以 \texttt{.example} 结尾的示例文件，所以示例文件仍能被提交，而真实的变量文件不会进入源代码管理——这正是设计意图。
+
+\begin{warningbox}{示例文件与真实文件只差一个后缀}
+使用这套做法时，最容易出错的是把真实密钥填进了会被提交的 \texttt{.example} 文件，或者把真实变量文件改成了不匹配 \texttt{*.tfvars} 的名字。提交前可以检查 \texttt{git status}，确认真实变量文件没有出现在待提交列表中。
+\end{warningbox}
+
+\subsection{本章小结}
+
+变量文件把密钥从 \texttt{main.tf} 和模板中分离出来，示例文件负责展示格式，\texttt{.gitignore} 负责阻止真实密钥进入 Git。剩下的问题是：这两个真实的密钥从哪里获得？下一节分别在 DigitalOcean 和 Tailscale 的网页界面中生成它们。
+
+\section{获取 DigitalOcean 令牌与 Tailscale auth key}
+
+\subsection{DigitalOcean API 令牌}
+
+讲者先进入 DigitalOcean 网页界面，在左侧找到 API 区域，然后生成一个新的个人访问令牌（Personal Access Token）。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_06_do_token_create.jpg}
+\caption{DigitalOcean 新建个人访问令牌页面：可设置有效期，权限可选 Full Access 或 Custom Scopes\vtag}
+\end{figure}
+\srcnote{00:07:30--00:07:34}
+
+创建页面要求填写令牌名称、选择有效期（画面中为 90 天），并选择权限范围。权限有两种：Full Access（完全访问）和 Custom Scopes（自定义范围，只允许特定操作）。为了演示方便，讲者选择了 Full Access，但他明确指出，在生产环境中应当使用 Custom Scopes，只授予必要的权限。
+
+\begin{warningbox}{令牌只显示一次}
+DigitalOcean 的 API 令牌生成后只在当前页面显示一次，必须当场复制，否则之后无法再查看。讲者提醒要像对待密码一样对待它；他也说明录制结束后会轮换这个令牌。
+\end{warningbox}
+
+\subsection{Tailscale auth key}
+
+接着进入 Tailscale 管理后台，确认已登录自己的 tailnet，然后在右上角进入 Settings，打开 Keys 页面，生成一个新的 auth key。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_07_tailscale_auth_key.jpg}
+\caption{Tailscale 管理后台的 Generate auth key 对话框：勾选 Reusable，有效期 90 天\vtag}
+\end{figure}
+\srcnote{00:08:18--00:08:22}
+
+讲者把这个 key 设为 Reusable（可重复使用），原因是录制过程中可能会多次创建和销毁这台 Droplet，可重复使用的 key 不必每次重新生成。其余选项保持默认，生成后复制下来，填入变量文件中的 \texttt{tailscale\_auth\_key}。DigitalOcean 令牌则填入 \texttt{do\_token}。至此，部署所需的配置和密钥都已准备好。
+
+\subsection{本章小结}
+
+两个密钥分别来自两个平台：DigitalOcean 令牌让 Terraform 能代表你创建资源，Tailscale auth key 让新机器能自动加入 tailnet。两者都只应出现在本地的变量文件中。准备完毕后，就可以在终端里运行 Terraform 了。
+
+\section{执行 init、plan 与 apply}
+
+\subsection{terraform init：下载 Provider}
+
+讲者在 VS Code 的集成终端中运行 \texttt{terraform init}。这一步会按照 \texttt{required\_providers} 的声明下载 DigitalOcean Provider，并完成基本配置。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_08_terraform_init.jpg}
+\caption{\texttt{terraform init} 的输出：安装 DigitalOcean Provider，生成依赖锁文件，提示初始化成功\vtag}
+\end{figure}
+\srcnote{00:08:51--00:08:55}
+
+\begin{lstlisting}[style=sh, caption={初始化与部署命令}]
+terraform init
+terraform apply
+\end{lstlisting}
+
+画面中可以看到，初始化安装了 \texttt{digitalocean/digitalocean} Provider，并在目录中生成了 \texttt{.terraform.lock.hcl}（记录实际选用的 Provider 版本）；输出最后显示“Terraform has been successfully initialized!”。此后目录中还会出现存放下载插件的 \texttt{.terraform} 目录，这也是它被写进 \texttt{.gitignore} 的原因。
+
+\subsection{terraform apply：先看计划，再确认执行}
+
+随后运行 \texttt{terraform apply}。Terraform 先连接 DigitalOcean API 完成认证，然后给出一份执行计划，列出将要进行的改动。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_09_terraform_plan.jpg}
+\caption{\texttt{terraform apply} 给出的执行计划：将新建的 \texttt{digitalocean\_droplet.droplet}，部分属性标记为创建后才可知，末尾汇总“1 to add”并等待输入 yes\vtag}
+\end{figure}
+\srcnote{00:08:57--00:09:01}
+
+计划中，资源前的 \texttt{+} 号表示新建；\texttt{image}、\texttt{name}、\texttt{region}、\texttt{size}、\texttt{ssh\_keys} 等在配置中已经写明的属性直接显示出来，而 IP 地址、URN、创建时间等只有创建之后才能知道的属性，显示为“(known after apply)”。末尾的“Plan: 1 to add, 0 to change, 0 to destroy.”概括了这次改动的规模，然后 Terraform 询问是否执行，需要输入 \texttt{yes} 才会继续。这一步给人一次在真正改动云资源之前核对计划的机会。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_10_terraform_apply_complete.jpg}
+\caption{输入 yes 后的执行过程与结果：Droplet 创建完成，显示“Apply complete! Resources: 1 added, 0 changed, 0 destroyed.”\vtag}
+\end{figure}
+\srcnote{00:10:33--00:10:37}
+
+确认之后，Terraform 通过 Provider 创建 Droplet，并在过程中报告已用时间；完成后输出“Apply complete! Resources: 1 added, 0 changed, 0 destroyed.”。
+
+\begin{knowledgebox}{为什么演示要反复创建和销毁}
+讲者在生成 Tailscale auth key 时说明，录制过程中可能会多次创建和销毁这台 Droplet，这也是他把 key 设为可重复使用的原因。把机器的定义写成配置文件后，重新创建只需再次运行 \texttt{terraform apply}，不必在网页界面上逐步重做各项设置。
+\end{knowledgebox}
+
+\subsection{创建之后要等多久}
+
+讲者给出了大致的时间估计：创建 Droplet 需要 20 到 30 秒；之后虚拟机启动并运行完 cloud-init 脚本（安装软件包、创建用户、认证到 tailnet）还要 20-30 秒，有时甚至 60 秒。所以，执行完 \texttt{apply} 后等 1-2 分钟再去检查比较稳妥。
+
+\subsection{本章小结}
+
+一次部署只需两条命令：\texttt{terraform init} 准备 Provider，\texttt{terraform apply} 先展示计划、经确认后创建资源。但“命令成功返回”并不等于“机器已经配置好”，还需要到云平台和机器内部去验证，这是下一节的内容。
+
+\section{验证部署结果}
+
+\subsection{在 DigitalOcean 控制台查看新 Droplet}
+
+回到 DigitalOcean 网页界面，在 tailscale-dev 项目下可以看到，一台新的 Droplet \texttt{nyc1-terraform-caddy} 正由程序自动创建出来。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_11_do_project_droplet.jpg}
+\caption{DigitalOcean 的 tailscale-dev 项目中，由 Terraform 创建的 \texttt{nyc1-terraform-caddy}\vtag}
+\end{figure}
+\srcnote{00:09:27--00:09:31}
+
+\subsection{确认节点已加入 tailnet}
+
+等了 1-2 分钟后，讲者通过 DigitalOcean 的网页控制台进入这台机器，确认已经可以获得 shell。然后运行 \texttt{tailscale status}。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_12_tailscale_status.jpg}
+\caption{Droplet 控制台中运行 \texttt{tailscale status}，\texttt{nyc1-terraform-caddy} 已出现在 tailnet 中\vtag}
+\end{figure}
+\srcnote{00:09:48--00:09:52}
+
+输出中列出了 \texttt{nyc1-terraform-caddy} 及其 Tailscale IP，说明节点已经认证到 tailnet。讲者特别说明，他在这台机器上没有做过任何配置，只运行了 \texttt{tailscale status} 和查看历史命令，而这台全新的虚拟机启动才 1 分钟左右。加入 tailnet 完全由 cloud-init 中的 \texttt{tailscale up --authkey} 自动完成。
+
+\subsection{查看 cloud-init 日志}
+
+如果 cloud-init 行为异常、耗时过长，或者结果不符合预期，就需要查看它的日志。DigitalOcean 把日志存放在 \texttt{/var/log/cloud-init.log}，另外还有一份 \texttt{cloud-init-output} 日志，两者合起来记录了 cloud-init 的完整过程。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_13_cloud_init_docker.jpg}
+\caption{Droplet 控制台中的 cloud-init 输出：Docker 安装过程与完成记录，随后 \texttt{docker ps} 可以正常执行\vtag}
+\end{figure}
+\srcnote{00:10:21--00:10:25}
+
+从日志中可以看到，cloud-init 不仅安装了 Tailscale，也按照模板安装了 Docker；画面中随后执行的 \texttt{docker ps} 正常返回，说明 Docker 已经可用。
+
+\subsection{用 Tailscale SSH 直接登录}
+
+回顾 cloud-init 配置：它创建了用户 \texttt{zaphod}，并在 \texttt{tailscale up} 中通过 \texttt{--ssh} 启用了 Tailscale SSH。因此，讲者回到自己的终端，直接执行 \texttt{ssh zaphod@nyc1-terraform-caddy}，使用 Tailscale 分配给该节点的名称连接。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_14_tailscale_ssh.jpg}
+\caption{从本地终端通过 \texttt{ssh zaphod@nyc1-terraform-caddy}（Tailscale SSH）登录新节点\vtag}
+\end{figure}
+\srcnote{00:11:03--00:11:07}
+
+讲者强调，这个过程没有在远程机器上安装 SSH 密钥，也没有配置端口转发，只依靠 Tailscale SSH 就直接连进了新节点。这一点对自动化很关键：如果 Terraform 部署是 CI 任务或其他自动化流程的一部分，后续就可以让 Ansible 经 Tailscale SSH 登录这台机器，在它创建完成之后继续配置。
+
+\subsection{三个部分如何衔接}
+
+讲者在这里勾勒了整个系列的路线：第 1 部分用 cloud-init 初始化机器；第 2 部分（本讲）用 Terraform 在 DigitalOcean 上自动创建机器；第 3 部分将创建一台运行反向代理 Caddy 的节点，由 Ansible 经 Tailscale SSH 完成配置，并把整个流程放进 GitHub Actions 之类的 CI 工作流中。三部分分别对应“初始化”“创建”“配置”三个阶段。
+
+\subsection{本章小结}
+
+验证从三个角度展开：云平台上能看到新 Droplet，机器内 \texttt{tailscale status} 显示已加入 tailnet，日志显示 Tailscale 与 Docker 都已安装，最后还能用 Tailscale SSH 直接登录。剩下一个在写 \texttt{main.tf} 时留下的问题：\texttt{ssh\_keys} 中的 ID 和 \texttt{image} 的 slug 从哪里查？这需要用到 \texttt{doctl}。
+
+\section{用 doctl 查询 SSH 密钥 ID 与镜像 slug}
+\label{sec:doctl}
+
+\subsection{doctl 是什么}
+
+\texttt{doctl} 是 DigitalOcean 的命令行工具，可以在不涉及 Terraform 的情况下直接访问 DigitalOcean API，获取账户相关信息。它同样需要令牌；讲者直接使用了变量文件中保存的 \texttt{do\_token}，通过 \texttt{-t} 参数传给 \texttt{doctl}。
+
+\subsection{查询 SSH 密钥 ID}
+
+为什么要关心 SSH 密钥？讲者解释，创建虚拟机时如果不指定 SSH 密钥，第一次通过 DigitalOcean 网页控制台登录时会被要求设置密码，他认为这种方式已经不合时宜，所以总是尽量使用 SSH 密钥。查询命令位于 \texttt{doctl} 的 \texttt{compute} 子命令下：
+
+\begin{lstlisting}[style=sh, caption={列出账户中的 SSH 密钥}]
+doctl -t <DIGITALOCEAN_TOKEN> compute ssh-key list
+\end{lstlisting}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_15_doctl_ssh_key_list.jpg}
+\caption{\texttt{doctl compute ssh-key list} 的输出：列出账户中的 SSH 密钥及其 ID（命令中的令牌已遮盖）\vtag}
+\end{figure}
+\srcnote{00:13:18--00:13:22}
+
+输出包含每把密钥的 ID、名称和指纹。拿到 ID 后，把它复制到 \texttt{main.tf} 的 \texttt{ssh\_keys} 中。这个参数要求写成列表形式，例如 \texttt{ssh\_keys = [42950830]}，因此可以同时填入多把密钥。讲者提到，也可以把这个 ID 改成变量，放进变量文件中隐藏起来；不过他认为这个值并不特别敏感，具体做法可以自行决定。
+
+\subsection{查询镜像 slug}
+
+另一个常用命令是 \texttt{doctl compute image list}，用来查出填入资源 \texttt{image} 参数的 slug：
+
+\begin{lstlisting}[style=sh, caption={列出可用镜像}]
+doctl -t <DIGITALOCEAN_TOKEN> compute image list
+\end{lstlisting}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_16_doctl_image_list.jpg}
+\caption{\texttt{doctl compute image list} 的输出：列出可用镜像，最右一列为 slug\vtag}
+\end{figure}
+\srcnote{00:13:57--00:14:01}
+
+输出会列出许多可用镜像，slug 位于最右侧一列。本例使用的是 Ubuntu 24.04，对应 \texttt{ubuntu-24-04-x64}。如果想换用其他镜像，或者使用自己在 DigitalOcean 上制作的自定义镜像，也在这里查找对应的 slug，再写入 \texttt{main.tf}。
+
+\begin{warningbox}{命令行中的令牌同样敏感}
+\texttt{doctl -t <token>} 会把令牌直接写在命令行里，它可能被保存在 shell 历史中。本讲义在命令示例中用占位符代替令牌；实际操作时应注意不要把含令牌的命令分享出去。
+\end{warningbox}
+
+\subsection{本章小结}
+
+\texttt{doctl} 是 Terraform 配置的“查字典”工具：\texttt{compute ssh-key list} 给出 \texttt{ssh\_keys} 所需的 ID，\texttt{compute image list} 给出 \texttt{image} 所需的 slug。至此，从编写配置、准备密钥、执行部署到验证结果、调整参数的完整流程都已走通。
+
+\section{总结与延伸}
+
+\subsection{讲者的收尾}
+
+讲者认为，本讲覆盖了同时上手 Terraform、cloud-init 和 Tailscale 的基础：用 Terraform 在 DigitalOcean 上自动创建虚拟机，用 cloud-init 预先配置 Tailscale 并把节点加入 tailnet，再用 Tailscale SSH 为后续自动化登录铺路。第 3 部分将转向用 Ansible 以编程方式配置这些基础设施。
+
+\subsection{本讲义的整理}
+
+把全讲串起来，可以得到一条清晰的部署链路：
+\begin{enumerate}
+\item \textbf{描述}：在 \texttt{main.tf} 中声明 DigitalOcean Provider 和一台 Droplet，\texttt{user\_data} 通过 \texttt{templatefile} 引用 cloud-init 模板；
+\item \textbf{保密}：令牌和 auth key 放在 \texttt{*.auto.tfvars} 中，由 \texttt{.gitignore} 排除在 Git 之外，示例文件只保留占位值；
+\item \textbf{执行}：\texttt{terraform init} 下载 Provider，\texttt{terraform apply} 展示计划并在确认后创建资源；
+\item \textbf{初始化}：Droplet 首次启动时，cloud-init 创建用户、开启 IP 转发、安装 Tailscale 与 Docker，并用注入的 auth key 执行 \texttt{tailscale up}；
+\item \textbf{验证与接入}：在控制台用 \texttt{tailscale status} 和 cloud-init 日志确认结果，再用 Tailscale SSH 登录新节点；
+\item \textbf{调整}：用 \texttt{doctl} 查出 SSH 密钥 ID 和镜像 slug，回填到 \texttt{main.tf}。
+\end{enumerate}
+
+这条链路体现了基础设施即代码的一个核心好处：创建机器、初始化系统和接入私有网络被写成了可以重复执行的文件。讲者在录制中多次创建和销毁这台 Droplet，也正是依赖了这一点。
+
+\subsection{边界与下一步}
+
+本讲演示的是单台小型 Droplet，令牌使用了 Full Access，auth key 设为可重复使用；讲者自己也指出，生产环境应改用 Custom Scopes 限制令牌权限。接下来可以思考的问题是：机器创建好之后，如何用 Ansible 经 Tailscale SSH 自动安装和配置 Caddy，并把 Terraform、cloud-init 与 Ansible 一起放进 CI 工作流？这正是系列第 3 部分要回答的内容。
+
+
+%% --- 正文内容结束 --- %%
+
+\end{document}
