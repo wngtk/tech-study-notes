@@ -245,7 +245,6 @@ This is a separate course, not a FastAPI lecture and not a paper. The YouTube ch
 
 This is a separate talk, not a FastAPI lecture and not a paper. The speaker is Jascha Sohl-Dickstein of Anthropic; the YouTube channel is Stanford HAI. The cover records the publish date as 2026-06-30 and the length as 45:14 (2714 seconds). The catalogue stores that length as 45 minutes and the term as 2026. The PDF filename is English; `_zh` marks the Chinese notes. The catalogue and course record keep the Chinese display title from the first page. The `.tex`, `cover.jpg`, and `figures/` live under `content/courses/jascha-sohl-dickstein-physics-ai-2026/source/01_jascha_sohl_dickstein_physics_ai_2026/`, and the lecture item in `course.json` records `"tex": "source/01_jascha_sohl_dickstein_physics_ai_2026/jascha_sohl_dickstein_physics_ai_2026_zh.tex"`. Recompile from that directory with `xelatex jascha_sohl_dickstein_physics_ai_2026_zh.tex`.
 
-
 ## Infrastructure As Code
 
 | Field | Value |
@@ -255,9 +254,10 @@ This is a separate talk, not a FastAPI lecture and not a paper. The speaker is J
 | Pages | 102 |
 | PDFs | `docs/pdfs/infrastructure_as_code_01_cloud_init_tailscale_zh.pdf` through `infrastructure_as_code_04_jellyfin_vps_caddy_tailscale_zh.pdf` |
 | Source course record | `content/courses/infrastructure-as-code/course.json` |
+| Lecture sources | `content/courses/infrastructure-as-code/source/01_cloud_init_tailscale/` through `04_jellyfin_vps_caddy_tailscale/` |
 | Playlist | https://www.youtube.com/playlist?list=PLbKN2w7aG8EIbpIcZ2iGGsFTIZ-zMqLOn |
 
-This is a separate course from the FastAPI series. The YouTube channel is Tailscale; the speaker is Alex. Lectures are listed in series order, Part 1 through Part 4, even though the playlist currently shows newest first. The four videos were published from 2024-08-02 to 2024-09-14. Lecture lengths in minutes are the video durations rounded to the nearest minute: 9, 15, 36, and 43. The catalogue stores `term: 2024`. The PDF filenames are English; `_zh` marks the Chinese notes. The catalogue and course record keep the Chinese display titles from the first page of each PDF.
+This is a separate course from the FastAPI series. The YouTube channel is Tailscale; the speaker is Alex. Lectures are listed in series order, Part 1 through Part 4, even though the playlist currently shows newest first. The four videos were published from 2024-08-02 to 2024-09-14. Lecture lengths in minutes are the video durations rounded to the nearest minute: 9, 15, 36, and 43. The catalogue stores `term: 2024`. The PDF filenames are English; `_zh` marks the Chinese notes. The catalogue and course record keep the Chinese display titles from the first page of each PDF. Each lecture has a recompilable source folder with the matching `.tex` stem, `cover.jpg`, and the `figures/` referenced by that `.tex`. The lecture items in `course.json` record the optional `"tex"` path. Recompile from a lecture directory with `xelatex` and the `.tex` filename, for example `xelatex infrastructure_as_code_01_cloud_init_tailscale_zh.tex`.
 
 ## Lecture source files
 

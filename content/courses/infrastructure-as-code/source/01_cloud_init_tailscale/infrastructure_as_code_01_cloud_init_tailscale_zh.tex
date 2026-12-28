@@ -1,0 +1,586 @@
+\documentclass[a4paper]{article}
+
+% CJK support: prefer ctex, fallback to XeTeX native line breaking
+\IfFileExists{ctex.sty}{
+  \usepackage[fontset=fandol]{ctex}
+}{
+  % Fallback for minimal TeX installs (e.g. MacTeX Basic, TeX Live scheme-basic)
+  % without ctex/xeCJK. Uses XeTeX's built-in CJK line breaking.
+  \usepackage{fontspec}
+  \XeTeXlinebreaklocale "zh"
+  \XeTeXlinebreakskip = 0pt plus 1pt
+  \IfFontExistsTF{Songti SC}{\setmainfont{Songti SC}}{%
+    \IfFontExistsTF{Noto Serif CJK SC}{\setmainfont{Noto Serif CJK SC}}{}%
+  }
+  \IfFontExistsTF{Heiti SC}{\setsansfont{Heiti SC}}{%
+    \IfFontExistsTF{Noto Sans CJK SC}{\setsansfont{Noto Sans CJK SC}}{}%
+  }
+}
+
+% Basic packages
+\usepackage{amsmath, amssymb}
+\usepackage{graphicx}
+\usepackage[margin=2.5cm]{geometry}
+\emergencystretch=3em
+\usepackage[most]{tcolorbox}
+\usepackage{etoolbox}
+\usepackage{listings}
+\usepackage{hyperref}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{subcaption}
+\usepackage{float}
+\usepackage{tikz}
+\IfFileExists{pgfplots.sty}{
+    \usepackage{pgfplots}
+    \pgfplotsset{compat=1.18}
+}{}
+
+\lstdefinestyle{sh}{language=bash}
+\lstdefinestyle{yaml}{morecomment=[l]{\#},morestring=[b]"}
+\lstdefinelanguage{HCL}{morekeywords={terraform,required_providers,provider,variable,resource,source,version,token,image,name,region,size,ssh_keys,user_data,templatefile},morecomment=[l]{\#},morestring=[b]"}
+\lstdefinestyle{hcl}{language=HCL}
+
+% ===== Highlight boxes =====
+\newtcolorbox{knowledgebox}[1]{
+    enhanced, colback=blue!5!white, colframe=blue!75!black, colbacktitle=blue!75!black,
+    coltitle=white, fonttitle=\bfseries, title={#1}, attach boxed title to top left={yshift=-2mm, xshift=2mm},
+    boxrule=1pt, sharp corners
+}
+
+\newtcolorbox{importantbox}[1]{
+    enhanced, colback=yellow!10!white, colframe=yellow!80!black, colbacktitle=yellow!80!black,
+    coltitle=black, fonttitle=\bfseries, title={#1}, sharp corners
+}
+
+\newtcolorbox{warningbox}[1]{
+    enhanced, colback=red!5!white, colframe=red!75!black, colbacktitle=red!75!black,
+    coltitle=white, fonttitle=\bfseries, title={#1}, sharp corners
+}
+
+\newtcolorbox{practicebox}[1]{
+    enhanced, colback=black!3!white, colframe=black!75, colbacktitle=black!75,
+    coltitle=white, fonttitle=\bfseries, title={#1}, sharp corners
+}
+
+% ===== Code listings =====
+\lstset{
+    basicstyle=\ttfamily\small,
+    keywordstyle=\color{blue},
+    stringstyle=\color{red!60!black},
+    commentstyle=\color{green!60!black},
+    breaklines=true,
+    frame=single,
+    numbers=left,
+    numberstyle=\tiny\color{gray},
+    captionpos=b,
+    extendedchars=false
+}
+
+% ===== Figure provenance and unit macros =====
+% \vtag goes inside \caption{...}; \srcnote{MM:SS--MM:SS} follows the figure environment.
+\newcommand{\vtag}{\protect\footnotemark}
+\newcommand{\srcnote}[1]{\footnotetext{视频画面时间区间：#1。若为裁剪图，时间区间仍对应原视频画面。}}
+% Units work in text and math mode; never hand-write $^\circ$ or \AA inside \mathrm.
+\newcommand{\degC}{\ensuremath{^{\circ}\mathrm{C}}}
+\newcommand{\um}{\ensuremath{\mu\mathrm{m}}}
+\newcommand{\nm}{\ensuremath{\mathrm{nm}}}
+\newcommand{\angstrom}{\ensuremath{\text{\AA}}}
+
+% ===== Front-page metadata =====
+% Fill these in when generating notes.
+\newcommand{\notetitle}{用 cloud-init 与 Tailscale 预配置云主机}
+\newcommand{\notesubtitle}{Infrastructure as Code 系列 · 第 1 部分：cloud-init + Tailscale + DigitalOcean}
+\newcommand{\noteauthors}{lecture-to-notes}
+\newcommand{\notedate}{2026 年 12 月 20 日}
+\newcommand{\videochannel}{Tailscale（讲者：Alex）}
+\newcommand{\videopublishdate}{未注明}
+\newcommand{\videoduration}{9 分 24 秒}
+\newcommand{\videourl}{https://www.youtube.com/watch?v=e-X5FJwrkaA}
+\newcommand{\videocoverpath}{cover.jpg}
+
+\begin{document}
+
+% ===== Title page =====
+\begin{titlepage}
+\centering
+{\Large 课程笔记\par}
+\vspace{1.2cm}
+{\huge\bfseries \notetitle\par}
+\ifdefempty{\notesubtitle}{}{
+\vspace{0.3cm}
+{\large \notesubtitle\par}
+}
+\vspace{0.5cm}
+{\large \noteauthors\par}
+\vspace{0.3cm}
+{\large \notedate\par}
+\vspace{1.0cm}
+
+\ifdefempty{\videocoverpath}{
+{\small 请在生成笔记时填入视频封面图的本地路径。\par}
+}{
+\includegraphics[width=0.82\textwidth,height=0.40\textheight,keepaspectratio]{\videocoverpath}\par
+}
+
+\vfill
+\begin{tcolorbox}[width=0.9\textwidth, colback=black!2!white, colframe=black!60, sharp corners]
+\textbf{视频作者/频道}：\videochannel\par
+\textbf{发布日期}：\videopublishdate\par
+\textbf{视频时长}：\videoduration\par
+\textbf{视频链接}：
+\ifdefempty{\videourl}{
+未填写
+}{
+\href{\videourl}{\nolinkurl{\videourl}}
+}
+\end{tcolorbox}
+\end{titlepage}
+
+\tableofcontents
+\newpage
+
+%% --- 正文内容开始 --- %%
+
+\section{从一段文本开始：cloud-init 要解决什么问题}
+
+新建一台云主机之后，通常还要登录进去做一串重复工作：更新软件包、创建用户、安装服务、写入配置、启动进程。机器只有一两台时，这些步骤手工完成并不难；一旦要反复创建、销毁、重建，或者要把同一套配置交给别人复现，手工步骤就成了最容易出错、也最难追踪的环节。本讲讨论的 cloud-init，正是把这串“开机之后要做的事”提前写成文本，交给虚拟机在第一次启动时自己执行的机制。
+
+讲者 Alex 来自 Tailscale。这是 Tailscale “Infrastructure as Code”（基础设施即代码）系列的第 1 部分，接下来的第 2 部分讲 Terraform，第 3 部分讲 Ansible。第 1 部分刻意只做手工操作：在 DigitalOcean 的网页控制台里创建一台虚拟机，把一段 cloud-init 配置粘贴进去，让这台机器开机后自动安装 Tailscale，并凭一个 auth key 加入讲者自己的 tailnet（Tailscale 为每个账户维护的私有网络）。手工流程的价值在于，它把后面自动化工具要替我们完成的每一步都摆在眼前；理解了这些步骤，再看 Terraform 或 Ansible 的配置文件时，就能知道每一行对应控制台里的哪个动作。
+
+\begin{importantbox}{cloud-init 的核心作用}
+cloud-init 让你只用几行文本，就能预先配置即将在云端启动的虚拟机。这些文本描述了机器首次启动时要创建哪些用户、运行哪些脚本，由系统在初始启动阶段自动执行，因此不需要有人事先登录机器逐条输入命令。
+\end{importantbox}
+
+\subsection{cloud-init 在开机流程中的位置}
+
+讲者把 cloud-init 定位为 DevOps 领域常用的工具：使用者希望自动化创建基础设施，尤其是希望虚拟机在创建出来时就带有特定用户，或者已经执行过特定脚本。关键词是“初始启动过程”（initial boot process）。cloud-init 并不替代后续的配置管理，它负责的是机器从“刚创建、什么都没有”到“可以开始被使用”之间的那一段。
+
+Tailscale 在这里扮演的角色很具体。一台云主机如果要和自己的笔记本或其他设备互相访问，传统做法要配置公网端口、防火墙规则和 SSH 密钥。Tailscale 让节点加入同一个 tailnet 后，彼此就像处在同一个局域网里。于是，cloud-init 要完成的任务可以概括为一句话：在机器第一次启动时安装 Tailscale，并让它自动完成认证，加入指定的 tailnet。
+
+\subsection{从 Canonical 项目到发行版无关的开源项目}
+
+讲者提到，cloud-init 最初是 Canonical（Ubuntu 背后的公司）的项目，后来成为完全开源、并且与发行版无关（distribution agnostic）的项目。这一点对选型有实际意义：同一套 cloud-config 的写法可以用于不同的 Linux 发行版，而不必为每个系统重新学习一种初始化机制。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_01_cloud_config_examples.jpg}
+\caption{cloud-init 官方文档中的 cloud-config 示例。示例用 \texttt{users} 和 \texttt{groups} 声明要创建的用户与用户组，对应讲者所说的“在创建机器时创建特定用户”。\vtag}
+\end{figure}
+\srcnote{00:00:48--00:00:55}
+
+图中的示例采用 YAML 格式，以 \texttt{\#cloud-config} 开头，再用 \texttt{users}、\texttt{groups} 等键描述期望的状态。本视频后面使用的 Tailscale 模板同样是 cloud-config，只是重点放在 \texttt{runcmd}，也就是首次启动时要执行的命令列表。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_02_supported_os.jpg}
+\caption{cloud-init 文档列出的支持系统，包括 Ubuntu、Arch Linux、CentOS、Red Hat、FreeBSD、Fedora 等，印证了讲者所说的“与发行版无关”。\vtag}
+\end{figure}
+\srcnote{00:01:03--00:01:10}
+
+\subsection{user data：把配置交给云平台}
+
+不同云平台接收 cloud-init 配置的入口名称不完全相同。DigitalOcean 把虚拟机称为 Droplet，并支持通过名为 \textbf{user data} 的字段注入 cloud-init 配置。讲者说明，这段文本可以直接复制粘贴到 DigitalOcean 的网页界面中。因此，本视频的操作链条是：
+
+\begin{enumerate}
+  \item 在 DigitalOcean 控制台填写创建 Droplet 所需的常规选项；
+  \item 在高级选项中打开 user data 文本框；
+  \item 从 Tailscale 知识库复制 cloud-config 模板并粘贴进去；
+  \item 生成 Tailscale auth key，替换模板中的占位符；
+  \item 创建 Droplet，等待首次启动完成，再验证 Tailscale 是否已经就绪。
+\end{enumerate}
+
+\begin{knowledgebox}{三个概念的分工}
+\textbf{cloud-init} 是虚拟机内部的初始化程序，负责在首次启动时读取并执行配置；\textbf{cloud-config} 是这种配置常用的 YAML 写法；\textbf{user data} 是 DigitalOcean 等云平台用来接收这段配置的字段。三者分别回答“谁来执行”“写成什么格式”“从哪里交进去”。
+\end{knowledgebox}
+
+\subsection{本章小结}
+
+cloud-init 把虚拟机首次启动时要做的配置写成文本，由系统自动执行。DigitalOcean 通过 user data 字段接收这段文本。第 1 部分用手工方式走完整个流程，目的是看清每一步；接下来先看创建 Droplet 时需要做的几个选择。
+
+\section{在 DigitalOcean 上手工创建 Droplet}
+
+创建 Droplet 的页面依次要求选择区域、镜像、规格、认证方式和主机名。这些选项本身与 Tailscale 无关，但它们决定了 cloud-init 运行在什么样的系统上，以及机器创建后如何登录进去检查结果。讲者强调，接下来几分钟里的所有操作都是手工完成的，自动化留给系列后面的视频。
+
+\subsection{选择区域：就近即可}
+
+第一步是选择区域。讲者选择纽约，因为那里离他的地理位置最近。他的判断是，区域的选择有一定影响，例如人在北半球就没有必要把机器放到悉尼；但美国的各个数据中心，或者位于欧洲时选择欧洲或英国的数据中心，在延迟上都足以满足需要。换句话说，区域不必精挑细选，选一个对自己合理的即可。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_03_do_region.jpg}
+\caption{DigitalOcean 的 Create Droplets 页面，“Choose Region”列出纽约、旧金山、阿姆斯特丹、新加坡、伦敦、多伦多等数据中心，当前选中纽约。\vtag}
+\end{figure}
+\srcnote{00:01:53--00:02:00}
+
+\subsection{选择操作系统：Ubuntu 最新 LTS}
+
+接着选择操作系统。讲者说他几乎总是选择 Ubuntu 最新的 LTS 版本，这次是 24.04。LTS 是长期支持版本，适合作为演示和日常服务器的基础镜像；画面中选中的版本为 24.04 (LTS) x64。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_04_do_image_ubuntu.jpg}
+\caption{“Choose an Image”中选择 Ubuntu，版本下拉框为 24.04 (LTS) x64。\vtag}
+\end{figure}
+\srcnote{00:02:13--00:02:20}
+
+\subsection{选择规格：每月 6 美元的基础型 Droplet}
+
+规格决定 CPU、内存和价格。讲者认为这次不需要每月 32 美元的规格，只需要下方每月 6 美元的基础型（Basic）Droplet，就足以满足当天的演示需要。画面中这一档是 1 GiB 内存、1 个 vCPU、25 GiB SSD 的配置。对于只负责安装 Tailscale、充当网络节点的机器来说，资源需求很小，选最小的基础规格是合理的。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_05_do_size.jpg}
+\caption{Droplet 规格选择：Basic 套餐下，每月 6 美元的 1 GiB / 1 vCPU 规格被选中，旁边还有每月 12、18、24、48 美元等更高规格。\vtag}
+\end{figure}
+\srcnote{00:02:23--00:02:30}
+
+\begin{importantbox}{规格选择的判断}
+规格只需要满足节点的用途。本视频的机器主要安装 Tailscale 并作为网络节点，讲者因此选择每月 6 美元的基础型 Droplet，而不是每月 32 美元的规格。规格越大价格越高，但并不会改变 cloud-init 的执行方式。
+\end{importantbox}
+
+\subsection{SSH 密钥：对 Tailscale SSH 不是必需，但仍然建议保留}
+
+讲者已经在 DigitalOcean 账户中创建过一个 SSH 密钥。他指出，如果使用 Tailscale SSH，这一步完全不是必需的，因为 Tailscale SSH 不依赖事先放入机器的 SSH 密钥。不过他也提醒：如果不在这里选择 SSH 密钥，之后通过 DigitalOcean 控制台连接虚拟机时，系统会要求创建密码。因此他建议还是放一个 SSH 密钥，因为手工创建 root 密码的方式显得有些“严苛”（draconian）。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_06_do_ssh_key.jpg}
+\caption{认证方式选择 SSH Key，并在“Choose your SSH keys”中勾选已有的密钥 baldrick。\vtag}
+\end{figure}
+\srcnote{00:02:48--00:02:55}
+
+这里有一个容易混淆的地方：SSH 密钥服务于传统的 SSH 登录和 DigitalOcean 网页控制台的首次登录体验；Tailscale SSH 则是另一条登录路径，由 tailnet 的访问控制决定谁能登录。两者可以同时存在，选择 SSH 密钥并不妨碍后面启用 Tailscale SSH。
+
+\subsection{命名与高级选项：user data 的入口}
+
+讲者把这台机器命名为“Banana”。随后他指向页面上方的高级选项（Advanced Options），并称之为“魔法发生的地方”。在这里点击“Add Initialization Scripts”，就会出现一个文本框，用来粘贴 cloud-init 配置。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_07_do_advanced_options.jpg}
+\caption{DigitalOcean 的高级选项区域，已勾选“Add Initialization scripts (free)”，说明文字指出它会在 Droplet 首次启动时运行 cloud-init 用户数据脚本。\vtag}
+\end{figure}
+\srcnote{00:03:08--00:03:15}
+
+\begin{table}[H]
+\centering
+\caption{本视频中手工创建 Droplet 时的各项选择}
+\label{tab:droplet}
+\begin{tabular}{@{}lll@{}}
+\toprule
+选项 & 讲者的选择 & 原因 \\
+\midrule
+区域 & 纽约 & 离讲者最近；就近选择即可 \\
+操作系统 & Ubuntu 24.04 LTS & 几乎总是选择最新的 Ubuntu LTS \\
+规格 & Basic，每月 6 美元 & 演示不需要每月 32 美元的规格 \\
+认证方式 & 已有 SSH 密钥 & 使用 Tailscale SSH 时非必需，但可避免被要求设置密码 \\
+主机名 & Banana & 便于在控制台和 tailnet 中识别 \\
+高级选项 & Add Initialization scripts & 打开 user data 文本框，粘贴 cloud-config \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{本章小结}
+
+手工创建 Droplet 时，区域就近选择，系统用 Ubuntu 24.04 LTS，规格用每月 6 美元的基础型，认证方式保留 SSH 密钥。真正决定机器开机后行为的，是高级选项里的 user data。下一节看要粘贴进去的 cloud-config 写了什么。
+
+\section{准备 cloud-config 与 Tailscale auth key}
+
+\subsection{从 Tailscale 知识库复制模板}
+
+讲者回到 Tailscale 知识库中关于用 cloud-init 安装 Tailscale 的文章，向下滚动，然后把整段 Cloud Config 代码块原样复制下来。他特别提醒：开头的 \texttt{\#cloud-config} 这一行必须保持完整，它是 cloud-init 配置开头必须出现的关键字。cloud-init 依靠这个标记识别文本的类型；如果丢失或被改动，平台可能不会把它当作 cloud-config 处理。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_08_kb_cloud_config_template.jpg}
+\caption{Tailscale 知识库文章“Install Tailscale with cloud-init”中的 Cloud config sample template。正文说明所有安装与配置都发生在 \texttt{runcmd} 代码块中，并指出这种方式需要一个 auth key。\vtag}
+\end{figure}
+\srcnote{00:03:18--00:03:26}
+
+下面是知识库给出的模板全文。它与视频画面中的内容一致，其中的 auth key 是占位符。
+
+\begin{lstlisting}[style=yaml,caption={Tailscale 知识库的 cloud config 示例模板（auth key 为占位符）}]
+#cloud-config
+# The above header must generally appear on the first line of a cloud config
+# file, but all other lines that begin with a # are optional comments.
+
+runcmd:
+  # One-command install, from https://tailscale.com/download/
+  - ['sh', '-c', 'curl -fsSL https://tailscale.com/install.sh | sh']
+  # Set sysctl settings for IP forwarding (useful when configuring an exit node)
+  - ['sh', '-c', "echo 'net.ipv4.ip_forward = 1' | sudo tee -a /etc/sysctl.d/99-tailscale.conf && echo 'net.ipv6.conf.all.forwarding = 1' | sudo tee -a /etc/sysctl.d/99-tailscale.conf && sudo sysctl -p /etc/sysctl.d/99-tailscale.conf" ]
+  # Generate an auth key from your Admin console
+  # https://login.tailscale.com/admin/settings/keys
+  # and replace the placeholder below
+  - ['tailscale', 'up', '--auth-key=tskey-abcdef1432341818']
+  # (Optional) Include this line to make this node available over Tailscale SSH
+  - ['tailscale', 'set', '--ssh']
+  # (Optional) Include this line to configure this machine as an exit node
+  - ['tailscale', 'set', '--advertise-exit-node']
+\end{lstlisting}
+
+模板开头的注释说明，\texttt{\#cloud-config} 通常必须出现在文件第一行，而其他以 \texttt{\#} 开头的行只是可选注释。知识库页面还说明，Tailscale 的全部安装与配置都发生在 \texttt{runcmd} 块中；如果已经有一份 cloud-config，可以把这个块追加到文件末尾，或者直接作为整个文件。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_09_do_user_data_pasted.jpg}
+\caption{粘贴到 DigitalOcean user data 文本框中的 cloud-config。首行 \texttt{\#cloud-config} 被选中高亮，\texttt{tailscale up} 一行此时仍是占位 auth key。\vtag}
+\end{figure}
+\srcnote{00:03:28--00:03:36}
+
+\subsection{逐行理解 runcmd}
+
+讲者在填好 auth key 之后，逐段解释了这份配置在做什么。按执行顺序，可以分为五步。
+
+\textbf{下载并安装 Tailscale。}第一条命令通过官方安装脚本安装 Tailscale：
+\begin{lstlisting}[style=sh,caption={安装 Tailscale}]
+curl -fsSL https://tailscale.com/install.sh | sh
+\end{lstlisting}
+\texttt{curl} 的 \texttt{-f} 在服务器返回错误时让命令失败，\texttt{-s} 关闭进度输出，\texttt{-S} 在静默模式下仍显示错误，\texttt{-L} 跟随重定向；下载到的脚本交给 \texttt{sh} 执行。
+
+\textbf{开启 IP 转发。}第二条命令用 \texttt{sysctl} 设置 IP 转发。讲者解释，这样做是为了让 Linux 内核能够转发数据包，以便把这个节点用作 exit node（出口节点），或者做某种子网路由（subnet routing）。命令把 IPv4 与 IPv6 的转发设置追加到 \texttt{/etc/sysctl.d/99-tailscale.conf}，再重新加载：
+\begin{lstlisting}[style=sh,caption={开启 IPv4 与 IPv6 转发}]
+echo 'net.ipv4.ip_forward = 1' | sudo tee -a /etc/sysctl.d/99-tailscale.conf && echo 'net.ipv6.conf.all.forwarding = 1' | sudo tee -a /etc/sysctl.d/99-tailscale.conf && sudo sysctl -p /etc/sysctl.d/99-tailscale.conf
+\end{lstlisting}
+
+\textbf{认证并加入 tailnet。}\texttt{tailscale up --auth-key=...} 用 auth key 把节点认证到 tailnet。auth key 相当于一张预先签发的入网凭证，机器拿到它就能自动完成登录，不需要有人在浏览器里点击授权链接。
+
+\textbf{启用 Tailscale SSH。}\texttt{tailscale set --ssh} 让这个节点可以通过 Tailscale SSH 访问。模板把这一行标为可选。
+
+\textbf{请求作为 exit node。}\texttt{tailscale set --advertise-exit-node} 请求把这台机器作为出口节点对外宣告。模板同样把它标为可选。需要注意的是，宣告只是提出请求，是否真正生效还取决于 tailnet 管理端是否批准。
+
+\begin{table}[H]
+\centering
+\caption{cloud-config 中各条 \texttt{runcmd} 的作用}
+\label{tab:runcmd}
+\begin{tabular}{@{}p{0.42\textwidth}p{0.48\textwidth}@{}}
+\toprule
+命令 & 作用 \\
+\midrule
+安装脚本 \texttt{install.sh} & 下载并安装 Tailscale \\
+\texttt{sysctl} 转发设置 & 开启 IPv4/IPv6 转发，为 exit node 或子网路由做准备 \\
+\texttt{tailscale up --auth-key=...} & 用 auth key 把节点认证并加入 tailnet \\
+\texttt{tailscale set --ssh} & 可选：允许通过 Tailscale SSH 访问该节点 \\
+\texttt{tailscale set --advertise-exit-node} & 可选：请求把该节点宣告为 exit node \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+讲者还补充，可以在这里追加任何其他参数，也就是任何本来会传给 \texttt{tailscale set} 命令的参数；这些参数也可以合并写成一行。
+
+\subsection{生成 auth key}
+
+接下来要到 tailscale.com 生成 auth key。讲者的路径是：进入管理后台，点击 Settings，再在 Personal Settings 下找到 Keys，然后生成一个 auth key。他把这个 key 的描述命名为“Banana”，并说明名字本身并不重要。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_10_generate_auth_key.jpg}
+\caption{Generate auth key 对话框：Description 填为 Banana，Reusable 打开，Ephemeral 关闭，Expiration 打开。\vtag}
+\end{figure}
+\srcnote{00:03:54--00:04:02}
+
+对话框中的几个选项，讲者逐一给出了选择：
+\begin{itemize}
+  \item \textbf{Reusable}（可重复使用）：选“是”，因为这是演示；
+  \item \textbf{Ephemeral}（临时节点）：选“否”，这次并不关心这个选项；
+  \item \textbf{Tags}（标签）：如果愿意，可以设置标签，标签在 ACL（访问控制列表）中定义；
+  \item \textbf{有效期}：90 天，对当天要做的事情绰绰有余。
+\end{itemize}
+
+\begin{knowledgebox}{标签与 ACL}
+讲者提醒，如果在生成 auth key 时看不到标签选项，需要先在 ACL 中创建标签，对话框下方也有相应提示。做法是点击 Access Controls 标签页，在 ACL 中定义标签。对这次演示来说，标签并不重要，因此讲者没有改动。
+\end{knowledgebox}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_11_acl_tags.jpg}
+\caption{Tailscale 的 Access Controls 页面。左侧是 ACL 策略的 JSON 编辑器，其中可以看到 \texttt{tagOwners} 相关定义；标签需要先在这里定义，才能在生成 auth key 时选用。\vtag}
+\end{figure}
+\srcnote{00:04:12--00:04:20}
+
+\subsection{把 auth key 填回 user data}
+
+生成 key 之后，讲者把它复制到剪贴板，回到 DigitalOcean 标签页，粘贴到对应的那一行。他中途发现需要保留 \texttt{--auth-key=} 这部分，只替换后面的占位值。这个小插曲说明，替换占位符时要保留参数名和等号，否则这一行就不再是合法的 	exttt{--auth-key} 参数。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_12_userdata_key_and_options.jpg}
+\caption{填入 auth key 之后的 user data 全文：安装命令、IP 转发设置、带 auth key 的 \texttt{tailscale up}，以及可选的 \texttt{--ssh} 与 \texttt{--advertise-exit-node} 两行。画面中的 auth key 已做模糊处理。\vtag}
+\end{figure}
+\srcnote{00:05:09--00:05:17}
+
+\begin{warningbox}{auth key 是敏感凭证}
+auth key 能让持有它的机器加入你的 tailnet。视频画面中一度出现了完整的 auth key，本讲义已在配图中将其模糊处理。实际操作时不要把真实的 auth key 写进公开的文档、截图或代码仓库；演示结束后，可以在管理后台吊销不再需要的 key。
+\end{warningbox}
+
+到这里，讲者说配置文件里还有一些内容，但整体上已经基本完成。随后他点击 Create Droplet，等待机器完成创建。
+
+\subsection{本章小结}
+
+cloud-config 的首行 \texttt{\#cloud-config} 不能改动；\texttt{runcmd} 依次完成安装 Tailscale、开启 IP 转发、用 auth key 加入 tailnet，以及可选地启用 Tailscale SSH 和宣告 exit node。auth key 在管理后台的 Keys 页面生成，本例设为可重复使用、非临时、有效期 90 天，填回配置时要保留 \texttt{--auth-key=}。下一步是验证机器是否真的按预期完成了这些工作。
+
+\section{验证：节点是否已经加入 tailnet}
+
+\subsection{通过 DigitalOcean 网页控制台查看}
+
+创建完成后，讲者点击页面右侧的 Console。他提醒，虚拟机启动并完成初始化可能需要几分钟（讲者说大约需要 2 分钟）；准备好之后，点击 Console 按钮，就会在浏览器中进入这台远程虚拟机的 shell。
+
+\begin{lstlisting}[style=sh,caption={在控制台中检查 Tailscale 状态}]
+tailscale status
+\end{lstlisting}
+
+讲者预期 Tailscale 已经因为之前设置的 cloud-init 而安装在这台虚拟机上。结果显示，Banana 已经成为他的 tailnet 成员。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_13_console_tailscale_status.jpg}
+\caption{Banana 的 DigitalOcean 网页控制台，系统为 Ubuntu 24.04 LTS。执行 \texttt{tailscale status} 后列出 tailnet 中的节点，其中包含名为 banana 的本机，说明它已经加入 tailnet。\vtag}
+\end{figure}
+\srcnote{00:05:38--00:06:06}
+
+\subsection{在 Tailscale 管理后台确认}
+
+讲者又回到 Tailscale 控制台，进入 Machines 页面，确认 Banana 已经建立。他还指出，可以看到 SSH 已被请求，并且这台机器也具备 exit node 功能。这两点正好对应 cloud-config 中最后两行可选命令。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_14_machines_ssh_exitnode.jpg}
+\caption{Tailscale 管理后台的 Machines 列表。banana 一行带有 SSH 与 Exit Node 标记，说明节点已加入，并且两项可选功能都已提出。\vtag}
+\end{figure}
+\srcnote{00:05:53--00:06:01}
+
+\subsection{手工流程省去了什么}
+
+讲者总结说，现在就可以使用这台虚拟机了。整个过程中不需要输入任何安装命令：除了复制粘贴 auth key，不需要执行 \texttt{apt-get install}，也不需要手工 \texttt{curl} 安装脚本，这些都由从 Tailscale 知识库复制来的 cloud-init 配置完成。
+
+\begin{practicebox}{复现时的检查清单}
+\begin{enumerate}
+  \item user data 第一行是 \texttt{\#cloud-config}；
+  \item \texttt{--auth-key=} 后面是真实的 auth key，而不是占位符；
+  \item 机器启动后等待几分钟，再打开 Console；
+  \item \texttt{tailscale status} 能列出 tailnet 中的节点；
+  \item Machines 页面能看到新节点，以及 SSH、Exit Node 标记。
+\end{enumerate}
+\end{practicebox}
+
+\subsection{本章小结}
+
+验证分两处进行：在 Droplet 的网页控制台运行 \texttt{tailscale status}，确认本机已在 tailnet 中；在 Tailscale 管理后台的 Machines 页面确认节点及其 SSH、Exit Node 标记。结果说明，cloud-init 在首次启动时完成了安装、认证和可选功能的设置。
+
+\section{从手工到自动化：Terraform 预告}
+
+\subsection{基础设施即代码的含义}
+
+讲者指出，手工操作并不是 cloud-init 的重点，真正的目标是开始自动化。基础设施即代码的一个核心原则是：可以把整个基础设施定义在一个文本文件中，提交到某个 Git 仓库，纳入源代码管理。这样做的好处是，创建机器的每项选择——区域、镜像、规格、user data——都变成可以审阅、比较和复用的文本。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_15_terraform_main_tf.jpg}
+\caption{Terraform 预告中的 \texttt{main.tf}：声明 DigitalOcean provider 与版本，定义 \texttt{do\_token} 和 \texttt{tailscale\_auth\_key} 两个变量，并定义 \texttt{digitalocean\_droplet} 资源，其中包含镜像、名称、区域、规格和 SSH 密钥。\vtag}
+\end{figure}
+\srcnote{00:07:05--00:07:13}
+
+画面中的 \texttt{main.tf} 把本视频手工选择的内容写成了资源参数：镜像 \texttt{ubuntu-24-04-x64}、区域 \texttt{nyc1}、规格 \texttt{s-1vcpu-1gb}，以及 SSH 密钥。DigitalOcean API 令牌和 Tailscale auth key 则被声明为变量，不直接写在配置里。下面根据画面与系列配套仓库整理出这份 \texttt{main.tf}：
+
+\begin{lstlisting}[style=hcl,caption={系列配套仓库中的 main.tf（与视频画面一致）}]
+terraform {
+  required_providers {
+    digitalocean = {
+      source  = "digitalocean/digitalocean"
+      version = "~> 2.0"
+    }
+  }
+}
+
+variable "do_token" {}
+variable "tailscale_auth_key" {}
+
+provider "digitalocean" {
+  token = var.do_token
+}
+
+resource "digitalocean_droplet" "droplet" {
+  image     = "ubuntu-24-04-x64"
+  name      = "nyc1-terraform-caddy"
+  region    = "nyc1"
+  size      = "s-1vcpu-1gb"
+  # doctl -t dop_v1_token compute ssh-key list
+  ssh_keys  = [42950830]
+  user_data = templatefile("digitalocean.tftpl", { tailscale_auth_key = var.tailscale_auth_key })
+}
+\end{lstlisting}
+
+最后一行 \texttt{user\_data} 用 \texttt{templatefile} 读取 cloud-init 模板，并把变量 \texttt{tailscale\_auth\_key} 填入模板。这正对应手工流程中“把模板粘贴进 user data，再替换 auth key”的两步。
+
+\subsection{一条命令完成部署}
+
+讲者演示，要在 DigitalOcean 上部署一台预装 Tailscale 和 Docker 的机器，只需输入 \texttt{terraform apply}，再输入 \texttt{yes} 确认，Terraform 就会执行这些步骤。回到 DigitalOcean，可以看到主项目中出现了一台正由 Terraform 创建的新虚拟机，画面显示已经过了 10 秒，仍在创建中。这台机器是 Terraform 通过 API 自动创建的，cloud-init 内容已经预先填好，并带有 auth key；凭 DigitalOcean API 令牌，Terraform 能够在云端创建这些资源。
+
+\begin{lstlisting}[style=sh,caption={Terraform 部署命令}]
+terraform apply
+\end{lstlisting}
+
+讲者进一步指出，这种方式可以放进 CI 环境，例如 GitHub Actions、Jenkins 或其他 CI 工作流，以程序化的方式完成部署。
+
+\subsection{验证自动化结果}
+
+检查自动化是否成功，最简单的方法之一是进入虚拟机控制台执行几条命令。讲者在控制台输入 \texttt{tailscale status}，看到这个节点已经在他的 tailnet 上。这意味着位于纽约某个数据中心的节点，可以像在同一个局域网中一样，与 tailnet 上的其他节点通信。
+
+\begin{lstlisting}[style=sh,caption={检查节点状态并测试与笔记本的连通性}]
+tailscale status
+ping mbp-baldrick
+\end{lstlisting}
+
+随后他 ping 了 \texttt{mbp-baldrick}，也就是录制演示所用的笔记本电脑。结果显示，DigitalOcean 上的 Droplet 正通过 Tailscale 直接与笔记本通信，尽管中间隔着一个没有开放任何端口的家庭防火墙。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_16_terraform_ping_tailscale.jpg}
+\caption{Terraform 创建的 nyc1-terraform-caddy 的控制台。\texttt{tailscale status} 列出该节点及 tailnet 中的其他设备，\texttt{ping mbp-baldrick.velociraptor-noodlefish.ts.net} 收到回复，延迟约 93 ms。\vtag}
+\end{figure}
+\srcnote{00:08:50--00:08:58}
+
+讲者还提到，他在这份 cloud-init 文件中额外加入了 Docker 安装脚本。因此这个节点不仅预装了 Tailscale 并预先认证到 tailnet，还可以直接运行 Docker 容器。
+
+\subsection{本章小结}
+
+手工流程中的每一项选择都可以写成 Terraform 配置，再由 \texttt{terraform apply} 通过 API 执行。自动化创建的节点同样可以用 \texttt{tailscale status} 和 \texttt{ping} 验证，并且能够跨越家庭防火墙与 tailnet 中的设备直接通信。
+
+\section{总结与延伸}
+
+\subsection{讲者的收束}
+
+讲者认为 Terraform 非常强大，细节会在下一个视频中展开。回到第 1 部分本身，它证明了一件事：只要把 Tailscale 知识库的 cloud-config 粘贴到 DigitalOcean 的 user data 中，并填入一个 auth key，新建的 Droplet 就会在首次启动时自动安装 Tailscale、加入 tailnet，并按需启用 Tailscale SSH 和 exit node 宣告，整个过程不需要登录机器执行安装命令。
+
+\subsection{讲义整理：一条完整的操作链}
+
+把视频内容按依赖关系重新排列，可以得到下面这条链：
+
+\begin{enumerate}
+  \item \textbf{平台选择}：区域、Ubuntu 24.04 LTS、每月 6 美元的基础规格、SSH 密钥和主机名，决定机器的基本形态；
+  \item \textbf{配置入口}：高级选项中的 Add Initialization scripts 打开 user data；
+  \item \textbf{配置内容}：cloud-config 的 \texttt{runcmd} 描述首次启动时要做的事；
+  \item \textbf{身份凭证}：auth key 让节点无需人工交互即可加入 tailnet；
+  \item \textbf{验证}：\texttt{tailscale status} 与 Machines 页面从机器内部和管理端两个角度确认结果。
+\end{enumerate}
+
+这条链也解释了后续自动化的分工。Terraform 负责第 1、2 步，也就是创建资源并把 user data 交给平台；cloud-init 负责第 3、4 步，也就是在机器内部执行配置；auth key 是两者之间的桥梁。手工完成一遍之后，就能看清自动化工具究竟替代了哪些点击。
+
+\subsection{边界与注意事项}
+
+\begin{itemize}
+  \item 本视频的 cloud-config 来自 Tailscale 知识库模板，其中 \texttt{--ssh} 与 \texttt{--advertise-exit-node} 是可选项；不需要这些功能时可以去掉。
+  \item exit node 的宣告是请求，管理后台中出现 Exit Node 标记表示功能已被提出；实际使用时仍需确认管理端的批准状态。
+  \item SSH 密钥对 Tailscale SSH 不是必需的，但讲者建议保留，以免通过 DigitalOcean 控制台登录时被要求设置密码。
+  \item auth key 属于敏感凭证，不应出现在公开材料中；本讲义已对画面中的 auth key 做模糊处理。
+  \item 虚拟机启动和 cloud-init 执行需要时间，创建后应等待几分钟再检查。
+\end{itemize}
+
+\subsection{下一步}
+
+系列第 2 部分将用 Terraform 把这里的手工步骤写成配置文件，并通过变量注入 auth key；第 3 部分再用 Ansible 在机器加入 tailnet 之后继续做配置管理。读者可以先按本讲义的检查清单手工复现一次，再对照第 2 部分，观察每一项控制台选择在 \texttt{main.tf} 中对应哪个参数。
+
+%% --- 正文内容结束 --- %%
+
+\end{document}

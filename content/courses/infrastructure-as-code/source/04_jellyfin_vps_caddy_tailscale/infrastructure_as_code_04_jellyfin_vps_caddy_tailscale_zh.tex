@@ -1,0 +1,773 @@
+\documentclass[a4paper]{article}
+
+\IfFileExists{ctex.sty}{
+  \usepackage[fontset=fandol]{ctex}
+}{
+  \usepackage{fontspec}
+  \XeTeXlinebreaklocale "zh"
+  \XeTeXlinebreakskip = 0pt plus 1pt
+  \IfFontExistsTF{Noto Serif CJK SC}{\setmainfont{Noto Serif CJK SC}}{}
+}
+\usepackage{amsmath, amssymb}
+\usepackage{graphicx}
+\usepackage[margin=2.5cm]{geometry}
+\emergencystretch=3em
+\usepackage[most]{tcolorbox}
+\usepackage{etoolbox}
+\usepackage{listings}
+\usepackage[hidelinks]{hyperref}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{subcaption}
+\usepackage{float}
+\usepackage{tikz}
+\usetikzlibrary{positioning}
+
+\newtcolorbox{knowledgebox}[1]{
+    enhanced, colback=blue!5!white, colframe=blue!75!black, colbacktitle=blue!75!black,
+    coltitle=white, fonttitle=\bfseries, title={#1}, attach boxed title to top left={yshift=-2mm, xshift=2mm},
+    boxrule=1pt, sharp corners}
+\newtcolorbox{importantbox}[1]{
+    enhanced, colback=yellow!10!white, colframe=yellow!80!black, colbacktitle=yellow!80!black,
+    coltitle=black, fonttitle=\bfseries, title={#1}, sharp corners}
+\newtcolorbox{warningbox}[1]{
+    enhanced, colback=red!5!white, colframe=red!75!black, colbacktitle=red!75!black,
+    coltitle=white, fonttitle=\bfseries, title={#1}, sharp corners}
+\newtcolorbox{practicebox}[1]{
+    enhanced, colback=black!3!white, colframe=black!75, colbacktitle=black!75,
+    coltitle=white, fonttitle=\bfseries, title={#1}, sharp corners}
+
+\lstset{
+    basicstyle=\ttfamily\small,
+    commentstyle=\color{green!50!black},
+    breaklines=true,
+    frame=single,
+    numbers=left,
+    numberstyle=\tiny\color{gray},
+    captionpos=b,
+    extendedchars=false,
+    columns=fullflexible,
+    keepspaces=true
+}
+
+\newcommand{\vtag}{\protect\footnotemark}
+\newcommand{\srcnote}[1]{\footnotetext{视频画面时间区间：#1。若为裁剪图，时间区间仍对应原视频画面。}}
+
+\newcommand{\notetitle}{用云 VPS 与 Caddy 随时随地远程访问 Jellyfin}
+\newcommand{\notesubtitle}{Infrastructure as Code 系列 第 4 部分}
+\newcommand{\noteauthors}{lecture-to-notes}
+\newcommand{\notedate}{2026 年 12 月 20 日}
+\newcommand{\videochannel}{Tailscale（主讲：Alex）}
+\newcommand{\videopublishdate}{2024-09}
+\newcommand{\videoduration}{42 分 34 秒}
+\newcommand{\videourl}{https://www.youtube.com/watch?v=8iRgvhRpyK4}
+\newcommand{\videocoverpath}{cover.jpg}
+
+\sloppy
+\newcommand{\code}[1]{\texttt{#1}}
+\begin{document}
+
+\begin{titlepage}
+\centering
+{\Large 课程笔记\par}
+\vspace{1.2cm}
+{\huge\bfseries \notetitle\par}
+\vspace{0.3cm}
+{\large \notesubtitle\par}
+\vspace{0.5cm}
+{\large \noteauthors\par}
+{\large \notedate\par}
+\vspace{1.0cm}
+\includegraphics[width=0.82\textwidth,height=0.40\textheight,keepaspectratio]{\videocoverpath}\par
+\vfill
+\begin{tcolorbox}[width=0.9\textwidth, colback=black!2!white, colframe=black!60, sharp corners]
+\textbf{视频作者/频道}：\videochannel\par
+\textbf{发布日期}：\videopublishdate\par
+\textbf{视频时长}：\videoduration\par
+\textbf{视频链接}：\href{\videourl}{\nolinkurl{\videourl}}
+\end{tcolorbox}
+\end{titlepage}
+
+\tableofcontents
+\newpage
+
+
+%% --- 正文内容开始 --- %%
+
+\section{导读：把家里的 Jellyfin 接到公网上}
+
+本讲是 Tailscale 的 \emph{Infrastructure as Code}（基础设施即代码）系列的第 4 部分，主讲人 Alex 把它称为这个系列的“总装”视频。前三部分分别讲了 cloud-init 如何在新机器首次启动时预先把它加入 tailnet（Tailscale 组成的私有网络）、Terraform 如何创建云主机，以及 Ansible 如何配置云主机上的软件。这一讲不再逐个解释工具原理，而是把这些组件拼成一个完整、可用的系统：\textbf{在 DigitalOcean 的云主机（droplet）上部署反向代理 Caddy，通过 Tailscale 把请求转发到家中地下室运行的 Jellyfin}。
+
+为什么需要这样一套系统？Jellyfin 是完全自托管的开源媒体服务器，没有云端组件。相比之下，同类产品 Plex 借助厂商提供的云端发现与认证层实现远程访问，代价是隐私方面的顾虑；而且一旦外网断开，就无法访问本地媒体。Jellyfin 避开了这些问题，却把“如何从外面访问”这件事留给了使用者。主讲人的方案是：公网用户访问自己的域名 \nolinkurl{jf.initech.video}，请求先到达云端 Caddy，Caddy 再沿 Tailscale 建立的加密 WireGuard 隧道回到家庭网络中的 Jellyfin。整个过程遵循基础设施即代码的原则，用 Terraform 和 Ansible 完成。
+
+\begin{importantbox}{本讲的核心问题}
+如何用可重复执行的代码，在云端快速部署一台带自动 HTTPS 的 Caddy 反向代理，并借助 Tailscale 把藏在家庭住宅防火墙后面、没有任何公网开放端口的 Jellyfin 发布到自己的域名上？
+\end{importantbox}
+
+阅读时可以带着三个问题：第一，整套系统由哪些角色组成，数据流经过哪些环节？第二，域名、DNS、证书和密钥分别在哪里配置，为什么要这样分工？第三，从零开始部署时，命令的先后顺序是什么，每一步怎样确认成功？
+
+\subsection{开场速通：三分钟多一点完成部署}
+主讲人先用一段“速通”展示基础设施即代码的效果。在所有配置都已预先写好的前提下，他按下秒表，执行第一条命令 \code{just apply}。这条命令通过 Terraform 到 DigitalOcean 创建 Linux 虚拟机，随后安装 Tailscale 等软件包、创建用户，并用 auth key 把新节点预先认证加入 tailnet。这一步通常要花几分钟，是整条自动化流程中最耗时的部分。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_01.jpg}
+\caption{速通演示：\code{just apply} 后，Terraform 列出即将创建的 Droplet 参数，包括区域 \code{nyc1}、规格 \code{s-1vcpu-1gb}、镜像 \code{ubuntu-24-04-x64} 和 SSH 密钥 \code{42950830}；输入 \code{yes} 后开始创建。右侧主讲人手持秒表计时。\vtag}
+\end{figure}
+\srcnote{02:15--02:29}
+
+1分43秒时，新节点出现在 Tailscale 管理后台。接着执行 \code{just run caddy}，Ansible 通过 SSH 连接远端主机并配置 Caddy；这里\textbf{没有安装任何 SSH 密钥}，认证由 Tailscale 在底层完成。到 2分15秒时，Caddy 配置完毕。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_02.jpg}
+\caption{速通演示：\code{just run caddy} 的 Ansible 输出，各项任务显示 \code{changed}；末尾的 PLAY RECAP 为 \code{ok=11 changed=7 failed=0}，说明配置过程没有失败。\vtag}
+\end{figure}
+\srcnote{03:15--03:29}
+
+再等一会儿，让 Cloudflare 上的 DNS 记录生效，3分20秒（含 DNS 传播）后，浏览器就能通过 \nolinkurl{jf.initech.video} 打开 Jellyfin。主讲人总结：借助基础设施即代码，可以在不到 3 分半的时间里从零创建一台全新的虚拟机，并让 Jellyfin 预先配置好经 Caddy 反向代理访问。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_03.jpg}
+\caption{速通演示的终点：浏览器通过 \nolinkurl{jf.initech.video} 打开 Jellyfin 首页，页面上有 Continue Watching 与 My Media 等内容，说明从创建主机到公网访问的整条链路已经打通。\vtag}
+\end{figure}
+\srcnote{03:30--03:44}
+
+\subsection{本章小结}
+本讲是系列的总装：用 Terraform 和 cloud-init 在 DigitalOcean 上创建并接入 tailnet 的云主机，用 Ansible 配置 Caddy，再通过 Tailscale 把公网请求送回家庭网络中的 Jellyfin。速通演示表明，配置预先写好后，整个部署可以在 3分20秒左右完成。
+
+\section{整体架构与各个组件的分工}
+
+在动手之前，先把系统拆成几个角色，有助于理解后面每一步配置的用途。
+
+\begin{itemize}
+\item \textbf{后端}：家庭网络中的 FakeNAS，一台运行在 Proxmox 之上的 Ubuntu 虚拟机，Jellyfin 以 Docker 容器形式运行在它上面，对外映射到 2285 端口。它位于住宅防火墙之后，没有向公网开放任何端口。
+\item \textbf{前端}：DigitalOcean 上名为 \code{nyc1-terraform-caddy} 的 Droplet，位于纽约数据中心，拥有公网可路由的 IPv4 地址，运行反向代理 Caddy。
+\item \textbf{连接层}：Tailscale。前端和后端都加入同一个 tailnet，Caddy 通过 tailnet 内的名称 \code{fakenas} 和 2285 端口访问 Jellyfin。
+\item \textbf{域名与 DNS}：域名在 Porkbun 注册，权威 DNS 托管在 Cloudflare；Cloudflare 还为 Caddy 的 DNS 挑战提供 API，用于自动申请 TLS 证书。
+\item \textbf{编排工具}：Terraform 负责创建云主机，cloud-init 负责首次启动时的初始化，Ansible 负责安装和配置 Caddy，\code{just} 把这些长命令封装成短命令。
+\end{itemize}
+
+一次公网访问的路径可以概括为：用户浏览器 $\rightarrow$ DNS 解析 \nolinkurl{jf.initech.video} 得到 Droplet 的公网 IPv4 $\rightarrow$ 纽约的 Caddy（HTTPS）$\rightarrow$ Tailscale 加密隧道 $\rightarrow$ 罗利家中的 \code{fakenas:2285}。视频结尾的播放演示正是沿这条路径完成的：视频从罗利的家中出发，上行到纽约，再回到观看者。
+
+\begin{knowledgebox}{反向代理在这里做什么}
+反向代理站在服务器一侧，代替后端接收客户端请求。Caddy 根据请求头中的域名判断用户想访问哪个站点，再把请求转发给对应的后端。对用户来说，看到的只有 \nolinkurl{jf.initech.video} 这个地址和有效的 HTTPS 证书；后端 Jellyfin 的真实位置和端口被隐藏在代理之后。
+\end{knowledgebox}
+
+\subsection{本章小结}
+系统由家庭后端 Jellyfin、云端前端 Caddy、作为连接层的 Tailscale、托管 DNS 的 Cloudflare 以及 Terraform/cloud-init/Ansible 编排工具组成。理解“公网 $\rightarrow$ 云端 Caddy $\rightarrow$ Tailscale $\rightarrow$ 家庭后端”这条路径，是理解后续所有配置的前提。
+
+\section{前置条件与工作站准备}
+
+\subsection{需要准备的六样东西}
+主讲人列出了完成本项目所需的前置条件：
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_04.jpg}
+\caption{前置条件幻灯片：自己的域名、对域名 NS（名称服务器）的控制权、公共 DNS 服务账户（Cloudflare）、一个可被代理的服务（Jellyfin）、VPS 提供商（DigitalOcean），以及一台工作站客户端（Mac）。\vtag}
+\end{figure}
+\srcnote{06:45--06:59}
+
+\begin{enumerate}
+\item \textbf{自己的域名}。可以在 Namecheap、Porkbun、GoDaddy、Hover 等注册商购买，本讲使用 Porkbun。一个 \code{.com} 或其他顶级域通常每年 10 美元左右或更少。
+\item \textbf{对域名名称服务器的控制权}。刚购买的域名一般同时拥有 DNS 和名称服务器的控制权，注册商面板中通常有自定义名称服务器的选项。
+\item \textbf{公共 DNS 服务账户}。本讲使用 Cloudflare。主讲人习惯把“在哪里注册域名”和“在哪里托管 DNS”分开；而且本讲使用的代码和自动申请 TLS 证书的插件是专门针对 Cloudflare 测试的。
+\item \textbf{一个要被代理的服务}。本讲选择 Jellyfin，因为它对带宽要求较高；如果这套方案能流畅代理 Jellyfin，其他服务也可以用同样的方法代理。
+\item \textbf{云 VPS 提供商账户}。本讲使用 DigitalOcean，代码针对 Cloudflare 和 DigitalOcean 测试过，也可以改成 Linode、Hetzner 或 AWS。关键是这台机器要有\textbf{公网可路由的 IPv4 地址}，这样才能从公网任何地方访问它和上面的反向代理。
+\item \textbf{运行代码的客户端设备}。本讲使用 Mac，因为它有类 Unix/POSIX 的 shell，可以像 Linux 一样使用。
+\end{enumerate}
+
+\subsection{在 Mac 上安装五个工具}
+如果还没有安装 Homebrew，先到 \nolinkurl{brew.sh} 复制安装命令安装 \code{brew}。然后安装五个软件包：
+
+\begin{lstlisting}[language=bash,caption={工作站需要安装的工具（依据视频口述整理）}]
+brew install doctl ansible terraform bind just
+\end{lstlisting}
+
+\begin{itemize}
+\item \textbf{doctl}：DigitalOcean 的命令行工具，通过 API 列出 SSH 密钥、查看虚拟机规格等。
+\item \textbf{Ansible} 与 \textbf{Terraform}：本讲代码底层依赖的两个工具链。
+\item \textbf{bind}：一个元软件包，包含多个网络相关工具，本讲需要其中的 \code{dig} 来检查 DNS 配置是否正确。
+\item \textbf{just}：命令运行器，可以把一串又长又复杂的命令写进一个文件，像脚本一样按名称调用其中的某条命令。
+\end{itemize}
+
+\begin{practicebox}{工作站准备检查清单}
+在开始后续步骤前，确认终端中能运行以下 5 个工具：\code{doctl version}、\code{ansible --version}、\code{terraform version}、\code{dig -v}、\code{just --version}。任何一项提示找不到命令，都先回到 Homebrew 安装对应软件包，否则后面查询 SSH 密钥、执行 Terraform 或检查 DNS 时会中断。
+\end{practicebox}
+
+\subsection{本章小结}
+项目需要域名及其 NS 控制权、Cloudflare 账户、Jellyfin、带公网 IPv4 的 VPS 和一台类 Unix 工作站；工作站上安装 doctl、Ansible、Terraform、bind（提供 \code{dig}）和 just 共五个工具。
+
+\section{把域名的名称服务器指向 Cloudflare}
+
+名称服务器告诉互联网的 DNS 体系到哪里查找某个域名的权威记录。默认情况下，新买的域名指向注册商自己的名称服务器；本讲要把 \nolinkurl{initech.video} 的名称服务器改为 Cloudflare 分配的名称服务器。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_05.jpg}
+\caption{Porkbun 的“Edit Authoritative Nameservers”对话框，列出该域名默认的 Porkbun 名称服务器，并提示名称服务器更新最多需要 48 小时才能生效。\vtag}
+\end{figure}
+\srcnote{09:15--09:29}
+
+操作步骤是：登录 Cloudflare，点击添加域名（Add domain），输入 \nolinkurl{initech.video}。主讲人再次强调，Cloudflare 本身也是注册商，但他希望注册和 DNS 托管分开。套餐选择\textbf{免费版}即可满足需求。Cloudflare 会扫描该域名现有的记录和名称服务器，页面顶部显示“pending nameserver update”。点击继续激活（continue activation），向导第 3 步会给出需要替换的内容：把 Porkbun 的名称服务器换成 Cloudflare 分配的两台，即 \nolinkurl{meilani.ns.cloudflare.com} 和 \nolinkurl{steven.ns.cloudflare.com}。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_06.jpg}
+\caption{Cloudflare 激活向导第 3 步：把现有的 Porkbun 名称服务器替换为 Cloudflare 分配的 \nolinkurl{meilani.ns.cloudflare.com} 与 \nolinkurl{steven.ns.cloudflare.com}。\vtag}
+\end{figure}
+\srcnote{10:45--10:59}
+
+回到 Porkbun，点击域名旁的 NS 按钮，把文本框内容替换为 Cloudflare 给出的两个名称服务器并提交。这一步最多可能需要 48 小时生效，主讲人表示通常在 10 到 15 分钟内就能完成；而且这是一次性操作，设置好之后一般到续费时才需要再关心。
+
+为了检查结果，使用之前安装的 \code{dig}：
+
+\begin{lstlisting}[language=bash,caption={查询域名当前的名称服务器}]
+dig NS initech.video
+\end{lstlisting}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_07.jpg}
+\caption{\code{dig NS initech.video} 的输出：ANSWER SECTION 仍返回四台 Porkbun 名称服务器，说明此时切换尚未生效。\vtag}
+\end{figure}
+\srcnote{12:00--12:14}
+
+查询时 \nolinkurl{initech.video} 仍然指向 Porkbun；主讲人又查询了另一个域名 \nolinkurl{initechlabs.dev}，它已经指向自己 Cloudflare 账户的名称服务器，可以作为切换完成后的样子。到这里 DNS 的准备工作就结束了，Jellyfin 专用的记录留到视频最后再添加。
+
+\subsection{本章小结}
+在 Cloudflare 添加域名并选择免费套餐，把注册商处的名称服务器改为 Cloudflare 分配的两台，然后用 \code{dig NS} 确认切换是否生效；传播最长 48 小时，通常 10 到 15 分钟。
+
+
+\section{在家庭网络中部署 Jellyfin}
+
+\subsection{获取示例代码}
+首先克隆视频描述中链接的 Git 仓库 \nolinkurl{tailscale-dev/video-code-snippets}，在本讲使用的 MacBook（名为 Baldrick）上执行：
+
+\begin{lstlisting}[language=bash,caption={克隆示例代码并打开编辑器}]
+mkdir tailscale-temp
+cd tailscale-temp
+git clone <仓库 URL>
+code video-code-snippets
+\end{lstlisting}
+
+本讲使用的目录是 \code{2024/2024-07-cloud-init/02-cloud-init-do-terraform}，其中的 \code{compose.yaml} 就是部署 Jellyfin 的文件。
+
+\subsection{FakeNAS：防火墙后面的 Ubuntu 虚拟机}
+承载 Jellyfin 的 Ubuntu 虚拟机本身运行在 Proxmox 上，已经加入 tailnet 并启用了 Tailscale SSH，名为 FakeNAS，因此不需要操心 SSH 密钥。它位于住宅防火墙之后，没有向公网开放端口，建筑物之外的人无法访问它——这正是要用 Tailscale 解决的问题。
+
+\begin{lstlisting}[language=bash,caption={查看 tailnet 中的节点}]
+tailscale status
+\end{lstlisting}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_08.jpg}
+\caption{FakeNAS 上执行 \code{tailscale status} 的结果：列出 tailnet 中的 \code{fakenas}、\code{mbp-baldrick}、\code{nyc1-terraform-caddy} 等节点及其 100.x 地址。\vtag}
+\end{figure}
+\srcnote{14:45--14:59}
+
+\subsection{编写 compose.yaml}
+在 FakeNAS 主用户的家目录下新建 \code{compose.yaml}。文件名必须是 \code{docker-compose.yaml} 或 \code{compose.yaml}，Docker Compose 才能自动找到它。把仓库中的内容复制过来：
+
+\begin{lstlisting}[caption={compose.yaml：以容器方式运行 Jellyfin（来自示例仓库）}]
+services:
+  jellyfin:
+    image: jellyfin/jellyfin
+    container_name: jellyfin
+    volumes:
+      - /mnt/appdata/mediaservers/jellyfin:/config
+      - /mnt/jbod:/mnt/jbod
+    ports:
+      - 2285:8096
+    environment:
+      - PUID=1000
+      - PGID=1000
+      - TZ=America/New_York
+      - JELLYFIN_PublishedServerUrl=jf.initech.video
+    hostname: us-rdu
+    restart: unless-stopped
+\end{lstlisting}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_10.jpg}
+\caption{视频中的 \code{compose.yaml}：镜像 \code{jellyfin/jellyfin}，\code{/config} 与 \code{/mnt/jbod} 两个挂载，端口映射 \code{2285:8096}，环境变量 PUID/PGID 均为 1000、时区 \code{America/New\_York}，以及 \code{JELLYFIN\_PublishedServerUrl=jf.initech.video}。\vtag}
+\end{figure}
+\srcnote{18:30--18:44}
+
+几个要点：
+\begin{itemize}
+\item \textbf{应用数据要持久化}。\code{/config} 保存 Jellyfin 的封面图等数据，必须挂载到宿主机目录，这是 Docker 的基本概念。
+\item \textbf{媒体文件}。主讲人通过 Samba 把存放电视节目等媒体的目录挂载到这台虚拟机上，对应 \code{/mnt/jbod} 这一项。
+\item \textbf{端口}。宿主机 2285 映射到容器内的 8096；2285 这个端口号后面会反复出现，需要记住。
+\item \textbf{用户与组}。\code{PUID} 和 \code{PGID} 都设为 1000，决定容器内进程以哪个用户和组身份读写挂载的文件。
+\item \textbf{发布地址}。\code{JELLYFIN\_PublishedServerUrl} 必须与最终使用的公网地址一致，本讲是 \nolinkurl{jf.initech.video}；时区等设置也应与实际情况相符。
+\end{itemize}
+
+保存后启动容器并查看日志：
+
+\begin{lstlisting}[language=bash,caption={启动 Jellyfin 并跟踪日志}]
+docker compose up        # 加 -d 可在后台运行
+docker compose logs -f
+\end{lstlisting}
+
+Docker 会从 Docker Hub 拉取 Jellyfin 镜像并启动容器。刷新浏览器中的 \nolinkurl{fakenas:2285}，就能看到 Jellyfin 已经在本地 Ubuntu 虚拟机上运行。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_09.jpg}
+\caption{通过 \nolinkurl{fakenas:2285} 在 tailnet 内打开的 Jellyfin 首页。这就是之后要经云端反向代理发布到公网的后端服务。\vtag}
+\end{figure}
+\srcnote{17:00--17:14}
+
+\subsection{为什么还要反向代理}
+只要设备在 tailnet 中，就能从任何地方访问 \nolinkurl{fakenas:2285}。例如在咖啡店用手机连接 Tailscale，就能直接打开家里地下室的 Jellyfin，完全不需要后面要讲的云端反向代理。反向代理的目的，是把服务暴露给\textbf{公网}，也就是给没有安装 Tailscale 的客户端使用。
+
+\begin{warningbox}{公网暴露的风险与使用方式}
+主讲人提醒，公网并不安全，这套方案未必适合 24 小时长期暴露在公网上。他自己更常见的做法是：出门旅行时临时开启几天，以便在酒店 Wi-Fi 上、客户端无法直接使用 Tailscale 的情况下访问 Jellyfin。
+\end{warningbox}
+
+整个视频的核心思路，就是把云端前端（Caddy）与私有后端（Jellyfin）连接起来，中间由 Tailscale 通过加密的 WireGuard 隧道充当连接层。主讲人还顺带提到一个小技巧：安装 VS Code 的 Tailscale 扩展后，可以在左侧面板看到所有 tailnet 节点，并直接在 VS Code 中修改远端节点上的文件，例如 FakeNAS 上的 \code{/home/alex/compose.yaml}；用终端编辑器还是用扩展，取决于个人习惯。
+
+\subsection{本章小结}
+在 FakeNAS 上用 Docker Compose 启动 Jellyfin，宿主机 2285 端口映射到容器 8096，发布地址设为 \nolinkurl{jf.initech.video}。tailnet 内的设备本来就能直接访问它；反向代理是为了让没有 Tailscale 的公网客户端也能访问，因此更适合按需短期开启。
+
+\section{生成并保存三个 API 令牌}
+
+自动化需要三个来自不同网站的凭据：Tailscale auth key、DigitalOcean API 令牌和 Cloudflare API 令牌。三者都只在生成时显示一次，要当场复制保存。
+
+\subsection{Tailscale auth key}
+登录 Tailscale 管理后台，进入 Settings，再点击左下角的 Keys，生成 auth key，描述可以随意填写（演示中为 \code{bananatest123}）。由于演示中会多次创建和销毁，主讲人勾选了 \textbf{Reusable}（可重复使用）。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_11.jpg}
+\caption{Tailscale 管理后台的 Generate auth key 对话框：描述 \code{bananatest123}，Reusable 与 Ephemeral 两个开关，有效期 90 天。\vtag}
+\end{figure}
+\srcnote{19:45--19:59}
+
+在 \code{terraform} 目录中有一个 \code{digitalocean.auto.tfvars.example}，把它重命名为去掉 \code{.example} 的 \code{.tfvars} 文件，这样 Terraform 才会自动读取，然后把 auth key 填入 \code{tailscale\_auth\_key}。
+
+\begin{lstlisting}[caption={digitalocean.auto.tfvars.example：变量文件模板（来自示例仓库，值为占位符）}]
+do_token = "dop_v1_1234"
+tailscale_auth_key = "tskey-auth-1234"
+\end{lstlisting}
+
+\subsection{DigitalOcean API 令牌}
+在 DigitalOcean 左侧下方进入 API，生成新令牌（演示中命名为 \code{bananfish123}），用于在账户下创建和销毁虚拟机等资源。生产环境或更严谨的场合可以生成自定义权限范围的令牌；主讲人坦言这次为了简单直接选择了 \textbf{Full Access}。令牌同样只显示一次，复制后粘贴到同一个 \code{.tfvars} 文件的 \code{do\_token}。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_12.jpg}
+\caption{DigitalOcean 的“Create A New Personal Access Token”页面：令牌名 \code{bananfish123}，有效期 90 天，权限范围选择 Full Access。\vtag}
+\end{figure}
+\srcnote{21:00--21:14}
+
+\subsection{Cloudflare API 令牌}
+在 Cloudflare 右上角的个人资料中进入 API Tokens。这个令牌需要两项权限：\textbf{Zone Read} 和 \textbf{DNS Edit}（即 Zone -- Zone -- Read 与 Zone -- DNS -- Edit）。创建自定义令牌时，第一行选择 Zone、Zone、Read，第二行选择 Zone、DNS、Edit。它的用途是让 Ansible 部署 Caddy 时执行的 TLS 挑战能够通过 API 连接 Cloudflare，证明对这个域名的所有权。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_13.jpg}
+\caption{Cloudflare 的“Create Custom Token”页面：权限设为 Zone -- Zone -- Read 与 Zone -- DNS -- Edit，Zone Resources 为 Include / All zones。\vtag}
+\end{figure}
+\srcnote{22:15--22:29}
+
+Cloudflare 令牌不放进 Terraform 变量文件，而是放进 \code{ansible/vars/secrets.yaml}。清空示例内容后，在文件开头写上 YAML 文档起始标记 \code{---}（主讲人建议 Ansible 变量文件都以它开头），再定义变量：
+
+\begin{lstlisting}[caption={ansible/vars/secrets.yaml：加密前的形式（令牌为占位符）}]
+---
+cloudflare_api_token: <在 Cloudflare 生成的令牌>
+\end{lstlisting}
+
+此时文件还是明文，主讲人说明稍后会演示如何加密，确保它不会以明文形式进入 GitHub。
+
+\begin{table}[H]
+\centering
+\small
+\begin{tabular}{@{}llll@{}}
+\toprule
+凭据 & 生成位置 & 权限或选项 & 存放位置 \\
+\midrule
+Tailscale auth key & 后台 Settings $\rightarrow$ Keys & Reusable（演示用） & \code{terraform/*.auto.tfvars} \\
+DigitalOcean 令牌 & 控制台 API 页面 & Full Access（演示用） & \code{terraform/*.auto.tfvars} \\
+Cloudflare 令牌 & 个人资料 API Tokens & Zone Read、DNS Edit & \code{ansible/vars/secrets.yaml} \\
+\bottomrule
+\end{tabular}
+\caption{三个 API 凭据的生成位置、权限和存放位置}
+\label{tab:tokens}
+\end{table}
+
+\subsection{本章小结}
+Tailscale auth key 和 DigitalOcean 令牌写入 Terraform 的 \code{.tfvars} 变量文件，Cloudflare 令牌写入 Ansible 的 \code{secrets.yaml}；Cloudflare 令牌一共只需要 2 项权限（Zone Read、DNS Edit），用于 DNS 挑战验证域名所有权。
+
+
+\section{用 Terraform 创建云主机}
+
+\subsection{查出 SSH 密钥 ID}
+创建虚拟机之前，需要知道 DigitalOcean 账户中 SSH 密钥的 ID。DigitalOcean 创建虚拟机时通常要求提供 root 密码或 SSH 密钥，这与 Tailscale 无关，只是 DigitalOcean 本身的规则。如果账户里还没有 SSH 密钥，可以在 Settings $\rightarrow$ Security 中添加。使用 doctl 查询：
+
+\begin{lstlisting}[language=bash,caption={列出 DigitalOcean 账户中的 SSH 密钥}]
+doctl -t <DigitalOcean 令牌> compute ssh-key list
+\end{lstlisting}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_15.jpg}
+\caption{终端执行 \code{doctl -t <令牌> compute ssh-key list}（命令行中的令牌已遮挡）：列出 \code{43158030 magrathea} 与 \code{42950830 baldrick} 两把 SSH 密钥；上方 \code{main.tf} 中写的是 \code{ssh\_keys = [42950830]}。\vtag}
+\end{figure}
+\srcnote{25:30--25:44}
+
+结果列出两把密钥，一把属于另一台电脑 magrathea，另一把 \code{42950830} 属于录制视频用的 Baldrick，\code{main.tf} 中填的正是这个编号。
+
+\subsection{阅读 main.tf}
+\begin{lstlisting}[caption={terraform/main.tf（来自示例仓库）}]
+terraform {
+  required_providers {
+    digitalocean = {
+      source  = "digitalocean/digitalocean"
+      version = "~> 2.0"
+    }
+  }
+}
+
+variable "do_token" {}
+variable "tailscale_auth_key" {}
+
+provider "digitalocean" {
+  token = var.do_token
+}
+
+resource "digitalocean_droplet" "droplet" {
+  image     = "ubuntu-24-04-x64"
+  name      = "nyc1-terraform-caddy"
+  region    = "nyc1"
+  size      = "s-1vcpu-1gb"
+  # doctl -t dop_v1_token compute ssh-key list
+  ssh_keys  = [42950830]
+  user_data = templatefile("digitalocean.tftpl", { tailscale_auth_key = var.tailscale_auth_key })
+}
+\end{lstlisting}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_14.jpg}
+\caption{\code{terraform/main.tf}：\code{digitalocean} provider 使用 \code{var.do\_token}，droplet 资源指定镜像、名称 \code{nyc1-terraform-caddy}、区域 \code{nyc1}、规格 \code{s-1vcpu-1gb}、\code{ssh\_keys} 以及通过 \code{templatefile} 注入的 \code{user\_data} 模板。\vtag}
+\end{figure}
+\srcnote{24:00--24:14}
+
+这台机器是每月 6 美元左右的基础款 Droplet，只做反向代理完全够用。名称、镜像（Ubuntu 24.04）、规格都可以按需修改，\code{ssh\_keys} 要换成自己查出的 ID。
+
+\begin{warningbox}{不要改动 user\_data 一行}
+主讲人特别提醒：\code{user\_data} 这一行不要修改，否则会破坏自动化。它把 cloud-init 模板 \code{digitalocean.tftpl} 渲染后交给 Droplet，并把 Tailscale auth key 填入模板。
+\end{warningbox}
+
+cloud-init 模板创建用户 \code{zaphod} 并赋予免密 sudo，安装 Tailscale 后执行带 \code{--ssh} 和 auth key 的 \code{tailscale up}，同时启用 Tailscale SSH，最后安装 Docker：
+
+\begin{lstlisting}[caption={terraform/digitalocean.tftpl：首次启动时执行的 cloud-init（节选，来自示例仓库）}]
+#cloud-config
+ssh_pwauth: false
+users:
+- name: zaphod
+  gecos: Ansible User
+  groups: users,admin,wheel
+  sudo: ALL=(ALL) NOPASSWD:ALL
+  shell: /bin/bash
+  lock_passwd: true
+
+runcmd:
+  - curl -fsSL https://tailscale.com/install.sh | sh
+  - tailscale up --ssh --accept-routes --authkey=${tailscale_auth_key}
+  - curl -fsSL https://get.docker.com | sh
+\end{lstlisting}
+
+\subsection{justfile 与创建过程}
+项目根目录的 \code{justfile} 汇集了运行 Terraform 和 Ansible 的命令，不必记住每条命令的细节：
+
+\begin{lstlisting}[caption={justfile（来自示例仓库，节选）}]
+init:
+  cd terraform && terraform init
+
+apply:
+  cd terraform && terraform apply
+
+destroy:
+  cd terraform && terraform destroy
+
+run HOST *TAGS:
+  cd ansible && ansible-playbook -b run.yaml --limit {{HOST}} {{TAGS}}
+
+reqs *FORCE:
+  cd ansible && ansible-galaxy install -r requirements.yaml {{FORCE}}
+
+vault ACTION:
+    cd ansible && EDITOR='code --wait' ansible-vault {{ACTION}} vars/secrets.yaml
+\end{lstlisting}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_16.jpg}
+\caption{justfile：\code{init}、\code{apply}、\code{destroy} 封装 Terraform 命令，\code{run} 封装 \code{ansible-playbook -b run.yaml --limit}；下方终端显示 Terraform 已成功初始化。\vtag}
+\end{figure}
+\srcnote{27:30--27:44}
+
+先进入 \code{02-cloud-init-do-terraform} 目录，让 \code{just} 能找到这个 \code{justfile}，然后执行：
+
+\begin{lstlisting}[language=bash,caption={初始化并创建 Droplet}]
+just init     # 下载 Terraform 的 DigitalOcean provider
+just apply    # 显示执行计划，输入 yes 确认
+\end{lstlisting}
+
+\code{just init} 会安装 provider，也就是 Terraform 与 DigitalOcean 对话的“翻译层”，成功后会输出一片绿色文字。\code{just apply} 列出即将创建的资源及参数，确认后 Terraform 在后台创建虚拟机，并注入 cloud-init：先安装 Docker，再安装 Tailscale，并把虚拟机预先认证加入 tailnet。这样只用一两条命令，云主机就创建好并加入了 Tailscale。DigitalOcean 控制台中会出现名为 \code{nyc1-terraform-caddy} 的新虚拟机；启动、安装软件包和加入 tailnet 需要几分钟，之后刷新 Tailscale 控制台就能看到这个节点。
+
+由于 cloud-init 启用了 Tailscale SSH，可以直接登录而无需 SSH 密钥：
+
+\begin{lstlisting}[language=bash,caption={通过 Tailscale SSH 登录新主机}]
+ssh root@nyc1-terraform-caddy
+\end{lstlisting}
+
+\subsection{首次升级与配置文件冲突}
+登录后可以做一些日常维护：\code{apt update}、\code{apt upgrade}，然后重启。升级过程中可能出现配置文件冲突的提示，主讲人建议选择 \textbf{keep the local version currently installed}（保留当前已安装的本地版本），因为本地版本可能已被 DigitalOcean 或前面的自动化稍微调整过；回到原版配置反而可能把自己锁在云主机之外。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_17.jpg}
+\caption{Droplet 上升级软件包时出现的 \code{sshd\_config} 配置文件冲突提示，选中的是 keep the local version currently installed。\vtag}
+\end{figure}
+\srcnote{29:45--29:59}
+
+\subsection{验证到家庭后端的直连}
+升级完成后，在云主机上检查 Tailscale 的状态：
+
+\begin{lstlisting}[language=bash,caption={在云主机上检查 tailnet 与到 FakeNAS 的连接}]
+tailscale status
+tailscale ping fakenas
+\end{lstlisting}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_18.jpg}
+\caption{\code{nyc1-terraform-caddy} 上的 \code{tailscale status} 与 \code{tailscale ping fakenas}：起初经过 DERP(nyc) 中继，随后显示 \code{via 71.70.150.69:31486}，表明已建立直连。\vtag}
+\end{figure}
+\srcnote{31:00--31:14}
+
+云主机位于纽约的数据中心，FakeNAS 位于罗利的地下室。\code{tailscale ping} 起初会经过 Tailscale 的 DERP 中继服务器到达 FakeNAS，借助协调过程随后在底层建立\textbf{直连}。关键在于：FakeNAS 在住宅防火墙之后、没有开放端口，而这台云主机仍然能通过 tailnet 用加密连接访问它。Caddy 之后正是通过这条路径代理家中的 Jellyfin。
+
+\subsection{本章小结}
+用 doctl 查出 SSH 密钥 ID 并写入 \code{main.tf}，执行 \code{just init} 和 \code{just apply} 创建 Droplet；cloud-init 自动安装 Docker 与 Tailscale 并加入 tailnet。升级时保留本地版本的配置文件，再用 \code{tailscale ping fakenas} 确认云主机能与家庭后端建立直连。
+
+\section{用 Ansible 部署 Caddy}
+
+主讲人用一句话概括两个工具的分工：Terraform 擅长\textbf{创建}资源，Ansible 擅长\textbf{配置}资源。
+
+\subsection{用 Ansible Vault 加密 Cloudflare 令牌}
+运行 Ansible 之前，先加密之前保存的 Cloudflare 令牌。在 \code{ansible} 目录根下创建 \code{.vault-password} 文件，写入用于加密的密码；该文件已被 \code{.gitignore} 排除，不会进入 Git。演示中使用的密码是 \code{tailscale123}，主讲人提醒实际使用时应换成更安全的密码。然后执行：
+
+\begin{lstlisting}[language=bash,caption={加密 secrets.yaml}]
+just vault encrypt
+\end{lstlisting}
+
+\code{just vault} 用于 Ansible 秘密文件的加密、解密和编辑。执行后，\code{secrets.yaml} 立刻变成密文；需要修改时可以用 \code{just vault decrypt} 解密，也可以使用编辑模式，主讲人自己习惯只用加密和解密。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_19.jpg}
+\caption{执行 \code{just vault encrypt} 后的 \code{ansible/vars/secrets.yaml}：内容变成以 \code{\$ANSIBLE\_VAULT;1.1;AES256} 开头的密文，终端显示 Encryption successful。\vtag}
+\end{figure}
+\srcnote{34:00--34:14}
+
+接着安装 Ansible 角色，相当于 Ansible 一侧的“初始化”：
+
+\begin{lstlisting}[language=bash,caption={安装 Caddy 角色}]
+just reqs
+\end{lstlisting}
+
+它会从 GitHub 下载主讲人为演示编写的 Caddy 角色，该角色负责在 VPS 上安装、部署 Caddy，并根据组变量完成配置。依赖声明在 \code{requirements.yaml} 中：
+
+\begin{lstlisting}[caption={ansible/requirements.yaml（来自示例仓库）}]
+roles:
+- src: https://github.com/ironicbadger/ansible-role-caddy.git
+  name: ironicbadger.caddy
+\end{lstlisting}
+
+\subsection{配置域名与上游：group\_vars/caddy.yaml}
+角色已经处理了大部分工作，使用者只需指定几个值：要使用的域名（\nolinkurl{jf.initech.video}）、上游地址（DigitalOcean 上的 VPS 通过 Tailscale 访问的目标，即前面的 \code{fakenas:2285}）以及 TLS 提供商。
+
+\begin{lstlisting}[caption={ansible/group\_vars/caddy.yaml（来自示例仓库；视频画面中 fqdn 为 jf.initech.video）}]
+---
+
+caddy_tls_providers:
+  - provider: cloudflare
+    challenge_type: dns
+    provider_api_token: "{{ cloudflare_api_token }}"
+    resolver_ip: 1.1.1.1
+
+caddy_endpoints:
+  - friendly_name: jf
+    fqdn: jf.initechlabs.dev
+    upstream: "fakenas:2285"
+    tls_insecure: false
+    tls_provider: cloudflare
+\end{lstlisting}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_20.jpg}
+\caption{视频中的 \code{ansible/group\_vars/caddy.yaml}：\code{caddy\_tls\_providers} 指定 cloudflare、dns 挑战，\code{provider\_api\_token} 引用 vault 中的变量；\code{caddy\_endpoints} 定义 \code{jf}、\code{jf.initech.video}、\code{fakenas:2285} 与 \code{tls\_provider: cloudflare}。\vtag}
+\end{figure}
+\srcnote{35:30--35:44}
+
+由于 Jellyfin 后端使用的是 HTTP，不需要额外调整 \code{tls\_insecure}。这个角色目前只针对 Cloudflare 编写，原因与 Caddy 的 DNS 挑战方式有关；如果要换用其他 DNS 提供商，需要自行修改。
+
+\begin{knowledgebox}{视频画面与仓库文件的差异}
+示例仓库当前版本的 \code{group\_vars/caddy.yaml} 中，\code{fqdn} 写的是 \nolinkurl{jf.initechlabs.dev}，而视频画面和口述使用的是 \nolinkurl{jf.initech.video}。动手复现时，应以自己实际拥有并托管在 Cloudflare 上的域名为准，并保证它与 \code{compose.yaml} 中的 \code{JELLYFIN\_PublishedServerUrl} 一致。
+\end{knowledgebox}
+
+\subsection{核对主机清单}
+最后确认 \code{hosts.ini} 中的主机名与 Terraform 中设置的名称一致，用户名也正确。这里的主机名是 Droplet 在 tailnet 中的名称，因为 Ansible 同样通过 Tailscale SSH 认证到远端节点。
+
+\begin{lstlisting}[caption={ansible/hosts.ini（来自示例仓库）}]
+[caddy]
+nyc1-terraform-caddy ansible_ssh_user=zaphod
+\end{lstlisting}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_21.jpg}
+\caption{\code{ansible/hosts.ini}：组 \code{[caddy]} 下的主机 \code{nyc1-terraform-caddy}，并指定 \code{ansible\_ssh\_user=zaphod}，与 cloud-init 创建的用户一致。\vtag}
+\end{figure}
+\srcnote{36:00--36:14}
+
+playbook \code{run.yaml} 指定目标主机、加载 \code{vars/secrets.yaml} 并应用 Caddy 角色：
+
+\begin{lstlisting}[caption={ansible/run.yaml（来自示例仓库）}]
+---
+  - hosts: nyc1-terraform-caddy
+    vars_files:
+      - 'vars/secrets.yaml'
+    roles:
+      - ironicbadger.caddy
+\end{lstlisting}
+
+\begin{lstlisting}[language=bash,caption={运行 Ansible 配置 Caddy}]
+just run caddy
+\end{lstlisting}
+
+\subsection{本章小结}
+先创建 \code{.vault-password} 并用 \code{just vault encrypt} 加密 Cloudflare 令牌，再用 \code{just reqs} 安装角色；在 \code{group\_vars/caddy.yaml} 中填写域名、上游 \code{fakenas:2285} 和 Cloudflare TLS 提供商，核对 \code{hosts.ini} 后执行 \code{just run caddy}。
+
+
+\section{验证 Caddy 并配置 DNS}
+
+\subsection{检查 Caddy 服务状态}
+通过 Tailscale SSH 登录云主机，主机名要与 Tailscale 管理后台中显示的一致：
+
+\begin{lstlisting}[language=bash,caption={登录并查看 Caddy 服务状态}]
+ssh root@nyc1-terraform-caddy
+systemctl status caddy -l
+\end{lstlisting}
+
+\code{systemctl} 用于查看 Linux 系统中各项服务的状态。主讲人加上 \code{-l} 是为了完整查看日志中的几条错误，结果发现它们是 “aborting with incomplete response” 之类的客户端侧问题，与 TLS 证书生成无关；而他真正关心的是证书是否能正常签发。因此结论是 Caddy 正在运行，没有令人担忧的错误。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_22.jpg}
+\caption{远端 \code{systemctl status caddy -l} 的输出：Loaded 为 enabled，Active 为 active (running)，ExecStart 为 \code{/usr/bin/caddy run --config /etc/caddy/Caddyfile}，下方是 JSON 格式日志。\vtag}
+\end{figure}
+\srcnote{37:30--37:44}
+
+\subsection{检查生成的 Caddyfile}
+Caddyfile 是 Caddy 用来决定如何代理流量的配置文件。文件名区分大小写，注意大写的 C：
+
+\begin{lstlisting}[language=bash,caption={查看 Ansible 生成的 Caddyfile}]
+cat /etc/caddy/Caddyfile
+\end{lstlisting}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_23.jpg}
+\caption{\code{cat /etc/caddy/Caddyfile} 的输出：顶部注明由 Ansible 管理；全局块配置 Cloudflare DNS 挑战（令牌已遮挡）；站点块 \code{jf.initech.video} 使用 \code{reverse\_proxy fakenas:2285} 并 \code{import cloudflare}。\vtag}
+\end{figure}
+\srcnote{38:00--38:14}
+
+可以看到，Ansible 已经用之前提供的令牌配置好了 Cloudflare TLS DNS 挑战，并添加了一个站点块，用于代理发往 \nolinkurl{jf.initech.video} 的请求。反向代理的工作方式是：它监听请求，读取请求头中携带的域名，判断用户想要哪个资源，再去后端取回。这里 Caddy 从 FakeNAS 上的 Jellyfin 获取内容，后端连接通过 Tailscale 完成。因此，访问 \nolinkurl{jf.initech.video} 时，请求虽然由纽约的服务器响应，实际内容却来自罗利地下室的 FakeNAS。
+
+\subsection{在 Cloudflare 添加 A 记录}
+最后一步是在 Cloudflare 中让域名指向反向代理。登录 Cloudflare，进入 \nolinkurl{initech.video}，在左侧点击 DNS，添加一条 A 记录，名称填 \code{jf}，并\textbf{关闭代理状态}（Proxy status），这样记录直接返回 Droplet 的地址。记录值填写 DigitalOcean Droplet 的公网 IPv4 地址，演示中以 \code{67.205} 开头，保存后通常需要几分钟生效。
+
+要查看外界看到的解析结果，在本机 MacBook 的终端执行：
+
+\begin{lstlisting}[language=bash,caption={检查域名解析}]
+dig jf.initech.video
+\end{lstlisting}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_24.jpg}
+\caption{本机终端 \code{dig jf.initech.video} 的输出：ANSWER SECTION 返回 A 记录 \code{67.205.179.131}，即 Droplet 的公网 IPv4，说明解析已经生效。背景终端中 Caddyfile 的令牌已遮挡。\vtag}
+\end{figure}
+\srcnote{40:15--40:29}
+
+查询结果显示 \nolinkurl{jf.initech.video} 已经指向 \code{67.205.179.131}，解析已经生效。
+
+\subsection{最终验证：通过公网播放}
+在浏览器中打开 \nolinkurl{jf.initech.video}，页面正常加载，用用户 \code{zaphod} 登录后即可播放视频。所有流量都经过 DigitalOcean，并通过 Tailscale 直连从罗利的家中传到纽约，再回到观看者。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_25.jpg}
+\caption{通过 \nolinkurl{jf.initech.video} 在浏览器中播放 Jellyfin 视频。视频流经 DigitalOcean 上的 Caddy，再经 Tailscale 直连从家庭网络传回。\vtag}
+\end{figure}
+\srcnote{41:00--41:14}
+
+\begin{table}[H]
+\centering
+\small
+\begin{tabular}{@{}lll@{}}
+\toprule
+阶段 & 命令 & 成功的标志 \\
+\midrule
+创建云主机 & \code{just init}、\code{just apply} & 节点出现在 Tailscale 后台 \\
+加密秘密 & \code{just vault encrypt} & \code{secrets.yaml} 变为 Vault 密文 \\
+安装角色 & \code{just reqs} & Caddy 角色下载完成 \\
+配置 Caddy & \code{just run caddy} & PLAY RECAP 中 \code{failed=0} \\
+检查服务 & \code{systemctl status caddy -l} & \code{active (running)}，无证书错误 \\
+检查配置 & \code{cat /etc/caddy/Caddyfile} & 出现 \code{jf} 站点块与 \code{fakenas:2285} \\
+检查解析 & \code{dig jf.initech.video} & A 记录等于 Droplet 公网 IPv4 \\
+\bottomrule
+\end{tabular}
+\caption{部署流程中的命令与验证方式}
+\label{tab:flow}
+\end{table}
+
+\subsection{本章小结}
+部署完成后，依次用 \code{systemctl status caddy -l} 和 \code{cat /etc/caddy/Caddyfile} 确认服务与配置，再在 Cloudflare 添加关闭代理的 A 记录指向 Droplet 公网 IPv4，用 \code{dig} 确认解析，最后通过域名登录 Jellyfin 播放视频。
+
+\section{总结与延伸}
+
+\subsection{主讲人的收尾}
+主讲人表示，这套“云端前端连接私有后端”的模式用途远不止 Jellyfin，例如也可以用来远程访问位于另一个国家的 Synology 管理界面。只要 Caddy 反向代理在 DigitalOcean、Linode 或其他云上运行起来，就可以按同样的思路接入其他私有服务。
+
+\subsection{本讲义的整理}
+把全讲串起来，部署顺序如下：
+\begin{enumerate}
+\item \textbf{准备}：购买域名，把名称服务器切换到 Cloudflare，在 Mac 上安装五个工具，克隆示例仓库；
+\item \textbf{后端}：在 FakeNAS 上用 Docker Compose 启动 Jellyfin，宿主机端口 2285；
+\item \textbf{凭据}：生成 Tailscale auth key、DigitalOcean 令牌和 Cloudflare 令牌，分别写入 Terraform 变量文件和 Ansible 秘密文件；
+\item \textbf{创建}：用 \code{just init}、\code{just apply} 让 Terraform 创建 Droplet，cloud-init 安装 Tailscale 与 Docker 并加入 tailnet；
+\item \textbf{配置}：加密 \code{secrets.yaml}，安装角色，填写域名和上游，执行 \code{just run caddy}；
+\item \textbf{发布与验证}：添加 Cloudflare A 记录，用 \code{dig} 检查解析，通过域名访问 Jellyfin。
+\end{enumerate}
+
+这套流程体现了基础设施即代码的价值：每一项基础设施和配置都写成文件，开场速通中 3分20秒完成部署，正是因为这些文件可以原样重复执行。Tailscale 在其中承担了两个作用：一是作为云端与家庭后端之间无需开放端口的加密通道，二是通过 Tailscale SSH 免去 SSH 密钥管理。
+
+\subsection{边界与延伸思考}
+本讲的方案有明确的适用边界。后端 Jellyfin 被发布到了公网，主讲人建议按需短期开启，而不是长期暴露；演示中的 DigitalOcean 令牌使用了 Full Access，Tailscale auth key 设为可重复使用，正式环境应收紧这些权限。角色目前只支持 Cloudflare 作为 DNS 提供商。可以进一步思考的问题包括：如果客户端本身能安装 Tailscale，是否还需要公网入口；以及如何在不再需要时用 \code{just destroy} 清理云主机，避免持续计费。
+
+%% --- 正文内容结束 --- %%
+
+\end{document}
+
