@@ -1,0 +1,981 @@
+\documentclass[a4paper]{article}
+
+% CJK support: prefer ctex, fallback to XeTeX native line breaking
+\IfFileExists{ctex.sty}{
+  \usepackage[fontset=fandol]{ctex}
+}{
+  % Fallback for minimal TeX installs (e.g. MacTeX Basic, TeX Live scheme-basic)
+  % without ctex/xeCJK. Uses XeTeX's built-in CJK line breaking.
+  \usepackage{fontspec}
+  \XeTeXlinebreaklocale "zh"
+  \XeTeXlinebreakskip = 0pt plus 1pt
+  \IfFontExistsTF{Songti SC}{\setmainfont{Songti SC}}{%
+    \IfFontExistsTF{Noto Serif CJK SC}{\setmainfont{Noto Serif CJK SC}}{}%
+  }
+  \IfFontExistsTF{Heiti SC}{\setsansfont{Heiti SC}}{%
+    \IfFontExistsTF{Noto Sans CJK SC}{\setsansfont{Noto Sans CJK SC}}{}%
+  }
+}
+
+% Basic packages
+\usepackage{amsmath, amssymb}
+\usepackage{graphicx}
+\usepackage[margin=2.5cm]{geometry}
+\emergencystretch=3em
+\usepackage[most]{tcolorbox}
+\usepackage{etoolbox}
+\usepackage{listings}
+\usepackage{hyperref}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{subcaption}
+\usepackage{float}
+\usepackage{tikz}
+\IfFileExists{pgfplots.sty}{
+    \usepackage{pgfplots}
+    \pgfplotsset{compat=1.18}
+}{}
+
+% ===== Highlight boxes =====
+\newtcolorbox{knowledgebox}[1]{
+    enhanced, colback=blue!5!white, colframe=blue!75!black, colbacktitle=blue!75!black,
+    coltitle=white, fonttitle=\bfseries, title={#1}, attach boxed title to top left={yshift=-2mm, xshift=2mm},
+    boxrule=1pt, sharp corners
+}
+
+\newtcolorbox{importantbox}[1]{
+    enhanced, colback=yellow!10!white, colframe=yellow!80!black, colbacktitle=yellow!80!black,
+    coltitle=black, fonttitle=\bfseries, title={#1}, sharp corners
+}
+
+\newtcolorbox{warningbox}[1]{
+    enhanced, colback=red!5!white, colframe=red!75!black, colbacktitle=red!75!black,
+    coltitle=white, fonttitle=\bfseries, title={#1}, sharp corners
+}
+
+\newtcolorbox{practicebox}[1]{
+    enhanced, colback=black!3!white, colframe=black!75, colbacktitle=black!75,
+    coltitle=white, fonttitle=\bfseries, title={#1}, sharp corners
+}
+
+% ===== Code listings =====
+\lstset{
+    basicstyle=\ttfamily\small,
+    keywordstyle=\color{blue},
+    stringstyle=\color{red!60!black},
+    commentstyle=\color{green!60!black},
+    breaklines=true,
+    frame=single,
+    numbers=left,
+    numberstyle=\tiny\color{gray},
+    captionpos=b,
+    extendedchars=false
+}
+
+% ===== Figure provenance and unit macros =====
+% \vtag goes inside \caption{...}; \srcnote{MM:SS--MM:SS} follows the figure environment.
+\newcommand{\vtag}{\protect\footnotemark}
+\newcommand{\srcnote}[1]{\footnotetext{视频画面时间区间：#1。若为裁剪图，时间区间仍对应原视频画面。}}
+% Units work in text and math mode; never hand-write $^\circ$ or \AA inside \mathrm.
+\newcommand{\degC}{\ensuremath{^{\circ}\mathrm{C}}}
+\newcommand{\um}{\ensuremath{\mu\mathrm{m}}}
+\newcommand{\nm}{\ensuremath{\mathrm{nm}}}
+\newcommand{\angstrom}{\ensuremath{\text{\AA}}}
+
+% ===== Front-page metadata =====
+% Fill these in when generating notes.
+\newcommand{\notetitle}{TanStack Router 课程：Loader、认证与类型安全路由}
+\newcommand{\notesubtitle}{TanStack Router Course -- Loaders, Auth \& Type-Safe Routes}
+\newcommand{\noteauthors}{lecture-to-notes}
+\newcommand{\notedate}{2026年12月20日}
+\newcommand{\videochannel}{freeCodeCamp.org（课程讲师：Tapas Adhikary / tapaScript）}
+\newcommand{\videopublishdate}{2026-10-08}
+\newcommand{\videoduration}{1 小时 32 分 23 秒}
+\newcommand{\videourl}{https://youtu.be/P-UIf7V7gV0}
+\newcommand{\videocoverpath}{cover.jpg}
+
+\lstdefinelanguage{tsx}{
+  morekeywords={import,from,export,const,let,function,return,async,await,if,else,throw,new,interface,type,typeof,true,false,null,undefined,as,default},
+  sensitive=true, morecomment=[l]{//}, morecomment=[s]{/*}{*/},
+  morestring=[b]\", morestring=[b]', morestring=[b]`,
+}
+\lstset{language=tsx, columns=fullflexible, keepspaces=true, showstringspaces=false}
+\usepackage{tabularx}
+
+\begin{document}
+
+% ===== Title page =====
+\begin{titlepage}
+\centering
+{\Large 课程笔记\par}
+\vspace{1.2cm}
+{\huge\bfseries \notetitle\par}
+\ifdefempty{\notesubtitle}{}{
+\vspace{0.3cm}
+{\large \notesubtitle\par}
+}
+\vspace{0.5cm}
+{\large \noteauthors\par}
+\vspace{0.3cm}
+{\large \notedate\par}
+\vspace{1.0cm}
+
+\ifdefempty{\videocoverpath}{
+{\small 请在生成笔记时填入视频封面图的本地路径。\par}
+}{
+\includegraphics[width=0.82\textwidth,height=0.40\textheight,keepaspectratio]{\videocoverpath}\par
+}
+
+\vfill
+\begin{tcolorbox}[width=0.9\textwidth, colback=black!2!white, colframe=black!60, sharp corners]
+\textbf{视频作者/频道}：\videochannel\par
+\textbf{发布日期}：\videopublishdate\par
+\textbf{视频时长}：\videoduration\par
+\textbf{视频链接}：
+\ifdefempty{\videourl}{
+未填写
+}{
+\href{\videourl}{\nolinkurl{\videourl}}
+}
+\end{tcolorbox}
+\end{titlepage}
+
+\tableofcontents
+\newpage
+
+
+\section{课程概览与示例应用}\label{sec:overview}
+
+这门课围绕一个问题展开：在 React 单页应用里，如何让“URL 指向哪个页面”“页面需要哪些数据”“用户是否有权访问”这三件事都由路由统一负责，并且在编写代码时就能被 TypeScript 检查。讲师 Tapas Adhikary 用一个名为 Meetup Tracker 的应用贯穿全课，逐步加入静态页面、动态详情页、远程数据、筛选条件和登录保护。
+
+开场演示先展示了完成后的应用。顶部导航包含 GitHub、Insta、LinkedIn 三个外部链接，以及 About、Meetups、Posts 等站内页面。进入 About 时地址变为 \texttt{/\allowbreak{}about}；进入 Hackathon 页面时地址变为 \texttt{/\allowbreak{}org/\allowbreak{}activities/\allowbreak{}hackathon}；Meetups 列表有自己的子标题和操作区；点击某一场 meetup 后，地址末尾的片段（例如 \texttt{tapascript}）会随所选 meetup 改变，而且这个片段没有在代码里逐个写死，而是由路由根据数据生成。讲师特别提到，完成的代码里几乎看不到 \texttt{useState} 和 \texttt{useEffect}，因为数据获取和页面状态大多交给了路由。
+
+应用还包含一个需要登录才能访问的创建页面：未登录的用户访问创建 meetup 的页面时会被带到登录页，并看到“You must be logged in to create a meetup.”的提示。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.9\textwidth]{figures/fig_01_course_agenda.jpg}
+\caption{课程议程时间线的前半部分：为什么需要路由、TanStack Router、安装与配置、路由树、根路由、创建路由与导航。讲者在此处逐项预告后续内容。\vtag}
+\end{figure}
+\srcnote{00:03:45--00:04:00}
+
+完整议程还包含懒加载、嵌套布局与动态路由、loader 与数据、搜索参数与状态、路由上下文、私有路由、变更与缓存、调试工具，以及与 React Router、Next.js 的比较。
+
+\subsection{本讲义的阅读路线}
+
+后文按依赖关系组织：先说明路由解决什么问题，再搭建项目和理解路由树；随后介绍布局、静态路由与两种导航方式；在此基础上进入动态路由与 loader；最后讨论搜索参数状态、路由上下文和私有路由、数据变更后的缓存刷新，以及调试工具和方案比较。代码示例取自课程配套仓库 \href{https://github.com/tapascript/tanstack-router-crash-course}{tapascript/tanstack-router-crash-course}，并与视频画面中的代码核对。
+
+\subsection{本章小结}
+
+Meetup Tracker 把静态页面、动态详情、远程数据、筛选和登录保护放在同一个应用中，用来说明路由可以承担页面切换之外的数据与权限职责。理解这一点之后，下一步是弄清“路由”本身指什么。
+
+\section{为什么需要路由器}\label{sec:why-router}
+
+路由要解决的问题是：用户给出一个 URL，应用据此决定渲染哪个组件。视频用一个叫 Lily 的用户举例：她访问展示手机的地址时看到手机页面，改成访问猫的地址后看到猫的页面。URL 表达了用户想看什么，路由器负责把这个意图对应到界面。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.9\textwidth]{figures/fig_02_url_routing_concept.jpg}
+\caption{路由示意：同一应用中，\texttt{https:/\allowbreak{}/\allowbreak{}app.\allowbreak{}com/\allowbreak{}items/\allowbreak{}phones} 对应手机页面，\texttt{https:/\allowbreak{}/\allowbreak{}app.\allowbreak{}com/\allowbreak{}items/\allowbreak{}cats} 对应猫的页面。\vtag}
+\end{figure}
+\srcnote{00:07:30--00:07:45}
+
+这种按 URL 区分页面的方式带来一个直接好处：应用的某个“角落”可以对应一个具体地址，用户能把地址分享给别人，或者加入书签以后再回来。讲者把这种能力称为深链接（deep linking）。
+
+讲者把路由器比作手机上的 GPS：它读取并解析 URL，判断应该前往哪条路径，然后渲染对应组件，可能是猫组件、手机组件，也可能是个人资料组件。这个类比说明的是“解析地址、选择目的地”这一步；它不涉及数据加载和权限判断，后两者是 TanStack Router 额外承担的职责。
+
+在 React 生态中，完成同样工作的方案不止一种。讲者列举了 React Router DOM、本课使用的 TanStack Router，以及 Next.js 内置的 App Router。它们解决的是同一个路由问题，但各自的做法、优点和限制不同。课程结尾会回到这三者的比较。
+
+\subsection{本章小结}
+
+路由把 URL 所表达的用户意图映射到要渲染的组件，并使应用内部的位置可以被分享和收藏。接下来要看的是 TanStack Router 在这一共同问题上提供了哪些不同的能力。
+
+\section{TanStack Router 的定位}\label{sec:positioning}
+
+TanStack 是一组库，而不只是一个路由器。讲者提到，TanStack Query 用于管理客户端应用中的服务端状态；TanStack Router 负责路由；TanStack Start 是构建在 TanStack Router 之上的框架。讲者建议先掌握 Router，再学习 Start。
+
+讲者认为 TanStack Router 最突出的特点是“100\% 推断的 TypeScript 支持”。他用一个拼写错误说明它的价值：路由是 \texttt{/\allowbreak{}about}，如果误写成 \texttt{/\allowbreak{}abot}，在许多路由方案里，错误要等到代码部署到生产环境、有人点击这个链接并看到 404 页面时才会暴露。类型推断让编辑器在开发阶段就提示这个路径不存在，从而避免把错误的路由发布出去。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_03_docs_feature_overview.jpg}
+\caption{TanStack Router 官方文档概览页列出的特性，包括 100\% 推断的 TypeScript 支持、类型安全导航、嵌套路由与布局路由、带 SWR 缓存的内置路由 loader、自动路由预取、基于文件的路由生成，以及路径和搜索参数的 schema 校验。\vtag}
+\end{figure}
+\srcnote{00:09:45--00:10:00}
+
+文档列出的其他特性还包括文件系统路由、嵌套路由、loader 管理数据加载、搜索参数状态管理等。课程后续的每一部分都对应其中一项：文件系统路由决定路由树的形状，loader 负责数据，搜索参数承载筛选条件。
+
+\begin{knowledgebox}{类型安全从哪里来}
+路由路径的类型信息来自自动生成的 \texttt{routeTree.\allowbreak{}gen.\allowbreak{}ts}。开发者在 \texttt{routes} 目录中增删文件后，这个文件会同步更新，\texttt{Link} 的 \texttt{to} 属性因此只接受真实存在的路径。
+\end{knowledgebox}
+
+\subsection{本章小结}
+
+TanStack Router 的核心卖点是让路由路径、参数和数据在编译阶段就有类型，把拼错路径这类问题提前到开发时发现。要实现这一点，项目需要一套能从文件结构生成路由树的配置，下一节从搭建项目开始。
+
+\section{项目搭建与初始配置}\label{sec:setup}
+
+课程使用 TanStack CLI 创建项目。讲师在一个工作目录中运行下面的命令，生成只包含路由脚手架的项目：
+
+\begin{lstlisting}[language=bash,caption={使用 TanStack CLI 创建只含路由脚手架的项目}]
+npx @tanstack/cli create meetup-tracker --router-only
+\end{lstlisting}
+
+如果使用 pnpm，可以追加 \texttt{--package-manager pnpm}，项目会改用 pnpm 安装和管理依赖；省略时默认使用 npm。CLI 的交互问题中，框架选择 React（TanStack 同时支持 React 和 Solid），工具链选择启用 ESLint，是否初始化 Git 仓库选择否。安装完成后，\texttt{package.\allowbreak{}json} 中可以看到 TanStack Router 相关依赖。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_04_vite_plugin_config.jpg}
+\caption{\texttt{vite.\allowbreak{}config.\allowbreak{}ts} 中自动配置的插件：devtools、Tailwind CSS、\texttt{tanstackRouter}（\texttt{target: 'react'}，\texttt{autoCodeSplitting: true}）以及 \texttt{viteReact}。\vtag}
+\end{figure}
+\srcnote{00:13:30--00:13:45}
+
+讲者逐项解释了这些插件。devtools 插件接入 TanStack Devtools；TanStack Router 插件的 \texttt{target} 为 \texttt{react}，对应创建项目时选择的框架；\texttt{autoCodeSplitting} 为 \texttt{true}，与后面的懒加载有关。讲者认为这个文件通常不需要修改，但了解其中内容有帮助。
+
+进入 \texttt{meetup-tracker} 目录后运行 \texttt{npm run dev}（pnpm 用 \texttt{pnpm run dev}），开发服务器运行在 3000 端口，访问 \texttt{localhost:3000} 可以看到初始的欢迎页面。
+
+\subsection{本章小结}
+
+CLI 生成的项目已经配置好路由插件、开发工具和自动代码分割，开发者主要在 \texttt{src/\allowbreak{}routes} 目录中编写路由。下一节解释这个目录中的文件如何组成路由树。
+
+\section{理解路由树}\label{sec:route-tree}
+
+TanStack Router 采用基于文件的路由：在 \texttt{src/\allowbreak{}routes} 目录中创建文件和文件夹，就等于声明路由。目录中最特殊的文件是 \texttt{\_\_root.\allowbreak{}tsx}，它定义根路由。讲者由此引出“树”的概念：根路由之下挂着各个页面路由，层级关系与目录结构一致。
+
+文件系统需要被转换成路由器便于管理和推导类型的结构，这项工作由 \texttt{routeTree.\allowbreak{}gen.\allowbreak{}ts} 完成。这个文件由 TanStack Router 自动生成，文件本身也注明不应手动修改。每新增或删除一个路由文件，它都会更新，保存整棵路由树的层级。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_05_route_tree_diagram.jpg}
+\caption{左侧是 \texttt{routes} 目录的文件结构，右侧是对应的路由树：\texttt{\_\_root} 之下有 \texttt{/\allowbreak{}}、\texttt{/\allowbreak{}about}、\texttt{/\allowbreak{}login} 和 \texttt{/\allowbreak{}org}，\texttt{/\allowbreak{}org/\allowbreak{}activities} 之下有 \texttt{/\allowbreak{}hackathon}、\texttt{/\allowbreak{}posts}、\texttt{/\allowbreak{}meetups}，\texttt{/\allowbreak{}meetups} 之下又有 \texttt{/\allowbreak{}create} 和 \texttt{/\allowbreak{}\textdollar meetupId}。\vtag}
+\end{figure}
+\srcnote{00:19:30--00:19:45}
+
+文件和文件夹的命名有固定约定：
+
+\begin{itemize}
+  \item \texttt{routes} 目录下的 \texttt{index.\allowbreak{}tsx} 对应首页路径 \texttt{/\allowbreak{}}；\texttt{about.\allowbreak{}tsx} 对应 \texttt{/\allowbreak{}about}；\texttt{login.\allowbreak{}tsx} 对应 \texttt{/\allowbreak{}login}。
+  \item 文件夹对应路径中的一段。\texttt{routes/\allowbreak{}org/\allowbreak{}activities/\allowbreak{}hackathon.\allowbreak{}tsx} 对应 \texttt{/\allowbreak{}org/\allowbreak{}activities/\allowbreak{}hackathon}。
+  \item 只有文件夹而没有路由文件时，不会生成可访问的路由。课程中 \texttt{org} 目录下只有 \texttt{activities} 文件夹，因此 \texttt{/\allowbreak{}org} 和 \texttt{/\allowbreak{}org/\allowbreak{}activities} 本身都不是路由，但它们仍然出现在路径层级中。
+  \item 以 \texttt{\$} 开头的文件名表示动态片段，例如 \texttt{\$meetupId.\allowbreak{}tsx}。
+\end{itemize}
+
+\begin{warningbox}{文件夹不等于路由}
+创建了 \texttt{org/\allowbreak{}activities} 目录后访问 \texttt{/\allowbreak{}org/\allowbreak{}activities} 会得到 not found，因为目录里还没有 \texttt{index.\allowbreak{}tsx} 或其他路由文件。要让某个路径可访问，必须在对应位置创建路由文件。
+\end{warningbox}
+
+讲者总结说，随着 \texttt{routes} 目录中文件和文件夹的增加，TanStack Router 会把它们转换为树状层级，并据此管理每个路由的类型、路由之间传递的数据以及路由本身。初始状态下，生成文件中只有根路由和 \texttt{/\allowbreak{}}。
+
+\subsection{本章小结}
+
+路由树是 \texttt{routes} 目录结构的自动映射，\texttt{\_\_root.\allowbreak{}tsx} 是树根，文件名决定路径。树根的定义决定了所有页面共享的外壳，下一节讨论根路由和布局。
+
+\section{根路由、Outlet 与布局}\label{sec:root-layout}
+
+根路由由 \texttt{createRootRoute} 创建，作用相当于应用的高层布局。讲者指出，页头、导航栏、侧边栏和页脚这类在页面之间保持不变的内容，适合放在根路由中，这样它们会出现在所有页面上。
+
+根路由中另一个关键组件是 \texttt{Outlet}，来自 \texttt{@tanstack/\allowbreak{}react-router}。讲者把 Outlet 比作一个动态插槽：访问 \texttt{/\allowbreak{}login} 时，路由器在树中找到 \texttt{login.\allowbreak{}tsx}，把登录组件注入 Outlet 所在的位置；访问 \texttt{/\allowbreak{}about} 时，注入的是 \texttt{about.\allowbreak{}tsx} 的内容。Outlet 放在布局的哪个位置，子路由的内容就出现在哪里。
+
+\begin{lstlisting}[caption={根路由组件的结构：共享的 Header、动态插槽 Outlet 与调试工具}]
+function RootComponent() {
+  return (
+    <div className="min-h-screen bg-neutral-950 text-white p-6">
+      <Header />
+      <Outlet />
+      <TanStackDevtools
+        config={{ position: 'bottom-right' }}
+        plugins={[
+          {
+            name: 'TanStack Router',
+            render: <TanStackRouterDevtoolsPanel />,
+          },
+        ]}
+      />
+    </div>
+  )
+}
+\end{lstlisting}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_06_root_outlet_devtools.jpg}
+\caption{\texttt{\_\_root.\allowbreak{}tsx} 中的 \texttt{RootComponent}：\texttt{<Outlet /\allowbreak{}>} 之后挂载 \texttt{TanStackDevtools}，并把 \texttt{TanStackRouterDevtoolsPanel} 注册为名为 “TanStack Router” 的面板。\vtag}
+\end{figure}
+\srcnote{00:23:45--00:24:00}
+
+\subsection{首页与第一个页面路由}
+
+不带路径访问时，路由是 \texttt{/\allowbreak{}}，由 \texttt{routes/\allowbreak{}index.\allowbreak{}tsx} 决定。普通页面路由使用 \texttt{createFileRoute} 定义，它把路径和组件关联起来：
+
+\begin{lstlisting}[caption={首页路由：\texttt{createFileRoute('/\allowbreak{}')} 挂载 Home 组件}]
+export const Route = createFileRoute('/')({ component: Home })
+\end{lstlisting}
+
+访问 \texttt{/\allowbreak{}} 时，首页内容替换根路由中的 Outlet。接着课程创建了 \texttt{about.\allowbreak{}tsx}，这是课程中第一个手动新建的路由。新建文件时，工具会自动生成基本结构：导入 \texttt{createFileRoute}，并把 \texttt{/\allowbreak{}about} 映射到一个组件。访问 \texttt{/\allowbreak{}about} 时，Outlet 被 About 页面的内容替换。调试工具在两个页面上都可见，因为它声明在 \texttt{\_\_root.\allowbreak{}tsx} 中。
+
+\subsection{静态布局组件 Header}
+
+为了让应用更接近真实项目，课程在 \texttt{src/\allowbreak{}components} 下创建 \texttt{Header.\allowbreak{}tsx}，并在根路由中引入。Header 中包含指向 GitHub、Instagram、LinkedIn 的外部链接。加入深色背景样式后，在 \texttt{/\allowbreak{}} 和 \texttt{/\allowbreak{}about} 之间来回切换，Header 始终保持不变，这正是根路由作为共享布局的效果。
+
+外部站点的链接使用普通的 HTML \texttt{<a>} 标签，并设置 \texttt{target="\_blank"}；应用内部的页面跳转则需要使用 TanStack Router 的 \texttt{Link} 组件，下一节会说明。
+
+\begin{importantbox}{根路由、Outlet 与页面路由的分工}
+根路由决定所有页面共享的外壳，例如 Header 和调试工具；\texttt{\allowbreak{}Outlet} 是外壳中留给子路由的位置；每个页面路由通过 \texttt{\allowbreak{}createFileRoute} 声明自己的组件，访问对应路径时替换 Outlet 中的内容。
+\end{importantbox}
+
+\subsection{本章小结}
+
+根路由提供所有页面共用的布局，Outlet 决定子路由内容插入的位置，页面路由通过 \texttt{createFileRoute} 把路径和组件绑定。有了多个页面之后，需要解决页面之间如何跳转的问题。
+
+\section{静态路由与导航}\label{sec:navigation}
+
+课程继续创建静态路由，也就是内容直接写在路由组件中的页面。在 \texttt{routes} 下依次创建 \texttt{org} 和 \texttt{activities} 文件夹，再在 \texttt{activities} 中创建 \texttt{hackathon.\allowbreak{}tsx}。新建文件后，工具自动生成路由定义，路径为 \texttt{/\allowbreak{}org/\allowbreak{}activities/\allowbreak{}hackathon}。查看 \texttt{routeTree.\allowbreak{}gen.\allowbreak{}ts} 可以看到新增的 \texttt{/\allowbreak{}about} 和 \texttt{/\allowbreak{}org/\allowbreak{}activities/\allowbreak{}hackathon}，但没有 \texttt{/\allowbreak{}org} 或 \texttt{/\allowbreak{}org/\allowbreak{}activities}，因为这两个目录下没有路由文件。
+
+\begin{lstlisting}[caption={静态路由 \texttt{hackathon.\allowbreak{}tsx}}]
+export const Route = createFileRoute('/org/activities/hackathon')({
+  component: RouteComponent,
+})
+
+function RouteComponent() {
+  return (
+    <h1 className="text-4xl font-extrabold text-white mb-4 tracking-tight">
+      Hello Hackathon Page!
+    </h1>
+  )
+}
+\end{lstlisting}
+
+\subsection{用 Link 组件进行声明式导航}
+
+Header 中已有的 GitHub 等链接指向外部网站，用 \texttt{<a>} 标签即可。应用内部的跳转要使用 TanStack Router 提供的 \texttt{Link} 组件，并通过 \texttt{to} 属性指定目标路径。课程先把 Header 中的标题包在 \texttt{<Link to="/\allowbreak{}">} 中，点击标题即可回到首页；随后添加指向 \texttt{/\allowbreak{}about} 的链接。
+
+输入 \texttt{to} 的值时，编辑器会列出可用的路由，因此不必记住每个路径。如果把 \texttt{/\allowbreak{}about} 误写成 \texttt{/\allowbreak{}abot}，\texttt{to} 会立即报错，因为 TanStack Router 根据 \texttt{routeTree.\allowbreak{}gen.\allowbreak{}ts} 知道应用中存在哪些路径。若这样的链接被发布，用户点击后会进入不存在的 \texttt{/\allowbreak{}abot} 并看到 not found 页面。
+
+\begin{lstlisting}[caption={Header 中的站内链接使用 \texttt{Link}，外部链接使用 \texttt{<a>}}]
+<Link to="/">
+  <h1 className="text-4xl">Tanstack Router</h1>
+</Link>
+<nav className="flex gap-6 mt-4">
+  <a target="_blank" rel="noopener noreferrer"
+     href="https://github.com/tapascript">GitHub</a>
+  <Link to="/about">About</Link>
+  <Link to="/org/activities/posts">Posts</Link>
+  <Link to="/org/activities/meetups">Meetups</Link>
+</nav>
+\end{lstlisting}
+
+\subsection{声明式导航与命令式导航}
+
+讲者区分了两种导航。声明式导航使用 \texttt{Link}，适合在界面上直接放置链接。命令式导航用在 JavaScript 处理函数中：那里不能书写 JSX，因此无法放置 \texttt{Link}，需要调用 TanStack Router 提供的 \texttt{useNavigate} 钩子。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_07_link_component.jpg}
+\caption{首页组件中的 \texttt{<Link to="/\allowbreak{}org/\allowbreak{}activities/\allowbreak{}hackathon">Go To Hackathon</\allowbreak{}Link>}，下方是用于命令式导航演示的按钮。\vtag}
+\end{figure}
+\srcnote{00:35:45--00:36:00}
+
+为了演示命令式导航，课程在首页加入一个按钮，并设计了一个规则：点击三次才跳转到 Hackathon 页面，不足三次则停留在当前页。记录点击次数需要 \texttt{useState}，在次数变化时执行跳转需要 \texttt{useEffect}。讲者说明，这两个钩子只服务于计数演示，与路由本身无关，课程其余部分的路由逻辑不依赖它们。
+
+\begin{lstlisting}[caption={首页中的命令式导航：点击次数达到 3 次后跳转}]
+const [count, setCount] = useState(0)
+const navigate = useNavigate()
+
+useEffect(() => {
+  if (count >= 3) {
+    navigate({ to: '/org/activities/hackathon' })
+  }
+}, [count])
+\end{lstlisting}
+
+\texttt{useNavigate} 返回 \texttt{navigate} 函数，调用时同样传入 \texttt{to}，并享有相同的路径自动补全。测试时第三次点击后页面跳转到 Hackathon。课程还改进了按钮文字：未点击时显示 “Go To Hackathon Programmatically”，之后显示 “2 clicks left..”、“1 click left..”。
+
+\begin{knowledgebox}{为什么演示中出现了 \texttt{\allowbreak{}useState}}
+讲者说明，点击计数只是为了构造一个“在处理函数中根据条件跳转”的场景，用来引出 \texttt{\allowbreak{}useNavigate}。路由跳转本身不需要状态或副作用钩子。
+\end{knowledgebox}
+
+\begin{table}[H]
+\centering
+\caption{两种导航方式的比较}
+\begin{tabularx}{\textwidth}{lXX}
+\toprule
+ & 声明式导航 & 命令式导航 \\
+\midrule
+使用方式 & JSX 中的 \texttt{<Link to=".\allowbreak{}.\allowbreak{}.\allowbreak{}">} & 调用 \texttt{useNavigate()} 返回的 \texttt{navigate()} \\
+适用场景 & 界面上可直接点击的链接 & 事件处理函数、条件判断之后的跳转 \\
+课程示例 & Header 链接、首页 “Go To Hackathon” & 点击三次后跳转；筛选按钮更新搜索参数；提交后返回列表 \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsection{本章小结}
+
+\texttt{Link} 负责界面上的声明式跳转，\texttt{navigate} 负责在代码逻辑中跳转，两者的目标路径都受路由树的类型约束。页面增多后，首屏需要加载的代码也会增加，下一节介绍按需加载路由的懒加载机制。
+
+\section{懒加载路由}\label{sec:lazy}
+
+懒加载（代码分割）的目的，是只在用户访问某个页面时才下载该页面对应的 JavaScript。这样浏览器不必在一开始就下载所有页面的代码，包括用户可能永远不会访问的部分。讲者指出，TanStack Router 已经启用了自动代码分割：\texttt{vite.\allowbreak{}config.\allowbreak{}ts} 中 \texttt{autoCodeSplitting} 为 \texttt{true}。在此之外，还可以显式创建懒加载路由。
+
+创建懒加载路由要遵守命名约定：在路由名后加 \texttt{.\allowbreak{}lazy}。课程在 \texttt{activities} 下创建 \texttt{posts.\allowbreak{}lazy.\allowbreak{}tsx}。生成的代码导入的是 \texttt{createLazyFileRoute}，而不是 \texttt{createFileRoute}。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_08_lazy_route.jpg}
+\caption{课程早期的 \texttt{posts.\allowbreak{}lazy.\allowbreak{}tsx}：使用 \texttt{createLazyFileRoute('/\allowbreak{}org/\allowbreak{}activities/\allowbreak{}posts')}，只声明 \texttt{component}。\vtag}
+\end{figure}
+\srcnote{00:41:00--00:41:15}
+
+只有访问 \texttt{/\allowbreak{}org/\allowbreak{}activities/\allowbreak{}posts} 时，这个路由的内容才会被下载。讲者同时指出一个限制：懒加载路由中不能发起异步请求来获取数据。课程在讨论 loader 之后回到这个问题，解决办法是把数据加载放到同名的非懒加载文件中。
+
+随后课程在 Header 中加入指向 \texttt{/\allowbreak{}org/\allowbreak{}activities/\allowbreak{}posts} 的 Posts 链接，并确认 \texttt{routeTree.\allowbreak{}gen.\allowbreak{}ts} 已记录这个路由，页面可以正常打开。
+
+\subsection{本章小结}
+
+\texttt{.\allowbreak{}lazy.\allowbreak{}tsx} 文件配合 \texttt{createLazyFileRoute} 可以让路由按需下载，但它只负责展示组件，不能包含 loader。在处理数据之前，还需要理解一个路由下如何组织多个子路由，这是下一节的内容。
+
+\section{嵌套布局与动态路由}\label{sec:nested-dynamic}
+
+根路由是一种全局布局。如果某个路由内部还需要自己的布局，就会用到嵌套布局和动态路由。Meetup Tracker 的核心功能从这里开始：需要一个列表页展示所有 meetup，还需要为每一场 meetup 提供详情页。
+
+\subsection{为什么用文件夹组织 meetup 路由}
+
+列表页路径是 \texttt{/\allowbreak{}meetups}，详情页路径是 \texttt{/\allowbreak{}meetups/\allowbreak{}} 加上该 meetup 的 ID，而 ID 来自数据，是动态的。因此 \texttt{/\allowbreak{}meetups} 之下需要两个路由：一个列出全部 meetup，一个根据动态片段显示详情。讲者给出的判断方法是：如果某个路径下只有一个路由，例如 \texttt{activities} 下的 \texttt{hackathon}，直接创建文件即可；如果一个路径下需要多个子路由，就创建文件夹，再在其中创建各个路由。
+
+课程在 \texttt{activities} 下创建 \texttt{meetups} 文件夹，并在其中创建 \texttt{index.\allowbreak{}tsx} 作为列表页，生成的路径为 \texttt{/\allowbreak{}org/\allowbreak{}activities/\allowbreak{}meetups/\allowbreak{}}。列表最初使用写在文件中的静态数组，包含三场 meetup：React Kolkata、React \& Chill Bangalore 和 tapaScript Meetup，每条记录包含标题、地点、描述、预计参加人数、城市和技术方向。
+
+\subsection{动态路由与相对路径}
+
+详情页需要动态路由。创建动态路由时，文件名以 \texttt{\$} 开头，课程创建了 \texttt{\$meetupId.\allowbreak{}tsx}，其中 \texttt{meetupId} 可以换成其他名字。生成的路径为 \texttt{/\allowbreak{}org/\allowbreak{}activities/\allowbreak{}meetups/\allowbreak{}\$meetupId}，\texttt{\$meetupId} 部分会被实际值替换。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_09_dynamic_link_params.jpg}
+\caption{列表页 \texttt{meetups/\allowbreak{}index.\allowbreak{}tsx} 中，每个 meetup 被包裹在 \texttt{<Link to="\$meetupId">} 中。左侧文件树显示 \texttt{meetups} 目录下的 \texttt{\$meetupId.\allowbreak{}tsx} 与 \texttt{index.\allowbreak{}tsx}。\vtag}
+\end{figure}
+\srcnote{00:48:30--00:48:45}
+
+列表页把每一项包在 \texttt{Link} 中，\texttt{to} 只写 \texttt{\$meetupId}，没有写完整路径 \texttt{/\allowbreak{}org/\allowbreak{}activities/\allowbreak{}meetups/\allowbreak{}\$meetupId}。讲者解释，这是 TanStack Router 的相对路径：当前页面已经位于 \texttt{meetups} 目录对应的路由中，因此只需写出相对的路由名，用法类似文件系统中的相对路径。
+
+\begin{warningbox}{动态链接必须传 \texttt{\allowbreak{}params}}
+只写 \texttt{\allowbreak{}to="\$meetupId"} 时，动态片段不会自动填入数据，地址会变成 \texttt{\allowbreak{}undefined}。需要同时写 \texttt{\allowbreak{}params=\{\{ meetupId: meetup.id \}\}}。
+\end{warningbox}
+
+第一次点击时，地址末尾出现的是 \texttt{undefined}。页面仍然能打开，因为 \texttt{\$meetupId} 会匹配 \texttt{meetups/\allowbreak{}} 之后的任意片段，但详情页拿不到具体的标识。原因是链接没有传递参数。通过 \texttt{params} 属性传入当前 meetup 的 ID 后，点击 React Kolkata、tapaScript Meetup 等条目时，地址末尾分别出现对应的 ID。
+
+\begin{lstlisting}[caption={列表项链接：相对路径加上 \texttt{params}}]
+<Link
+  key={meetup.id}
+  to="$meetupId"
+  params={{ meetupId: meetup.id }}
+  className="block p-4 border border-neutral-700 rounded-lg hover:border-emerald-500 transition-colors"
+>
+  <h3 className="text-xl font-bold text-white">{meetup.title}</h3>
+  <p className="text-neutral-400">{meetup.location}</p>
+</Link>
+\end{lstlisting}
+
+拿到 ID 之后，详情页需要根据 ID 找到对应的数据。列表数据和详情数据如果分别保存在各自的文件中，就会出现重复，因此课程把数据移到一个模拟后端中，并引入 loader。
+
+\subsection{meetups 的布局路由}
+
+配套源码中还有一个 \texttt{meetups/\allowbreak{}route.\allowbreak{}tsx}，它为 \texttt{/\allowbreak{}org/\allowbreak{}activities/\allowbreak{}meetups} 定义布局：显示 “Meetup Dashboard” 标题，并通过 \texttt{Outlet} 渲染列表、详情或创建页面。这与根路由的布局方式相同，只是作用范围缩小到 \texttt{meetups} 这一层。
+
+\begin{lstlisting}[caption={\texttt{meetups/\allowbreak{}route.\allowbreak{}tsx}：meetup 区域的共享布局}]
+export const Route = createFileRoute('/org/activities/meetups')({
+  component: MeetupRouteComponent,
+})
+
+function MeetupRouteComponent() {
+  return (
+    <div className="p-4 border border-emerald-900 rounded-lg">
+      <h2 className="text-3xl text-emerald-500 mb-4">Meetup Dashboard</h2>
+      <Outlet />
+    </div>
+  )
+}
+\end{lstlisting}
+
+\subsection{本章小结}
+
+一个路径下有多个子路由时用文件夹组织；\texttt{\$} 前缀的文件定义动态片段；链接可以用相对路径指向同级动态路由，但必须通过 \texttt{params} 传入实际值。下一步是让这些页面从接口获取数据。
+
+\section{Loader 与数据加载}\label{sec:loader}
+
+\subsection{准备模拟 API}
+
+详情页和列表页都需要同一份 meetup 数据，把数组留在列表页文件中并不合适。课程没有简单地放到一个 JSON 文件里，而是新建了一个 \texttt{meetup-mock-api} 项目，用 JSON Server 模拟后端。meetup 数据保存在 \texttt{db.\allowbreak{}json} 中，JSON Server 监视这个文件并把它当作数据库，服务运行在 3001 端口。访问 \texttt{localhost:3001/\allowbreak{}events} 会返回三场 meetup，与之前静态数组中的数据相同。启动命令为 \texttt{npm run start}。
+
+\begin{importantbox}{loader 与 \texttt{\allowbreak{}useLoaderData}}
+loader 是路由配置中的函数，负责准备该路由需要的数据，可以是异步请求的结果。组件不直接请求数据，而是通过 \texttt{\allowbreak{}Route.useLoaderData()} 读取 loader 的返回值。
+\end{importantbox}
+
+\subsection{在列表路由中使用 loader}
+
+列表页不再需要静态数组，数据改为从 API 获取，这由 loader 完成。在 \texttt{createFileRoute} 的配置中加入 \texttt{loader}，它是一个函数，返回值就是该路由组件可以读取的数据。loader 可以发起异步请求，也可以进行计算，因此获取数据时应声明为 \texttt{async}。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_10_list_loader.jpg}
+\caption{列表路由的 \texttt{loader} 请求 \texttt{http:/\allowbreak{}/\allowbreak{}localhost:3001/\allowbreak{}events} 并返回结果；组件通过 \texttt{Route.\allowbreak{}useLoaderData()} 取得数据。\vtag}
+\end{figure}
+\srcnote{00:55:15--00:55:30}
+
+组件通过 \texttt{Route.\allowbreak{}useLoaderData()} 读取 loader 返回的数据。课程把结果赋给原来使用的变量 \texttt{meetups}，这样下方渲染列表的代码无需改动。刷新页面并查看浏览器网络面板，可以看到对 \texttt{localhost:3001/\allowbreak{}events} 的请求及其响应，说明列表已经改为由 API 提供数据。
+
+\subsection{在详情路由中读取路径参数}
+
+API 支持按 ID 查询：在 \texttt{/\allowbreak{}events} 后加上某个 meetup 的 ID，只返回这一场的详情。详情路由的 loader 接收 \texttt{params}，其中的 \texttt{meetupId} 就是链接通过 \texttt{params} 传入的值。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_11_detail_loader_params.jpg}
+\caption{详情路由 \texttt{\$meetupId.\allowbreak{}tsx} 的 loader：用 \texttt{params.\allowbreak{}meetupId} 请求单个事件，响应不成功时抛出 \texttt{Meetup not found}。\vtag}
+\end{figure}
+\srcnote{00:56:45--00:57:00}
+
+\begin{lstlisting}[caption={详情路由的 loader 与状态组件（配套源码）}]
+export const Route = createFileRoute('/org/activities/meetups/$meetupId')({
+  loader: async ({ params }) => {
+    const res = await fetch(`http://localhost:3001/events/${params.meetupId}`)
+    if (!res.ok) throw new Error('Meetup not found')
+    return res.json()
+  },
+  pendingComponent: () => (
+    <div className="animate-pulse">Loading meetup data...</div>
+  ),
+  errorComponent: ({ error }) => (
+    <div className="text-red-500">{error.message}</div>
+  ),
+  component: MeetupDetails,
+})
+\end{lstlisting}
+
+详情组件同样调用 \texttt{Route.\allowbreak{}useLoaderData()}。在控制台打印结果可以看到，打开 React Kolkata 时得到它的详情，返回后再打开 tapaScript 时得到另一场的详情。随后课程把数据渲染成详情界面，展示标题、描述、日期、地点、参加人数、城市和技术方向。
+
+\subsection{本章小结}
+
+loader 在路由层面获取数据，组件用 \texttt{Route.\allowbreak{}useLoaderData()} 读取；详情 loader 通过 \texttt{params} 获得动态片段。远程请求会带来等待和失败两种情况，下一节说明路由如何处理它们。
+
+\section{加载状态与错误状态}\label{sec:pending-error}
+
+loader 发起的是异步请求。本地服务响应很快，但如果服务器较远或较慢，用户需要看到加载状态；如果 API 无法访问，则需要显示错误。讲者指出，这两种情况都不需要再引入 \texttt{useEffect} 或额外的状态，路由提供了对应的配置项。
+
+\texttt{pendingComponent} 在 loader 获取数据期间显示，相当于加载指示器。\texttt{errorComponent} 定义发生错误时显示的内容，由路由自动调用。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_12_pending_error_components.jpg}
+\caption{列表路由中的 \texttt{pendingComponent}（显示 “Loading meetup data...”）和 \texttt{errorComponent}（以红色显示 \texttt{error.\allowbreak{}message}）。\vtag}
+\end{figure}
+\srcnote{01:00:00--01:00:15}
+
+课程先只在列表页添加这两个配置，详情页暂不添加，然后停止 API 服务。再次进入 Meetups 时，列表页显示 “Failed to fetch”；其余界面仍然可用，可以切换到 About 或 Posts。但进入某个详情页时，整个应用崩溃，因为该路由没有处理错误。把这两个配置复制到 \texttt{\$meetupId.\allowbreak{}tsx} 的 loader 下方后，详情页同样只显示 “Failed to fetch”，应用其他部分正常。重新启动服务后，列表和详情都恢复正常。
+
+\begin{warningbox}{错误处理要覆盖每个有 loader 的路由}
+错误组件只作用于声明它的路由。某个路由的 loader 失败而该路由没有 \texttt{errorComponent} 时，错误可能影响整个应用，课程中的详情页崩溃就是这种情况。
+\end{warningbox}
+
+\subsection{懒加载路由的数据加载}
+
+之前提到懒加载路由只能包含展示组件，不能写 loader。如果一个懒加载路由需要数据，就为同一路由再建一个不带 \texttt{.\allowbreak{}lazy} 的文件。课程创建了 \texttt{posts.\allowbreak{}tsx}，在其中定义 loader 并返回两条写死的帖子数据，而不声明组件，因为组件已经由 \texttt{posts.\allowbreak{}lazy.\allowbreak{}tsx} 提供。懒加载文件中的组件通过 \texttt{Route.\allowbreak{}useLoaderData()} 读取 loader 返回的数据，再遍历显示帖子标题。
+
+\begin{lstlisting}[caption={\texttt{posts.\allowbreak{}tsx}：为懒加载路由提供 loader}]
+export const Route = createFileRoute('/org/activities/posts')({
+  loader: () => {
+    return [
+      { id: "post-1", title: 'Post 1', body: 'Post 1 Body' },
+      { id: "post-2", title: 'Post 2', body: 'Post 2 Body' },
+    ]
+  },
+})
+\end{lstlisting}
+
+\begin{lstlisting}[caption={\texttt{posts.\allowbreak{}lazy.\allowbreak{}tsx}：懒加载组件读取 loader 数据}]
+export const Route = createLazyFileRoute('/org/activities/posts')({
+  defaultPreload: 'intent',
+  component: PostComponent,
+})
+
+function PostComponent() {
+  const posts = Route.useLoaderData()
+  // 遍历 posts 并显示每条帖子的 title
+}
+\end{lstlisting}
+
+\begin{knowledgebox}{懒加载路由的文件配对}
+同一个路径对应两个文件：\texttt{\allowbreak{}posts.tsx} 保存 loader，\texttt{\allowbreak{}posts.lazy.tsx} 保存按需下载的组件。两者通过路由路径关联，组件用 \texttt{\allowbreak{}Route.useLoaderData()} 取得 loader 的数据。
+\end{knowledgebox}
+
+这样 Posts 路由仍然按需下载，同时拥有数据加载能力。配套源码中的懒加载路由还设置了 \texttt{defaultPreload: 'intent'}，与创建路由器时的预加载设置一致。
+
+\subsection{本章小结}
+
+\texttt{pendingComponent} 和 \texttt{errorComponent} 让路由在不使用额外状态的情况下处理等待和失败，并且需要在每个依赖远程数据的路由上配置。懒加载路由的数据由同名的非懒加载文件中的 loader 提供。URL 除了路径，还可以携带查询信息，下一节讨论如何用搜索参数保存筛选条件。
+
+\section{搜索参数与筛选状态}\label{sec:search-params}
+
+讲者提出，URL 是管理应用状态的有力工具：路由之间可以通过 URL 传递数据，并且可以为这些数据定义类型，使其类型安全。课程以筛选功能为例展开：用户希望按城市查看 meetup，例如班加罗尔的活动，或者进一步按主题筛选，例如班加罗尔的全栈 meetup 或 React meetup。
+
+在常见的 React 写法中，城市和主题各自需要一个状态，再用 \texttt{useEffect} 监听它们的变化，在副作用中过滤数据。讲者认为这样做会改变应用的数据组织方式：数据需要保存在某个状态、全局状态或 Context 中。而在这个应用里，数据由路由的 loader 提供，路由本身已经掌握数据，因此筛选也可以在同一套机制中完成。
+
+\subsection{用 Zod 定义搜索参数 schema}
+
+TanStack Router 可以为 \texttt{city}、\texttt{tech} 这样的参数定义类型，并在路由上配置校验器，检查传入的值。课程使用 Zod 完成这项校验，先在前端项目中安装：\texttt{npm install zod}（pnpm 使用 \texttt{pnpm install zod}）。
+
+\begin{lstlisting}[caption={搜索参数 schema 与列表路由配置（配套源码）}]
+const searchSchema = z.object({
+  city: z.string().catch('all'),
+  tech: z.string().catch('all'),
+})
+
+export const Route = createFileRoute('/org/activities/meetups/')({
+  validateSearch: searchSchema,
+
+  // Track the search params as dependencies
+  loaderDeps: ({ search: { city, tech } }) => ({ city, tech }),
+
+  // The loader now receives those 'deps' and re-runs when they change!
+  loader: async ({ deps }) => {
+    const res = await fetch('http://localhost:3001/events')
+    let events = await res.json()
+
+    if (deps.city && deps.city !== 'all') {
+      events = events.filter((event: any) =>
+        event.city.toLowerCase().includes(deps.city.toLowerCase()),
+      )
+    }
+    if (deps.tech && deps.tech !== 'all') {
+      events = events.filter((event: any) =>
+        event.tech.toLowerCase().includes(deps.tech.toLowerCase()),
+      )
+    }
+    return events
+  },
+  errorComponent: ({ error }) => (
+    <div className="text-red-500">{error.message}</div>
+  ),
+  component: RouteComponent,
+})
+\end{lstlisting}
+
+schema 规定 \texttt{city} 和 \texttt{tech} 都是字符串；\texttt{.\allowbreak{}catch('all')} 表示在没有提供值或值不合法时使用 \texttt{'all'}。把 schema 交给 \texttt{validateSearch} 后，这两个参数只能是字符串，缺省时自动取 \texttt{all}。
+
+\subsection{loaderDeps：把搜索参数作为 loader 的依赖}
+
+定义了校验之后，还需要让 loader 和组件拿到搜索参数的最新值。\texttt{loaderDeps} 负责声明 loader 依赖哪些搜索参数。讲者把它与 \texttt{useState} 类比：状态更新后组件会得到新值；类似地，筛选条件中的 \texttt{city} 或 \texttt{tech} 改变后，loader 应使用新的值重新计算。这个类比只说明“值变化后得到最新值”，两者的实现位置不同：状态属于组件，而 \texttt{loaderDeps} 属于路由定义。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_13_search_schema_loader_deps.jpg}
+\caption{列表路由同时配置 \texttt{validateSearch}、\texttt{loaderDeps} 和接收 \texttt{deps} 的 \texttt{loader}。注释说明 loader 会在依赖变化时重新运行。\vtag}
+\end{figure}
+\srcnote{01:12:45--01:13:00}
+
+loader 通过 \texttt{deps} 读取 \texttt{city} 和 \texttt{tech}。当某个值存在且不等于 \texttt{all} 时，就按该字段过滤事件数组，比较时忽略大小写；最后返回过滤后的数组。组件则通过 \texttt{Route.\allowbreak{}useSearch()} 读取当前的 \texttt{city} 和 \texttt{tech}，用于显示当前筛选条件。
+
+课程验证了两个预期：进入 Meetups 页面时，URL 自动带上 \texttt{city=all} 和 \texttt{tech=all}；控制台打印出的两个值也都是 \texttt{all}。
+
+\subsection{通过导航更新搜索参数}
+
+筛选按钮的处理函数调用 \texttt{navigate}，只更新搜索参数而不改变路径。课程为了测试，把筛选值写死为 \texttt{city: 'Bengaluru'} 和 \texttt{tech: 'Full-Stack'}；讲者说明，实际应用中这些值可以来自下拉框或输入框。清除按钮把两个参数都设回 \texttt{all}。
+
+\begin{lstlisting}[caption={组件读取搜索参数并更新 URL}]
+const meetups = Route.useLoaderData()
+const { city, tech } = Route.useSearch()
+const navigate = Route.useNavigate()
+
+const handleFilter = () => {
+  // This updates the URL, which triggers loaderDeps, which re-runs the loader!
+  navigate({ search: { city: 'Bengaluru', tech: 'Full-Stack' } })
+}
+
+const clearFilter = () => {
+  navigate({ search: { city: 'all', tech: 'all' } })
+}
+\end{lstlisting}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_14_filter_dashboard.jpg}
+\caption{Meetup 页面的筛选区：显示 “Current Filters: City: all | Tech: all”，旁边是 “Filter Events” 和 “Clear” 按钮，下方是 meetup 列表。该画面出现在讲解路由上下文时，页面仍停留在筛选界面。\vtag}
+\end{figure}
+\srcnote{01:15:30--01:15:45}
+
+点击 “Filter Events” 后，URL 中的参数变为 \texttt{city=Bengaluru} 和 \texttt{tech=Full-Stack}，列表只剩 tapaScript Meetup，因为只有它同时满足这两个条件。整个过程没有使用 \texttt{useState} 或 \texttt{useEffect}：搜索参数变化后，\texttt{loaderDeps} 使 loader 带着新的 \texttt{deps} 重新运行，返回新的数据，列表随之更新。这里的 \texttt{navigate} 来自路由，用于在处理函数中修改 URL，与前面介绍的命令式导航是同一个机制。
+
+\begin{importantbox}{筛选链路}
+按钮调用 \texttt{\allowbreak{}navigate(\{ search \})} 改写 URL；\texttt{\allowbreak{}validateSearch} 校验新的参数；\texttt{\allowbreak{}loaderDeps} 发现依赖变化后让 loader 带着新的 \texttt{\allowbreak{}deps} 重新运行；组件通过 \texttt{\allowbreak{}Route.useLoaderData()} 得到过滤后的列表。
+\end{importantbox}
+
+\begin{practicebox}{课程作业}
+讲者布置了一个练习：把写死的筛选条件改成两个下拉框或两个输入框，分别用于城市和技术方向。用户填写后点击 “Filter Events”，读取输入值并传给 \texttt{navigate}，其余过滤逻辑保持不变。
+\end{practicebox}
+
+\begin{table}[H]
+\centering
+\caption{筛选状态的两种组织方式}
+\begin{tabularx}{\textwidth}{lXX}
+\toprule
+ & 组件状态方式 & 搜索参数方式 \\
+\midrule
+保存位置 & 组件状态、全局状态或 Context & URL 中的搜索参数 \\
+变化响应 & \texttt{useEffect} 依赖状态变化 & \texttt{loaderDeps} 依赖搜索参数变化，loader 重新运行 \\
+类型约束 & 由状态变量的类型决定 & 由 \texttt{validateSearch} 和 Zod schema 校验 \\
+分享与刷新 & 刷新后状态丢失 & URL 保留筛选条件，可分享、可刷新 \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+表中“分享与刷新”一行是根据 URL 保存状态这一机制整理的推论：筛选条件写在地址中，因此复制地址或刷新页面时条件仍然存在。
+
+\subsection{本章小结}
+
+搜索参数把筛选条件放进 URL，Zod schema 负责校验和默认值，\texttt{loaderDeps} 让 loader 在条件变化时重新运行。这样筛选不需要组件状态。接下来的问题是登录状态：它不属于某个 URL，却需要在路由定义中被读取。
+
+\section{路由上下文与全局状态}\label{sec:router-context}
+
+如果创建 meetup 需要先登录，登录成功后就要在某处保存“用户已登录”这一信息。在纯 React 应用中，通常使用 Context API 和 \texttt{useContext}，让组件树中的任何位置都能读取认证信息。
+
+讲者指出这里有一个障碍：TanStack Router 的 loader 等路由定义运行在 React 渲染周期之外，路由定义中不能调用 React 钩子，因此也不能使用 \texttt{useContext}。为了让路由定义也能访问这类共享信息，TanStack Router 提供了路由上下文（router context）。
+
+\subsection{认证工具}
+
+课程在 \texttt{src} 下新建 \texttt{utils} 文件夹，并创建 \texttt{auth.\allowbreak{}ts}。它放在 \texttt{routes} 之外，因为 \texttt{routes} 目录中的文件都会被当作路由。这个工具提供 \texttt{login}、\texttt{logout} 和 \texttt{isAuthenticated} 三个方法，演示中使用 \texttt{localStorage}：登录时写入键 \texttt{isAuthenticated}，值为 \texttt{true}；退出时删除该键；判断登录状态时检查该键是否为 \texttt{true}。
+
+\begin{lstlisting}[caption={\texttt{src/\allowbreak{}utils/\allowbreak{}auth.\allowbreak{}ts}}]
+export const auth = {
+  login: () => localStorage.setItem('isAuthenticated', 'true'),
+  logout: () => localStorage.removeItem('isAuthenticated'),
+  isAuthenticated: () => localStorage.getItem('isAuthenticated') === 'true',
+};
+\end{lstlisting}
+
+\subsection{在根路由声明上下文类型}
+
+在根路由中，先导入 \texttt{auth} 的类型，再定义一个描述上下文内容的接口，例如 \texttt{MyRouterContext}，其中 \texttt{auth} 的类型为 \texttt{typeof auth}。然后把 \texttt{createRootRoute} 换成带上下文的 \texttt{createRootRoute\allowbreak{}WithContext}，并用 \texttt{<MyRouterContext>} 指定上下文类型，其余部分保持不变。如果上下文中还要保存其他数据，也需要在这个接口中声明它们的类型。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_15_router_context.jpg}
+\caption{\texttt{\_\_root.\allowbreak{}tsx} 使用 \texttt{createRootRoute\allowbreak{}WithContext<MyRouterContext>()}，上下文接口中声明了 \texttt{auth: typeof auth}。\vtag}
+\end{figure}
+\srcnote{01:17:15--01:17:30}
+
+\subsection{在创建路由器时注入上下文}
+
+\texttt{main.\allowbreak{}tsx} 是应用入口。导入 \texttt{auth} 后，在 \texttt{createRouter} 的配置中加入 \texttt{context: \{ auth \}}，这样路由定义就能通过上下文访问认证工具。配套源码中的入口如下：
+
+\begin{lstlisting}[caption={\texttt{main.\allowbreak{}tsx}：创建路由器并注入上下文}]
+const router = createRouter({
+  routeTree,
+  defaultPreload: 'intent',
+  scrollRestoration: true,
+  context: {
+    auth, // Inject it here!
+  },
+})
+\end{lstlisting}
+
+声明类型和注入实际值是两步：根路由上的泛型告诉 TypeScript 上下文里有什么，\texttt{main.\allowbreak{}tsx} 中的 \texttt{context} 提供真正的对象。
+
+\subsection{本章小结}
+
+路由上下文解决的是路由定义无法调用 React 钩子的问题：在根路由声明上下文类型，在创建路由器时注入值，loader 和 \texttt{beforeLoad} 就能读取共享对象。下一节用它来保护创建 meetup 的页面。
+
+\section{私有路由：beforeLoad 与重定向}\label{sec:private-route}
+
+有了路由上下文之后，课程在 \texttt{meetups} 下创建 \texttt{create.\allowbreak{}tsx}，对应创建 meetup 的页面，页面上只有一个提交按钮。这个路由需要在加载前确认用户是否已登录。
+
+\subsection{在 beforeLoad 中检查登录状态}
+
+\texttt{beforeLoad} 与 loader 类似，也是一个函数，但它在路由加载之前执行。它接收 \texttt{context}，也就是路由上下文，因此可以调用 \texttt{context.\allowbreak{}auth.\allowbreak{}isAuthenticated()}。讲者提到，输入 \texttt{context.\allowbreak{}} 时编辑器会提示 \texttt{auth}，这是类型从根路由一路传递下来的结果。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_16_beforeload_private_route.jpg}
+\caption{\texttt{create.\allowbreak{}tsx} 的 \texttt{beforeLoad}：通过 \texttt{context.\allowbreak{}auth.\allowbreak{}isAuthenticated()} 判断登录状态。画面中判断分支的内容尚未填写。\vtag}
+\end{figure}
+\srcnote{01:20:00--01:20:15}
+
+如果用户未登录，就把用户送到登录页。实现方式是 \texttt{throw redirect(.\allowbreak{}.\allowbreak{}.\allowbreak{})}：抛出重定向会立即中止当前路由的加载。重定向的 \texttt{to} 指向 \texttt{/\allowbreak{}login}，同时可以通过 \texttt{search} 传入提示信息。配套源码中的写法如下：
+
+\begin{lstlisting}[caption={\texttt{create.\allowbreak{}tsx} 中的登录检查（配套源码）}]
+export const Route = createFileRoute('/org/activities/meetups/create')({
+  beforeLoad: async ({ context }) => {
+    if (!isAuthenticated()) {
+      if (!context.auth.isAuthenticated()) {
+        // Throwing a redirect halts the routing instantly
+        throw redirect({
+          to: '/login',
+          search: {
+            alert: 'You must be logged in to create a meetup.',
+          },
+        })
+      }
+    }
+  },
+  component: RouteComponent,
+})
+\end{lstlisting}
+
+\begin{warningbox}{源码中的遗留判断}
+配套仓库的 \texttt{create.\allowbreak{}tsx} 顶部还有一个始终返回 \texttt{false} 的 \texttt{isAuthenticated} 函数，外层 \texttt{if (!isAuthenticated())} 因此总是成立，真正起作用的是内层对 \texttt{context.\allowbreak{}auth.\allowbreak{}isAuthenticated()} 的检查。阅读源码时可以把它理解为演示过程中留下的占位逻辑；决定是否重定向的是上下文中的登录状态。
+\end{warningbox}
+
+课程在列表页的筛选区之后添加了指向 \texttt{create} 的 \texttt{Link}。未登录时点击它，地址跳到 \texttt{/\allowbreak{}login}，并带有搜索参数 \texttt{alert=You must be logged in to create a meetup.\allowbreak{}}。此时登录页尚未创建。
+
+\begin{importantbox}{私有路由的组成}
+路由上下文提供 \texttt{\allowbreak{}auth}；\texttt{\allowbreak{}beforeLoad} 在页面加载前检查登录状态；未登录时 \texttt{\allowbreak{}throw redirect} 中止加载并跳到登录页；\texttt{\allowbreak{}search.alert} 把提示带到登录页显示。
+\end{importantbox}
+
+\subsection{登录页读取提示信息}
+
+在 \texttt{routes} 下创建 \texttt{login.\allowbreak{}tsx} 后，登录路由即可访问。登录页使用与前面相同的搜索参数机制：用 Zod 定义 schema，规定 \texttt{alert} 是可选字符串，再交给 \texttt{validateSearch}。组件通过 \texttt{Route.\allowbreak{}useSearch()} 取出 \texttt{alert}，存在时显示为红色提示。
+
+\begin{lstlisting}[caption={\texttt{login.\allowbreak{}tsx}：校验并读取 \texttt{alert} 搜索参数}]
+const loginSearchSchema = z.object({
+  alert: z.string().optional(),
+})
+
+export const Route = createFileRoute('/login')({
+  validateSearch: loginSearchSchema,
+  component: LoginPage,
+})
+
+function LoginPage() {
+  const { alert } = Route.useSearch()
+  const navigate = useNavigate()
+  // ...
+}
+\end{lstlisting}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_17_login_redirect.jpg}
+\caption{未登录访问创建页面后被重定向到登录页，地址栏带有 \texttt{alert} 参数，页面显示 “You must be logged in to create a meetup.”。\vtag}
+\end{figure}
+\srcnote{01:23:00--01:23:15}
+
+提交登录表单时，\texttt{handleLogin} 调用 \texttt{auth.\allowbreak{}login()}，然后用 \texttt{navigate} 跳转到 \texttt{/\allowbreak{}org/\allowbreak{}activities/\allowbreak{}meetups/\allowbreak{}create}。演示中的登录不做校验，输入任意邮箱和密码即可。登录后再次从 Meetups 进入 Create，不会再被要求登录。在浏览器开发者工具的 Application 面板中删除 \texttt{localStorage} 里的 \texttt{isAuthenticated}，再进入 Create，就会重新跳到登录页。
+
+\subsection{什么时候使用路由上下文}
+
+讲者提醒，不要把所有数据都放进路由上下文。路由上下文适合保存需要在 loader、\texttt{beforeLoad} 等路由定义中访问的数据，因为这些地方不能使用 \texttt{useContext}。只在组件中使用的状态，仍然可以交给 React 自身的 Context 或其他存储方式。
+
+\subsection{本章小结}
+
+私有路由的关键是在 \texttt{beforeLoad} 中读取路由上下文里的登录状态，未登录时抛出指向登录页的重定向，并通过搜索参数传递提示。路由上下文只保存路由定义需要的共享数据。用户登录并提交新的 meetup 之后，列表需要显示最新数据，下一节讨论变更与缓存。
+
+\section{数据变更与缓存刷新}\label{sec:mutation-cache}
+
+创建页面的提交按钮放在表单中，表单的 \texttt{onSubmit} 调用异步函数 \texttt{handleSubmit}。函数先调用 \texttt{e.\allowbreak{}preventDefault()} 阻止浏览器刷新，然后向 \texttt{http:/\allowbreak{}/\allowbreak{}localhost:3001/\allowbreak{}events} 发送 POST 请求。演示中的请求体是写死的：ID 为 \texttt{new-meetup}，标题为 “New Developer Meetup”，地点为 “Bangalore”。讲者把完善表单输入留给读者。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_18_mutation_navigate.jpg}
+\caption{\texttt{handleSubmit} 发送 POST 请求后调用 \texttt{navigate(\{ to: '../' \})}；右侧终端显示 mock API 运行在 \texttt{http:/\allowbreak{}/\allowbreak{}localhost:3001/\allowbreak{}}。\vtag}
+\end{figure}
+\srcnote{01:26:00--01:26:15}
+
+提交成功后返回 meetup 列表。\texttt{create} 路由位于 \texttt{meetups} 目录中，列表页是它的上一级，因此 \texttt{navigate(\{ to: '../' \})} 会返回 \texttt{/\allowbreak{}meetups}，这与前面动态链接使用的相对路径是同一种写法。测试时点击提交，页面回到列表，新创建的 “New Developer Meetup” 出现在列表中。
+
+\begin{lstlisting}[caption={提交后使缓存失效并返回列表（配套源码）}]
+const router = useRouter()
+const navigate = Route.useNavigate()
+
+const handleSubmit = async (e: React.FormEvent) => {
+  e.preventDefault()
+  await fetch('http://localhost:3001/events', {
+    method: 'POST',
+    body: JSON.stringify({
+      id: 'new-meetup',
+      title: 'New Developer Meetup',
+      location: 'Bangalore',
+    }),
+  })
+
+  // The Kill Switch: Dump the stale cache!
+  await router.invalidate()
+
+  navigate({ to: '../' })
+}
+\end{lstlisting}
+
+讲者解释，这次列表能显示新数据，是因为路由从创建页切换到了列表页。如果变更发生后仍停留在同一个路由上，列表不会自动显示新数据，因为 loader 之前得到的结果已被缓存。这时需要通过 \texttt{useRouter} 取得 \texttt{router}，在导航之前调用 \texttt{router.\allowbreak{}invalidate()}，丢弃过期数据并重新加载。讲者把它比作一个开关，用来清除陈旧数据。
+
+\subsection{本章小结}
+
+变更操作本身只是一次普通的 POST 请求；需要额外处理的是路由缓存。切换路由时数据会重新加载，停留在原路由时则要调用 \texttt{router.\allowbreak{}invalidate()} 刷新。完成应用之后，课程介绍了查看路由状态的调试工具。
+
+\section{调试工具}\label{sec:devtools}
+
+根路由中挂载的 TanStack Devtools 在页面角落提供入口。讲者表示调试工具内容很多，适合单独讲解，这里只做概览。面板中列出了应用中创建的所有路由，可以直接在路由之间切换；进入 Meetups 时，可以看到当前的搜索参数；此外还能查看匹配结果、缓存的匹配以及路由上下文等信息。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_19_router_devtools_panel.jpg}
+\caption{TanStack Router Devtools 面板：左侧是路由器状态，中间列出路由及缓存的匹配，右侧 Explorer 显示当前路由的 \texttt{params}、\texttt{search}、状态和 \texttt{routeContext}。\vtag}
+\end{figure}
+\srcnote{01:28:00--01:28:15}
+
+调试工具适合用来确认前面几节讨论的状态：搜索参数是否按预期写入 URL，loader 的数据是否被缓存，路由上下文是否包含 \texttt{auth}。
+
+\subsection{本章小结}
+
+Devtools 把路由匹配、搜索参数、缓存和上下文集中展示出来，便于检查 loader、筛选和登录保护是否按预期工作。最后，课程把 TanStack Router 与另外两种常见方案进行比较。
+
+\section{三种路由方案的比较}\label{sec:comparisons}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.92\textwidth]{figures/fig_20_agenda_recap.jpg}
+\caption{课程结束前展示的完整议程，从 “Why Router?” 到 “Comparisons”。此时讲者正在比较 React Router、Next.js 与 TanStack Router。\vtag}
+\end{figure}
+\srcnote{01:30:00--01:30:15}
+
+讲者从几个角度比较了 React Router、Next.js 路由和 TanStack Router。他认为 React Router 主要面向客户端，Next.js 路由主要面向服务端，而 TanStack Router 介于两者之间，以 loader 驱动数据加载，并具备同时支持两端的能力。他也提到，React Router 的框架模式与这种 loader 驱动的方式有一些相似之处。
+
+在 URL 搜索状态方面，讲者认为 React Router 需要开发者自己解析字符串，例如从 \texttt{tech=all}、\texttt{city=Bangalore} 这样的查询串中取出值；而在本课程的应用中，搜索参数由 Zod schema 校验，定义 schema 并交给路由后，其余工作由 TanStack Router 完成。对于 Next.js，他认为虽然支持搜索参数，但支持程度有限，类型绑定也不够明确。
+
+\begin{table}[H]
+\centering
+\caption{讲者对三种路由方案的比较}
+\begin{tabularx}{\textwidth}{lXXX}
+\toprule
+ & React Router & Next.js 路由 & TanStack Router \\
+\midrule
+侧重点 & 主要面向客户端 & 主要面向服务端 & 介于两者之间，以 loader 驱动 \\
+搜索参数 & 需要自行解析字符串 & 支持，但讲者认为类型绑定不够明确 & 通过 Zod schema 校验，由路由处理 \\
+讲者的类比 & 通用工具箱，需要自己切割每一根管道 & 已经建好的房子，但不易改变户型 & 随建造过程自动绘制并校核蓝图的建筑师 \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+讲者用盖房子作比：React Router 像一套通用工具箱，尺寸都有，但每根管道都要自己切割；Next.js 像一座已经建好的房子，可以直接住进去，但不容易改动户型；TanStack Router 则像一位建筑师，随着建造过程自动绘制蓝图，并确保每一处切割和每一根管道都能合适地拼接。讲者表示这三种方案他都喜欢，只是目前略微偏向 TanStack Router。这些比较是讲者的个人判断，课程没有给出量化测试。
+
+\subsection{本章小结}
+
+讲者把 TanStack Router 定位为兼顾客户端与服务端、以 loader 为核心的路由方案，并特别肯定它在搜索参数类型安全上的处理。课程到此完成了从路由基础到数据、筛选和权限的完整路径。
+
+\section{总结与延伸}\label{sec:summary}
+
+\subsection{讲者的回顾}
+
+讲者在课程后段回顾了完成的应用：可以直接进入 Hackathon 页面，也可以通过程序跳转；可以访问外部链接和静态页面；可以懒加载路由；Meetups 页面能加载数据；创建 meetup 时会检查登录状态，未登录则进入登录流程。随后他介绍了调试工具，并对三种路由方案作了比较。课程最后，讲者提到接下来计划制作 TanStack Query（React Query）的类似速成课程。
+
+\subsection{本讲义的整理}
+
+把各部分连起来看，这门课的主线是让路由掌握更多原本分散在组件中的职责。路由树由文件结构生成，并为路径提供类型；loader 把数据获取放到路由层，\texttt{pendingComponent} 和 \texttt{errorComponent} 处理等待与失败；搜索参数配合 \texttt{validateSearch} 和 \texttt{loaderDeps}，把筛选条件变成 URL 状态；路由上下文让 \texttt{beforeLoad} 能读取登录状态，从而实现私有路由；\texttt{router.\allowbreak{}invalidate()} 则处理数据变更后的缓存。这些机制共同解释了为什么完成的应用中几乎不需要 \texttt{useState} 和 \texttt{useEffect}。
+
+课程演示的边界也需要注意：登录只是在 \texttt{localStorage} 中写入一个标记，没有真正的身份校验；创建 meetup 的请求体是写死的；筛选按钮的条件也是写死的，改成输入框被留作练习。讲者对三种方案的比较属于经验判断。
+
+可以继续追问的问题包括：当筛选条件来自用户输入时，如何在 schema 中约束可选值；当登录状态来自服务端会话而不是 \texttt{localStorage} 时，\texttt{beforeLoad} 应如何检查；以及 TanStack Query 如何与 loader 配合管理服务端状态。
+
+\subsection{延伸阅读}
+\begin{itemize}
+  \item 课程配套源码：\href{https://github.com/tapascript/tanstack-router-crash-course}{https://github.com/tapascript/tanstack-router-crash-course}
+  \item TanStack Router 官方文档：\href{https://tanstack.com/router/latest}{https://tanstack.com/router/latest}
+  \item 课程视频：\href{https://youtu.be/P-UIf7V7gV0}{https://youtu.be/P-UIf7V7gV0}
+\end{itemize}
+
+\end{document}

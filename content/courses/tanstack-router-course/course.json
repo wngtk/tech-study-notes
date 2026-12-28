@@ -23,7 +23,8 @@
       "instructor": "Tapas Adhikary",
       "source_url": "https://www.youtube.com/watch?v=P-UIf7V7gV0",
       "source_label": "YouTube",
-      "meta": "Tapas Adhikary · 92min · 33页"
+      "meta": "Tapas Adhikary · 92min · 33页",
+      "tex": "source/01_tanstack_router_course/tanstack_router_course_zh.tex"
     }
   ]
 }

@@ -225,9 +225,10 @@ This is a separate talk from the Syntax / Poteto interview already in the catalo
 | PDF | `docs/pdfs/tanstack_router_course_zh.pdf` |
 | Thumbnail | `docs/thumbnails/2c2a461c0e974efe.webp` |
 | Source course record | `content/courses/tanstack-router-course/course.json` |
+| Lecture source | `content/courses/tanstack-router-course/source/01_tanstack_router_course/tanstack_router_course_zh.tex` |
 | Video | https://www.youtube.com/watch?v=P-UIf7V7gV0 |
 
-This is a separate course, not a FastAPI lecture and not a paper. The YouTube channel is freeCodeCamp.org; the course lecturer is Tapas Adhikary of tapaScript. The cover records the publish date as 2026-10-08 and the length as 1 hour 32 minutes 23 seconds (5543 seconds). The catalogue stores that length as 92 minutes and the term as 2026. The PDF filename is English; `_zh` marks the Chinese notes. The catalogue and course record keep the Chinese display title `TanStack Router 课程：Loader、认证与类型安全路由`.
+This is a separate course, not a FastAPI lecture and not a paper. The YouTube channel is freeCodeCamp.org; the course lecturer is Tapas Adhikary of tapaScript. The cover records the publish date as 2026-10-08 and the length as 1 hour 32 minutes 23 seconds (5543 seconds). The catalogue stores that length as 92 minutes and the term as 2026. The PDF filename is English; `_zh` marks the Chinese notes. The catalogue and course record keep the Chinese display title `TanStack Router 课程：Loader、认证与类型安全路由`. The `.tex`, `cover.jpg`, and `figures/` live under `content/courses/tanstack-router-course/source/01_tanstack_router_course/`, and the lecture item in `course.json` records `"tex": "source/01_tanstack_router_course/tanstack_router_course_zh.tex"`. Recompile from that directory with `xelatex tanstack_router_course_zh.tex`.
 
 ## Lecture source files
 
