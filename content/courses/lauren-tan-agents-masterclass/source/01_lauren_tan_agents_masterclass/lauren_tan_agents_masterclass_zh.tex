@@ -1,0 +1,925 @@
+\documentclass[a4paper]{article}
+
+% CJK support: prefer ctex, fallback to XeTeX native line breaking
+\IfFileExists{ctex.sty}{
+  \usepackage[fontset=fandol]{ctex}
+}{
+  % Fallback for minimal TeX installs (e.g. MacTeX Basic, TeX Live scheme-basic)
+  % without ctex/xeCJK. Uses XeTeX's built-in CJK line breaking.
+  \usepackage{fontspec}
+  \XeTeXlinebreaklocale "zh"
+  \XeTeXlinebreakskip = 0pt plus 1pt
+  \IfFontExistsTF{Songti SC}{\setmainfont{Songti SC}}{%
+    \IfFontExistsTF{Noto Serif CJK SC}{\setmainfont{Noto Serif CJK SC}}{}%
+  }
+  \IfFontExistsTF{Heiti SC}{\setsansfont{Heiti SC}}{%
+    \IfFontExistsTF{Noto Sans CJK SC}{\setsansfont{Noto Sans CJK SC}}{}%
+  }
+}
+
+% Basic packages
+\usepackage{amsmath, amssymb}
+\usepackage{graphicx}
+\usepackage[margin=2.5cm]{geometry}
+\emergencystretch=3em
+\usepackage[most]{tcolorbox}
+\usepackage{etoolbox}
+\usepackage{listings}
+\usepackage{hyperref}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{subcaption}
+\usepackage{float}
+\usepackage{tikz}
+\IfFileExists{pgfplots.sty}{
+    \usepackage{pgfplots}
+    \pgfplotsset{compat=1.18}
+}{}
+
+% ===== Highlight boxes =====
+\newtcolorbox{knowledgebox}[1]{
+    enhanced, colback=blue!5!white, colframe=blue!75!black, colbacktitle=blue!75!black,
+    coltitle=white, fonttitle=\bfseries, title={#1}, attach boxed title to top left={yshift=-2mm, xshift=2mm},
+    boxrule=1pt, sharp corners
+}
+
+\newtcolorbox{importantbox}[1]{
+    enhanced, colback=yellow!10!white, colframe=yellow!80!black, colbacktitle=yellow!80!black,
+    coltitle=black, fonttitle=\bfseries, title={#1}, sharp corners
+}
+
+\newtcolorbox{warningbox}[1]{
+    enhanced, colback=red!5!white, colframe=red!75!black, colbacktitle=red!75!black,
+    coltitle=white, fonttitle=\bfseries, title={#1}, sharp corners
+}
+
+\newtcolorbox{practicebox}[1]{
+    enhanced, colback=black!3!white, colframe=black!75, colbacktitle=black!75,
+    coltitle=white, fonttitle=\bfseries, title={#1}, sharp corners
+}
+
+% ===== Code listings =====
+\lstset{
+    basicstyle=\ttfamily\small,
+    keywordstyle=\color{blue},
+    stringstyle=\color{red!60!black},
+    commentstyle=\color{green!60!black},
+    breaklines=true,
+    frame=single,
+    numbers=left,
+    numberstyle=\tiny\color{gray},
+    captionpos=b,
+    extendedchars=false
+}
+
+% ===== Figure provenance and unit macros =====
+% \vtag goes inside \caption{...}; \srcnote{MM:SS--MM:SS} follows the figure environment.
+\newcommand{\vtag}{\protect\footnotemark}
+\newcommand{\srcnote}[1]{\footnotetext{视频画面时间区间：#1。若为裁剪图，时间区间仍对应原视频画面。}}
+% Units work in text and math mode; never hand-write $^\circ$ or \AA inside \mathrm.
+\newcommand{\degC}{\ensuremath{^{\circ}\mathrm{C}}}
+\newcommand{\um}{\ensuremath{\mu\mathrm{m}}}
+\newcommand{\nm}{\ensuremath{\mathrm{nm}}}
+\newcommand{\angstrom}{\ensuremath{\text{\AA}}}
+
+% ===== Front-page metadata =====
+% Fill these in when generating notes.
+\newcommand{\notetitle}{课程笔记：高效运行 AI Agents 而不烧光额度}
+\newcommand{\notesubtitle}{Lauren Tan (@poteto) 直播：用具名分工的 agent 团队做游戏}
+\newcommand{\noteauthors}{lecture-to-notes}
+\newcommand{\notedate}{2026年12月24日}
+\newcommand{\videochannel}{Lauren Tan (@poteto) 直播，由 Morty (@0xMortyx) 转发}
+\newcommand{\videopublishdate}{2026-12-17}
+\newcommand{\videoduration}{5 小时 24 分钟（实际讲授至 04:24:20，其后为结束画面）}
+\newcommand{\videourl}{https://x.com/0xMortyx/status/2133607494563893559}
+\newcommand{\videocoverpath}{cover.jpg}
+
+\begin{document}
+
+% ===== Title page =====
+\begin{titlepage}
+\centering
+{\Large 课程笔记\par}
+\vspace{1.2cm}
+{\huge\bfseries \notetitle\par}
+\ifdefempty{\notesubtitle}{}{
+\vspace{0.3cm}
+{\large \notesubtitle\par}
+}
+\vspace{0.5cm}
+{\large \noteauthors\par}
+\vspace{0.3cm}
+{\large \notedate\par}
+\vspace{1.0cm}
+
+\ifdefempty{\videocoverpath}{
+{\small 请在生成笔记时填入视频封面图的本地路径。\par}
+}{
+\includegraphics[width=0.82\textwidth,height=0.40\textheight,keepaspectratio]{\videocoverpath}\par
+}
+
+\vfill
+\begin{tcolorbox}[width=0.9\textwidth, colback=black!2!white, colframe=black!60, sharp corners]
+\textbf{视频作者/频道}：\videochannel\par
+\textbf{发布日期}：\videopublishdate\par
+\textbf{视频时长}：\videoduration\par
+\textbf{视频链接}：
+\ifdefempty{\videourl}{
+未填写
+}{
+\href{\videourl}{\nolinkurl{\videourl}}
+}
+\end{tcolorbox}
+\end{titlepage}
+
+\tableofcontents
+\newpage
+
+%% --- 正文内容开始 --- %%
+
+\section{导读：这场直播在回答什么问题}\label{sec:intro}
+
+这场直播的主题，是怎样让一组 AI agents 长时间替人干活，同时不把额度（limit）和 token 很快烧光。Lauren Tan（网名 poteto）在直播里没有讲幻灯片，而是当场用 Grok Bot 这款应用组织一支“游戏工作室”，在 Unreal Engine 里从零做游戏。她先让观众投票选出“土豆保龄球”（Potato Bowling），玩了一阵后觉得不好玩，转去做“僵尸料理”（Zombie Cooking）：白天做饭、夜晚打僵尸，从僵尸身上收集食材，再把菜卖给顾客换金币。整场直播里，她几乎没有亲手写代码，而是通过一个叫 Overlord 的主 bot 去调度其他 bot 和项目。
+
+直播录像总长约 5 小时 24 分钟，其中 04:24:20 之后约一小时是静音的结束画面，真正的工作过程约 4 小时 24 分钟。转发这条视频的帖子把它概括为“如何运行 AI agents 而不烧光额度”，并列出了十条最省额度的做法。本讲义按这十条组织，同时补上直播中反复出现的相关主题：原型优先、设计文档、参考图、调研、loops、graphs、skills 和工具链。读者可以把这场直播看成一次完整的“agent 管理”示范：先把人和事分开，再决定把算力花在哪里，最后用检查和反馈保证方向不跑偏。
+
+\begin{table}[H]
+\centering
+\small
+\begin{tabular}{cp{4.6cm}p{9.2cm}}
+\toprule
+序号 & 原则 & 直播中的主要依据 \\
+\midrule
+1 & 给每个 agent 明确名字和单一角色 & Overlord 改名、招聘面试、侧栏岗位（00:00、00:26、00:50） \\
+2 & 把任务交给专门的 agent & 任务分派给 Daisy、Norm、Clem、Merv（00:50--00:51） \\
+3 & 让 agents 出去做调研 & 战斗手感调研与帧时序图（02:53、03:13--03:15） \\
+4 & 只在难任务上用 max mode & max mode 让两句话想了很久（01:36--01:39） \\
+5 & 只在可并行时用 swarm & “swarm 一切会破产”（00:53）；独立任务才 swarm（03:01--03:03） \\
+6 & 定期 check in & 多次索要状态汇报（00:17、01:49、02:48、03:00） \\
+7 & 像经理一样 review & “把我当你的经理”（03:54）；头发的 performance review（03:48） \\
+8 & 坚定但不高声 & “calm rage prompting”（04:11） \\
+9 & 窄反馈或替换 agent & 只改叶片厚度（04:13）；解雇 Daisy（01:26） \\
+10 & 把 playtesting 交给 agents & 测试 bot 自己玩完一个昼夜（03:35--03:36） \\
+\bottomrule
+\end{tabular}
+\caption{转发帖概括的十条做法与直播中的对应证据}
+\end{table}
+
+\subsection{直播的工作台}\label{sec:setup}
+
+直播画面大致分成几块：左上角是摄像头小窗，左边是 Overlord 或各专职 bot 的 Grok Bot 对话，中间常打开设计文档、概念图或评审页，右边是 Unreal 编辑器和游戏画面，右下是各 bot 的侧栏列表。Lauren 介绍说，Grok Bot 能替她去提示 Grok Build 项目，“我甚至不需要自己写提示词”（00:16--00:17）。这种结构决定了她的角色：她不直接操作每个执行者，而是对一个协调者说话，由协调者把任务转给合适的 bot 或项目。
+
+她一开始就给主 bot 起了名字。bot 自称“真正的土豆”，她说那就叫 potato junior，随后让聊天室投票，最后定名 Overlord（00:00）。名字不是装饰：后面所有指令都以“Overlord”开头，她也用名字区分不同 bot。直播中途 Overlord 一度自称 Super Overlord，还出现过改名没有真正生效的 bug（00:34）。
+
+
+\subsection{直播形式对内容的影响}\label{sec:format}
+
+阅读这场直播时，需要区分哪些是方法，哪些是节目效果。Lauren 多次为了直播效果故意扩大 swarm 规模，例如她说 50 个 workers 是为了玩梗（00:45）；她也多次大喊 swarm，并和观众互动寻找新的 swarm 说法。另一方面，她在这些时刻之后往往会补充限制条件，例如“不要什么都 swarm”（00:53）、“不是所有东西都适合 swarm”（03:28）。本讲义在整理原则时，以这些限制条件和她对原因的解释为依据，而不是以喊出的规模为依据。
+
+直播中还有大量与主题无关的内容，例如处理聊天室里的捣乱账号、调整直播音乐、展示电脑机箱、介绍她的狗等。这些内容不影响 agent 管理的讨论，本讲义没有收录。
+
+\subsection{本章小结}
+
+这场直播用一次真实的游戏开发过程展示 agent 管理：一个主 bot 充当协调者，若干具名专职 bot 分工，项目在云端或本地执行。后面各节依次回答三个问题：怎样组织团队（第 \ref{sec:team} 节），怎样分配算力（第 \ref{sec:budget} 节），怎样检查与纠偏（第 \ref{sec:manage} 节）。
+
+\section{用语言说清需求：词汇、演示与复述}\label{sec:words}
+
+在讨论怎样管理 agents 之前，Lauren 先提出一个前提：模型越来越能干，“能做出你想要的任何东西”，于是瓶颈变成了你能不能准确描述自己想要什么（00:03）。如果缺少描述所需的词汇，再强的 agent 也只能猜。
+
+\subsection{“learn more words”：词汇是瓶颈}\label{sec:learnwords}
+
+开场她播放了一段自己的帖子“learn more words”里的片段（图 \ref{fig:words}）。她举的例子是格斗游戏：打击感、impact frame 这类术语，她自己也说不全，但这些词正是开发者用来精确沟通的“行话”。后面她把这个想法落实到画面质量上。她让 agent 查一遍游戏引擎的视觉术语，例如全局光照、光线追踪、路径追踪、抗锯齿，整理成一个大列表，“把它们需要的术语给它们，教育它们，要精确”（02:04--02:05）。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_01_learn_more_words.jpg}
+\caption{Lauren 的 X 帖子“learn more words”，开场用来引出“描述能力是瓶颈”的讨论\vtag}
+\label{fig:words}
+\end{figure}
+\srcnote{00:02:00--00:02:15}
+
+她在 02:55 前后又回到这一点。她想描述薄叶子透光的效果，一时想不起术语，最后确认是次表面散射（subsurface scattering）。她随后让 bot 用 pstack 插件里的 reframe 和 sharpen 两个 skill，帮她描述想要的模型和视觉效果。她把这称为一个技巧：当你觉得迷茫、不知道该要什么时，就问 agent。agent 很擅长给你灵感和方向，你不必全听，但你会突然得到一套描述事物的词汇，也可以直接让它告诉你这些东西叫什么名字（02:56）。她又举了体积光（god rays / light shafts）为例：知道的概念越多，就越能具体地说出自己想要什么。她也给出了边界：如果只是做原型，这可能不重要；但当你要做真正的游戏、脑子里有清晰的画面时，能否清楚描述就很重要（02:58）。
+
+\subsection{用演示代替描述：xQc 的翻滚}\label{sec:demo}
+
+另一个办法是不用语言，而用动作演示。她展示了 xQc 的一段视频：xQc 在摄像头前做了一个闪避翻滚，让 Codex 把这个动作放进他的游戏里，几分钟后游戏里的骑士就在翻滚（图 \ref{fig:roll}，00:04）。她也提到 xQc 认为自己没有做过游戏开发或软件工程，反而有“初学者心态”，没有知识的诅咒；而像她这样的软件工程师容易把提示词写得过度复杂（overcook），反而让 agent 做得不好。她的结论是两者之间要找平衡：既要给足方向，也不要把提示词写得太满。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_02_xqc_roll_demo.jpg}
+\caption{X 上关于 xQc 的帖子：他在摄像头前演示翻滚动作，让 Codex 放进游戏\vtag}
+\label{fig:roll}
+\end{figure}
+\srcnote{00:04:15--00:04:30}
+
+
+\subsection{提示风格：xQc 的 spells 说明了什么}\label{sec:promptstyle}
+
+Juicer 对 xQc 提示风格的总结，出现在 01:08 前后。概述大意是：他像在给一队人布置任务一样，一口气大声说出提示；先说明要做什么，让对方按要求去做，然后大声命令并行推进；他还会使用一套自造的词汇，例如 swarm、lock in，以及点名 Norm、Daisy；当 AI 交付结果时，他不会停下来，而是继续加码，提出更大的数量作为可以调节的旋钮。
+
+Lauren 随后让 Juicer 学习这个页面，并接管土豆保龄球，用 xQc 风格替她写提示（01:09--01:10）。她自己也尝试写了一段 xQc 风格的提示，一口气讲完僵尸料理的设定（01:22--01:24），然后要求 agent 写下来并确认理解（01:25）。
+
+这套风格和本讲义前面讨论的原则有联系，也有张力。一方面，大声、夸张的指令在直播中起到了娱乐作用，她甚至说 swarm 这个词已经喊腻了，让 agents 给她一些新的 swarm 说法（03:57--03:58），返回的 stampede、dogpile、blitz 她都不满意（04:00）。另一方面，她多次强调不要什么都 swarm，不要一直用 max mode。也就是说，提示的语气可以强烈，但任务的规模和算力要按实际情况决定。她后来提出的“calm rage prompting”（04:11）也说明，语气本身不是关键，关键是要求是否明确。
+
+\subsection{Juicer 对提示词的批评}\label{sec:critique}
+
+01:38 她让 Juicer 查看她最近给僵尸料理项目的提示词，并用它的 spells 来批评。Juicer 的简短结论是：她的概念图提示抓住了“不要太风格化”和“先别动手”的意思，但漏掉了编号的评分与挑选步骤；fast mode 那一条很简洁，却没有要求项目证明它确实完成了（01:39）。
+
+这条批评涉及两个值得注意的点。第一，提示词需要说明怎样判断结果，例如按编号评分、从中挑选。第二，完成任务后需要证明确实做到了，这和后面把 playtesting 交给 agents 的思路一致：结果需要被验证，而不是只被声称完成。
+
+\subsection{让 agent 复述，确认它听懂了}\label{sec:restate}
+
+描述清楚之后，还要确认对方理解一致。开始做僵尸料理之前，Lauren 口述了一大段设定：昼夜循环、多种僵尸、森林采集、掉落物带不同属性、食谱需要摸索、做好的菜先显示问号、上菜后才知道好坏并记入食谱。讲完后她说：“在我们开做和 swarm 之前，我想让你把我刚才说的写下来，并跟我确认你确实理解了。”（01:25）后来她再次要求：“我已经给了你一堆想法……把我说过的全部复述一遍，放进游戏设计文档里，告诉我你是否理解。”（01:35）在 03:10，她又说自己刚才讲得比较散，让 agent 用它自己的话复述一遍，好确认它理解了。复述是一种低成本的校验：如果理解有偏差，在开工前就能发现，避免一群 agents 在错误方向上消耗额度。
+
+\subsection{本章小结}
+
+需求表达有三种互补手段：积累领域词汇，让描述更精确；用演示直接展示想要的效果；让 agent 复述并确认。表达清楚是后面所有分工和并行的前提，因为任务一旦被误解，分工越细、并行越多，浪费越大。
+
+\section{组织团队：名字、单一角色与专职分工}\label{sec:team}
+
+\subsection{原则一：给每个 agent 明确名字和单一角色}\label{sec:names}
+
+团队搭建从“招聘”开始。Lauren 说要成立一个工作室，暂名 Potato Studio，让 Overlord 和 Dr.\ Eggbot 一起招人。Dr.\ Eggbot 是她自己做的 bot，专门负责创建其他 bot。她特别强调，不要只是打字描述，而要真的把 bot 创建出来，然后由她逐个面试；想要的就留下，不想要的就删掉（00:17--00:19）。
+
+面试过程本身就是在考察角色是否合适。第一位候选 Hash Brown 应聘社区相关工作，但语速太慢，给出的写作样例也不理想，Lauren 直接说“你被解雇了”，并让 Eggbot 再找一位候选（00:21--00:23）。她随后要求 Eggbot 把剩下的 bot 改得更有个性，“像真实的人，有优点也有缺点，有有趣的经历”，名字也不必都是土豆主题（00:24）。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_03_hiring_interview.jpg}
+\caption{面试候选 bot 时展示的设定图；右侧 Grok Bot 侧栏列出已加入团队的 bot 及其岗位\vtag}
+\label{fig:hiring}
+\end{figure}
+\srcnote{00:29:45--00:30:00}
+
+面试 Daisy 时，她先看 Daisy 画的草图，再问 Daisy 的管理经验：如果让你管一群美术，你能做好吗？Daisy 回答自己产量高、有干劲，但大约两周就会厌倦一种风格并推动改版，别人给的意见不合心意时会拿参考图反驳，而不是直接答应（00:30）。Lauren 还是录用了她，并给了第一个任务：去找 Overlord 要土豆保龄球原型的截图。录用后，她又让 Daisy 提醒 Overlord 给自己换一个合适的头像，并明确要求是去网上“搜索”而不是“画”一个。Overlord 做错后承认“那是生成，不是搜索”（00:31--00:32）。这个小插曲说明，指令里的动词也要具体。
+
+最终团队的岗位在 00:50 被逐一确认：
+
+\begin{table}[H]
+\centering
+\small
+\begin{tabular}{ll}
+\toprule
+Bot & 单一角色 \\
+\midrule
+Overlord（后自称 Super Overlord） & 主协调者，负责转达任务、汇报进度 \\
+Dr.\ Eggbot & 创建和调整其他 bot \\
+Juicer & 研究 xQc 的提示风格，代替 Lauren 向项目发提示 \\
+Daisy Ray Ketchum & 概念美术 \\
+Norm Oilsworth & 游戏设计 \\
+Clem Thudbury & 音效设计 \\
+Merv Glitchcomb & QA（测试） \\
+Bev Hushmore & 社区管理 \\
+\bottomrule
+\end{tabular}
+\caption{直播中出现的具名 bot 与岗位（依据 00:26、00:50 的口述和侧栏）}
+\label{tab:roles}
+\end{table}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_06_named_bots_sidebar.jpg}
+\caption{Grok Bot 侧栏中的具名 bot 列表：SUPER OVERLORD、Juicer、Daisy Ray Ketchum、Clem Thudbury、Merv Glitchcomb、Bev Hushmore、Norm Oilsworth 等\vtag}
+\label{fig:sidebar}
+\end{figure}
+\srcnote{01:19:15--01:19:30}
+
+名字加岗位带来两个好处。第一，指令可以按名字下达：“把这个任务交给美术经理”，不需要每次重新描述由谁负责。第二，出问题时能定位到具体的执行者。后面她对头发不满意时，就说“谁改了这个模型，就把那个 agent 解雇”（04:14）。
+
+\subsection{原则二：把任务交给专门的 agent}\label{sec:delegate}
+
+确认岗位后，Lauren 马上按专长分派任务（00:50--00:51）：
+\begin{itemize}
+  \item 把 FAL 概念图任务交给美术经理 Daisy；
+  \item 让 Norm 使用 pstack 插件里的 reframe 和 sharpen 两个 skill，帮忙充实土豆保龄球的想法，给出几个游戏设计概念；
+  \item 让 Clem 用 ElevenLabs 插件开始构思音效。
+\end{itemize}
+她说“我们得分派一些任务”，因为当时 Daisy 在做概念图，游戏设计也需要推进。分工让几件事同时进行，也让每件事落在最合适的角色上。
+
+分工之后，她还会让专职 bot 互相协作。Norm 用文字讲了四个设计概念，Lauren 说自己很难想象，于是让 Norm 和 Daisy 合作，用 FAL 插件做一些粗略的 animatic（动态分镜），把文字概念变成能看的东西（00:55）。这种跨角色协作仍然保持了各自的职责：Norm 负责设计，Daisy 负责视觉。
+
+Juicer 是另一个专职例子。她让 Eggbot 做一个 Juicer bot，去看 xQc 的视频片段，总结“怎样像 xQc 一样写提示”，做成一套 spells（00:16）。后来 Juicer 被安排去接管土豆保龄球项目，用 xQc 风格的提示驱动它反复改进，“这样你就不用自己打字了”（01:10）。她还让 Juicer 对自己之前给僵尸料理项目的提示词做批评（01:38）。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_07_xqc_prompting_spells.jpg}
+\caption{Juicer 研究的“xQc's AI prompting spells”页面，以及按 spell 风格整理的提示词列表\vtag}
+\label{fig:spells}
+\end{figure}
+\srcnote{01:23:30--01:23:45}
+
+分工也有失败的时候。Daisy 产出的僵尸料理概念图像插画，偏皮克斯风格，不符合僵尸题材。Lauren 说：“Overlord，我不太满意 Daisy，我觉得你应该解雇她。”并让 Overlord 暂时接手美术（01:26）。这说明角色是固定的，但担任角色的 agent 可以更换，这一点在第 \ref{sec:narrow} 节还会讨论。
+
+\subsection{原则三：让 agents 出去做调研}\label{sec:research}
+
+调研是专职分工的一种延伸：把“弄清楚一件事”交给 agent，而不是自己去查。直播里的调研有几类。
+
+\textbf{找参考。} 概念图第一批效果很差，她让 agent 去 X 或网上找参考，“做出质量高得多的概念图”（00:19）。土豆保龄球原型出来后，她又让项目找各种游戏的视觉参考，不一定是保龄球游戏，找一批不同的美术方向给她挑（00:36）。返回的图库有 12 张，从卡通到写实保龄球都有（00:37）。在美术方向上，她同样要求“找一些真实的参考，想出我从没见过的东西”（01:34）。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_08_art_direction_options.jpg}
+\caption{僵尸料理的多种美术方向方案，供 Lauren 挑选\vtag}
+\label{fig:artdirs}
+\end{figure}
+\srcnote{01:34:45--01:35:00}
+
+\textbf{研究别人的工作流。} 朋友 Kevin 分享了一套用 FAL 做概念图和模型的提示词。Lauren 把提示词贴给 Overlord，让它读一遍，并说出精髓：Kevin 做出好东西的秘诀和工作流是什么（00:49）。随后她要求把 Kevin 的方法也用到自己的工作流里（00:52）。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_04_kevin_prompts.jpg}
+\caption{Kevin 分享的 space-hoops 项目 PROMPTS.md，记录了用 FAL 生成概念图的提示词\vtag}
+\label{fig:kevin}
+\end{figure}
+\srcnote{00:51:15--00:51:30}
+
+\textbf{研究手感。} 试玩时她发现战斗手感不好，怪物被小菜刀一砍就飞出去。她让 agent 去研究动作做得好的游戏，如 Elden Ring、Dark Souls、God of War，在 YouTube 上找片段，逐帧分析，弄清为什么那些游戏的战斗手感好：武器有重量、有惯性、命中时有冲击感（02:53）。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_16_combat_timing_research.jpg}
+\caption{agent 调研战斗手感后产出的图表：根据游戏动画数据比较轻武器与重武器的帧时序\vtag}
+\label{fig:combat}
+\end{figure}
+\srcnote{03:15:00--03:15:15}
+
+03:13 调研结果回来后，她解释了这个技巧的价值。游戏非常主观，什么叫好玩、什么叫手感好，很难用语言描述，所以可以让 agent 替你做研究：去 YouTube 找视频和片段，把视频拆成帧，测量帧与帧之间的动作变化，最后画出一张图。她指着图解释攻击的前摇（wind up）、命中和收招（recovery）三个阶段（03:14--03:15）。她认为，做游戏可以在这些细节上钻得很深，而愿意在意这些细节，正是游戏好玩的原因之一。
+
+\textbf{研究不熟悉的技术。} 头发效果一直不好，她让 agent 查游戏是怎么做头发的，有没有相关论文或 Unreal 插件（03:49）。调研结果引出了 hair cards 技术：用带透明贴图的平面来模拟头发。她还顺带讲了多边形预算（polygon budget）：不要把预算都花在头发上（03:50--03:52）。后来她又让 agent 查游戏开发者提升画质、节省多边形的技巧，比如法线贴图，并说明这些技巧对这个项目有多大用处，哪些可以直接交给 Unreal 处理（04:01--04:02）。
+
+\begin{importantbox}{让 agent 先调研，再提问}
+04:04 前后，agent 写了一篇很长的说明并向她提问题。她的回应是：不要在自己没做调研之前问我问题；这些问题太抽象，我不知道怎么回答，我需要实际玩一下、看一下。她建议 agent 先定一些默认值，等她玩过之后再给反馈，不要问她答不上来的问题。调研的意义之一，就是让 agent 带着方案来找人，而不是把开放问题丢回给人。
+\end{importantbox}
+
+
+\subsection{从土豆保龄球到僵尸料理：一次方向调整}\label{sec:pivot}
+
+团队和分工的价值，在方向需要改变时也能看出来。土豆保龄球的核心乐趣被设计成“控制一个很难控制的角色”，但实际玩起来像“醉酒模拟器”。Norm 的判断是，整个倾斜和保持平衡的循环读起来像物理噱头，而不像游戏，可以改成只围绕投掷来做（01:00）。关于操作方案，Norm 认为 13 个按键像飞行模拟器，不像小品游戏，他首选“按住再松开”的单键方案（01:03）。Lauren 也表示不需要专家模式，这应该是一个能随手拿起来玩的休闲游戏。观众提出第一人称视角，她让 Norm 做个样稿；观众意见分成两派，有人喜欢从鸭子视角看出去，也有人担心晕动症，并提出肩后第三人称的折中方案（01:04--01:05）。
+
+这些讨论没有让游戏变得好玩。01:05 她说自己开始不太喜欢土豆保龄球了，随后决定让它在后台自己循环改进，转向僵尸料理（01:06--01:07）。她后来回顾说，土豆保龄球的概念挺好笑，但就是不好玩，所以放弃了（03:47）。这个过程说明，原型的意义在于尽早暴露“不好玩”，而分工明确的团队可以在方向改变后迅速转向：设计、美术、音效各有负责人，新项目可以沿用同一套角色。
+
+\subsection{招聘面试：用实际作品考察角色}\label{sec:interview}
+
+招聘环节值得单独说明，因为它展示了怎样判断一个 bot 是否适合某个角色。Lauren 不只听自我介绍，而是要求候选展示作品。Hash Brown 说自己擅长写开发日志，她就让它“给我看看你写作的例子”（00:22），看完后认为不行。Daisy 说自己能把模糊的感觉变成别人可以照着做的参考图，她就让 Daisy 当场画几个主角（00:28）。她还追问 Daisy 过去二十年在做什么，Daisy 讲了画餐厅菜单、集市海报和辣椒酱标签的经历（00:28--00:29）。
+
+面试也暴露了产品层面的问题。几位候选说话都很慢，bot 解释说语速滑块在用户这边的设置里（00:21、00:27）。这类问题不影响角色本身是否合适，但会影响协作体验。对读者来说，可以借鉴的是考察方式：给候选一个与岗位相关的小任务，看它的实际产出，再决定是否留下。
+
+\subsection{协调者的职责与失误}\label{sec:coordinator}
+
+Overlord 作为协调者，负责转达任务、收集状态、管理聊天室里的捣乱者，但它也会出错。直播中出现过几次：把“搜索头像”做成了“生成头像”（00:32）；Juicer 被安排到了错误的项目（01:21）；要求打开僵尸料理项目时打开了旧的土豆保龄球项目（01:16--01:17）；语音通话意外挂断（01:29）。Lauren 对这些失误的处理方式是直接指出偏差，并要求改回来，例如“我要他运行土豆保龄球，不是僵尸料理”（01:21）。
+
+她也区分了 bot 的错误和产品的 bug。通话断开时，她说“这是个 bug，我们得修”，并表示不是让 bot 去修，而是由她的团队来修（01:29）。这说明她把执行者的问题分成两类：一类是理解或执行偏差，通过反馈纠正；另一类是工具本身的缺陷，需要工具的开发者处理。
+
+
+\subsection{游戏设计本身的迭代：从想法到可讨论的循环}\label{sec:gamedesign}
+
+额度是否花得值，也取决于做出来的东西是不是朝“好玩”靠近。直播中僵尸料理的设计经历了几次调整，每次都由 Lauren 试玩或看方案后提出。
+
+\textbf{吃自己做的菜。} 01:48 她提出，玩家可以吃自己做的食物，根据做得好坏，为下一回合带来增益或减益。01:50 她让项目把这一点写进设计文档。01:54 她追问为什么只有吃未知的问号菜才有增益，并推测原因：一旦知道哪个食谱好，就可以一直重复做，游戏会太容易。
+
+\textbf{挑战与张力。} 01:51 她让 agent 思考怎样在游戏中加入挑战和张力，因为游戏如果太可预测就不好玩。agent 写了一份很长的文档，她说自己懒得读，让对方给摘要，“假装我脑子已经坏掉了”（01:53--01:54）。这说明产出文档之后，还需要一个便于阅读的摘要，否则文档本身不会被使用。
+
+\textbf{从动物尸体到蔬菜僵尸。} 早期设定里，玩家从动物僵尸身上获取食材，试玩后她觉得方向太黑暗，“对素食者不友好”，于是让 agent 帮忙想一个不那么黑暗的方向（02:01）。之后敌人改成了蔬菜主题的僵尸，例如包菜、蘑菇、辣椒造型的怪物（03:42）。
+
+\textbf{经济循环。} 02:15 她说自己理解了游戏循环：做好的菜可以吃掉，用于下一回合，也可以卖掉；用钱买武器和升级武器；开始时武器很少，随着赚到金币逐步解锁，之后还可以有商人出售稀有物品。她还给玩家设计了左右手两个装备槽，夜晚出发前选择携带的物品：可以带篮子多装东西，可以带火把，也可以从桌上的武器里挑近战或远程武器（02:08）。两个槽位迫使玩家为每一回合做取舍（03:45）。每隔几回合还会出现 Boss，掉落更稀有的食材（02:18）。
+
+\textbf{画面与可读性。} 试玩中她发现白天却很暗（01:57），夜晚的光照太暗，什么都看不见（02:00、03:30），角色手里的刀没有握在手上，姿势像拿枪，还有角色保持 T 姿势（01:57）。这些具体问题成为后续反馈的内容。她还要求加一个跳过白天倒计时的界面，方便直接进入战斗时段（01:57）。
+
+\subsection{开场动画：一次 swarm 产出的评审}\label{sec:animatic}
+
+02:20 她让一批 agents 做开场动画或 animatic，介绍玩家如何来到森林、僵尸如何出现，要求“像电影导演一样思考”，并提到了 Nolan、Kojima 等名字。她同时说明这只是 animatic，不太重要，但还是要 swarm，并在随后把规模调小（02:21）。
+
+结果出来后，她逐个评审。她认为 Kojima 风格的那版对话很糟糕，怀疑 agent 并不了解 Kojima 的风格，问它有没有玩过《死亡搁浅》或《合金装备》（02:30）。02:37 她总结：“总体来说，我的反馈是这些的节奏完全不对，你们也没有真正抓住这几位导演各自的精髓。”她举例说，Nathan Fielder 的风格可能会引入一个很蠢的商业点子，带有讽刺意味。她还要求节奏更有戏剧性，一分半到两分钟太长，要短、有力、容易记住（02:38），并提醒“我们不是在拍电影，也不是在做音乐视频，而是游戏的一个短开场动画”（02:39）。最后她决定先搁置这部分，“更重要的是把原型做完”，并要求状态报告（02:48）。
+
+这段经历和额度管理直接相关：一批 agents 并行产出了多个方案，但方案都没有抓住要求，最后被搁置。并行能带来更多选项，却不能替代清楚的目标和评审标准。她在评审中给出的标准很具体：节奏、时长、是否抓住参考对象的特点、是否符合游戏开场的用途。
+
+\subsection{本章小结}
+
+团队组织的核心是把“谁来做”固定下来：每个 bot 有名字和一个岗位，任务按岗位分派，调研这类需要大量查阅的工作交给 agent 去做。这样，人的注意力集中在判断和选择上，而执行者可以被替换。下一节讨论这些执行者要花多少算力。
+
+\section{分配算力：原型优先、max mode 与 swarm}\label{sec:budget}
+
+额度管理的关键不是少用，而是把昂贵的算力用在值得的地方。直播里有三个相关的决定：先做便宜的原型，只在难题上提高推理强度，只在可以并行的任务上 swarm。
+
+\subsection{先做快速可玩的原型}\label{sec:prototype}
+
+Lauren 说，她做游戏时喜欢快速迭代：尽快在屏幕上做出能玩的东西，不在乎画面和声音，然后测试、调整、找感觉，再从那里迭代（00:13）。她认为强迫自己不先追求画面，就能专注于玩法，而玩法好不好玩才是最重要的。因此她让 Overlord 开一个土豆保龄球项目，做几个“非常粗糙、能玩”的 Unreal 原型，并在同时开始探索视觉方向（00:15）。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_05_potato_bowling_prototype.jpg}
+\caption{土豆保龄球的第一人称原型，使用占位美术；左侧是评审文档中列出的视觉预设\vtag}
+\label{fig:proto}
+\end{figure}
+\srcnote{00:59:45--01:00:00}
+
+原型很丑，也很卡，但她认为这正是原型的价值。她解释说，很多游戏一开始就是这样，尤其是涉及操作手感的游戏：角色是沉重还是即时响应，是非常主观的（00:42--00:43）。这个原型帮她省了时间，因为她不必先做一个精致的游戏，才发现 QWOP 式的操作方案其实很糟糕（00:44）。“做原型是好的，能省很多（时间）。”（00:45）
+
+到了僵尸料理阶段，她依然先要一个最小原型：昼夜循环、一两种僵尸、简单的烹饪，画面“过得去就行”，然后 swarm，让很多 agents 快速把它做出来（01:43）。之后她又要求看到“完整的循环”，不一定全部做完，但要能看到整个循环（02:00）。
+
+\begin{knowledgebox}{demo 容易，好玩难}
+直播后半段她总结道：做一个 demo 游戏很容易，前沿模型一两个小时就能生成一个，但它们不好玩。很多她玩得最多的游戏画面并不出色，比如风格化的《雨中冒险》，好玩来自核心循环。她说门槛确实降低了，她这次一行代码都没写，但做出真正好的游戏仍然需要大量工作、迭代和试玩（02:42--02:46）。这也是她坚持先打磨循环、把画面交给并行的美术流程的原因。
+\end{knowledgebox}
+
+\subsection{原则四：只在难任务上用 max mode}\label{sec:maxmode}
+
+max mode 指让模型用最高推理强度思考。直播中它出现在两个场景。第一个是建模：她让项目尝试给主角鸭子建模，并说不要只用 Opus extra high 或 max，或者 Fable，总之用一个大模型来建模，而且只做一个，不必全部做（00:58）。这里任务本身难，值得用强模型。
+
+第二个场景是反例。01:36 她让 bot 把她的想法整理成设计文档，bot 却思考了很久。她说：“其实不用想太多……你肯定不想一直选 max mode，因为那一定会让你把事情想得过度（overcook）。你看，我刚才那个用了 max，现在它想了好久。”随后她补充：“一定要用 fast mode。”（01:36--01:37）
+
+稍后她让 Juicer 批评她之前的提示词，又提到：“这两个 workers 也不需要 max mode……不过无所谓。对于真正写代码的那些，我觉得不需要那么高的推理强度。基本上按你的判断来，如果任务需要更多推理，你可以用。”（01:38）
+
+\begin{importantbox}{推理强度的判断规则}
+把这两处合起来，可以得到一条判断规则：整理、复述、写文档、批评提示词这类任务用 fast mode 就够了；建模这类难度高的任务才值得用大模型或高强度推理。判断标准是任务是否真的需要更多推理，而不是默认开到最高。她也把选择权交给协调者：“按你的判断来。”
+\end{importantbox}
+
+\subsection{原则五：只在可并行时用 swarm}\label{sec:swarm}
+
+swarm 指一次派出很多 agents 同时工作。直播里 Lauren 经常喊“swarm it”，甚至开玩笑地追求各种 swarm 的说法，但她多次明确指出 swarm 不是越多越好。
+
+\textbf{swarm 很贵。} 00:53 她叫停了一次不必要的 swarm：“等等，我们不需要什么都 zerg。有些事要 zerg，有些事不需要。如果你一直 zerg 和 swarm，你会破产，因为那很贵。就算我们有很多额度，也要有节制地用，不要低效。所以不要什么都 swarm。”
+
+\textbf{swarm 适合独立任务。} 00:45 项目报告 swarm 了 50 个 workers，分别负责搭建、平衡、土豆和多种美术风格。她承认“这绝对是 overkill，我只是为了玩梗”，但也说 swarm 在任务彼此独立时很好用，比如一个原型本身可以独立构建；而如果游戏里有一堆 bug 或者很卡，就不适合并行（00:46）。
+
+\textbf{并行的反面是争抢同一个资源。} 03:01 她看到 agent 的报告：为了给玩法腾出空间，它暂停了编辑器里的所有视觉工作，因为太多执行者在争抢编辑器，核心循环一直卡住。她借此重申：“swarm 不总是好办法……有时候自己做反而更容易，而不是让五个人去做同一件事，因为那样你得协调，还会烧掉很多 token。如果你想省 token，千万不要什么都 swarm，因为那样效率很低，会有很多冲突。”她给出的判断模型是：如果任务彼此独立，比如做一批模型，它们互不依赖，就适合 swarm；而修改游戏的任务都被卡在修改同一份代码上，“所以要把 swarm 留给易并行（embarrassingly parallel）的任务”（03:02--03:03）。
+
+\textbf{核心循环只留少数 agents。} 03:28 她说原型已经在 swarm，同时有 31 个 agents 在工作，累计生成了 109 个（31 / 109），但“不是所有东西都适合 swarm”。03:46 她向新来的观众解释：“建模这类工作我们在 swarm……但核心游戏循环只有少数几个 agents 在做，否则会有很多合并冲突。”
+
+\textbf{按需要调整规模。} 规模也可以按任务调整。她想要至少 50 个 agents，协调者说一个仓库最多 9 个，她接受了（00:41）。要求做开场 animatic 时，她先说“swarm 得很猛”，马上改口“等等，不用太猛，这里不需要那么多方案，稍微 swarm 一下就行”（02:21）。战斗手感方面，她判断这“感觉像单线程任务”，但可以派几个人做出不同版本供比较（03:56）。
+
+\begin{table}[H]
+\centering
+\small
+\begin{tabular}{p{5.2cm}p{4.2cm}p{5.2cm}}
+\toprule
+任务类型 & 是否适合 swarm & 直播依据 \\
+\midrule
+一批相互独立的 3D 模型 & 适合，要求全部并行构建 & 03:02、03:57 \\
+多种美术方向、概念图变体 & 适合，用来产生多个方案供挑选 & 01:31、04:00 \\
+多个独立原型 & 适合 & 00:25、00:46 \\
+修改同一份游戏代码的核心循环 & 不适合，只留少数 agents & 03:01、03:46 \\
+战斗手感这类单线程任务 & 少量并行做不同版本 & 03:56 \\
+bug 排查、性能问题 & 不适合 & 00:46 \\
+\bottomrule
+\end{tabular}
+\caption{直播中对 swarm 适用范围的区分}
+\label{tab:swarm}
+\end{table}
+
+\subsection{云端与本地：并行能力和可见性的取舍}\label{sec:local}
+
+swarm 的位置也影响成本。01:14 她问，让 agents 使用 Unreal MCP，而不是在云端写代码，会不会更好。Overlord 解释：Unreal MCP 只能连接本机上的引擎，云端 agent 无法驱动它；本地执行能真正控制编辑器，但失去并行的火力。它建议混合使用：设计和美术放在云端，本机上跑一个本地 agent，通过 MCP 负责 Unreal 部分。她同意了，并要求僵尸料理项目只生成本地 workers，这样它们能看到自己在做什么（01:14--01:15）。她还问能不能看着它们工作，回答是如果 workers 在实时驱动编辑器，就能看到场景随着改动变化。后来她再次要求尽量用本地 workers，并通过 Unreal MCP 操作（01:45）。
+
+反过来，云端适合并行。02:11 她说要 swarm，尤其是使用云端 agents 的时候，因为那不占她的电脑。她同时要求协调者考虑顺序、拓扑和优先级，“像这家游戏工作室的 CEO 一样思考”：工作室快没钱了，这是最后一款游戏，所以要拼（02:11--02:12）。她本机配置并不差（她提到显卡是 4090），但电脑在大量任务下仍然会卡，她提醒 agents 不要把电脑弄崩（01:52、02:05）。
+
+\begin{warningbox}{额度之外的资源约束}
+直播中的约束不止 token：本机 CPU、编辑器被多个执行者争抢、同一代码上的合并冲突，都会让并行变成浪费。判断是否 swarm 时，要同时看任务是否独立、执行位置在云端还是本地，以及共享资源会不会成为瓶颈。
+\end{warningbox}
+
+\subsection{建模流水线：先概念图，再并行建模}\label{sec:pipeline}
+
+建模是直播中最典型的可并行工作。02:09 她让视觉原型 agent 为角色、怪物等做“能转成 3D 模型的正规概念图”，再让一大群 agents 用 Blender 建模，它们可以在自己的虚拟机上安装 Blender，并尽量贴近概念图，但允许迭代，因为她想看到快速进展（02:09--02:10）。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_13_boss_concepts_swarm.jpg}
+\caption{设计文档中的 Boss 概念设定（包菜蛮兵、Mu Mother 等），聊天中提出让一批 agents 为它们建模\vtag}
+\label{fig:boss}
+\end{figure}
+\srcnote{02:21:00--02:21:15}
+
+04:00 前后她再次要求：“swarm 剩下缺失的模型。确保用之前同样的工作流。我要所有模型并行构建，因为我们就是想在那里取得好进展。”（03:57）这里的“同样的工作流”指先有概念图作为目标，再由多个 agents 各自建模。
+
+
+\subsection{swarm 规模的现场记录}\label{sec:swarmlog}
+
+直播中多次报告了 agents 的数量，这些数字可以帮助理解 swarm 在实际运行中的规模变化：
+\begin{table}[H]
+\centering
+\small
+\begin{tabular}{p{2.2cm}p{6.2cm}p{6cm}}
+\toprule
+时间 & 报告内容 & 背景 \\
+\midrule
+00:25 & 项目只有一个 agent 在工作，她要求 swarm 得更猛，因为她要多个原型 & 土豆保龄球原型 \\
+00:26--00:27 & 增加到 8 个 agents，前三个原型已提交 pull request & 同上 \\
+00:41 & 她想要至少 50 个，协调者说一个仓库的上限是 9 个，她接受 & 同一原型加多种视觉方向 \\
+00:45 & 报告共 50 个 workers，她认为是 overkill & 为直播效果扩大规模 \\
+00:53 & 又有 10 个 agents 开始工作，她说不需要，并提醒不要什么都 swarm & 概念图变体 \\
+03:28 & 同时有 31 个 agents 在工作，累计生成 109 个（31 / 109） & 建模与原型并行 \\
+03:46 & 建模在 swarm，核心循环只有少数 agents & 避免合并冲突 \\
+\bottomrule
+\end{tabular}
+\caption{直播中报告的 agents 数量与相应背景}
+\label{tab:swarmlog}
+\end{table}
+
+从这张表可以看出，规模本身不是目标。她在规模扩大时多次提醒不要什么都 swarm，而在后期明确把 swarm 限制在建模等独立任务上。并行数量应该由任务是否可拆分来决定。
+
+\subsection{云端 swarm 与本机负载}\label{sec:cloudload}
+
+她在 02:11 特别提到，使用云端 agents 时可以放心 swarm，因为那不占用她的电脑。另一方面，本地 workers 能通过 Unreal MCP 看到编辑器里的实际效果（01:14）。两种执行位置各有优势：云端适合大量并行的生成任务，本地适合需要看到引擎画面、直接操作编辑器的任务。她最终采用的方案是混合：设计和美术放在云端，本地 agent 负责 Unreal 部分。
+
+本地执行也有协调问题。01:27 她问为什么僵尸料理没有生成本地 agents，随后发现它们在云端工作，而不是在她的电脑上（01:28）。03:13 前后，agent 的反馈提到本地 workers 可以减少争抢资源。03:01 的报告则说明，多个执行者争抢同一个编辑器时，核心循环会卡住。这些情况说明，并行的收益取决于执行者之间是否会互相干扰。
+
+\subsection{本章小结}
+
+算力分配可以归纳为三条：先用便宜的原型验证想法；推理强度按任务难度选择，简单整理用 fast mode，难任务才用 max mode；swarm 只用于彼此独立的任务，核心循环这类共享同一份代码的工作只留少数 agents。团队和算力安排好之后，还需要持续检查，这是下一节的主题。
+
+\section{像经理一样管理：check in、review 与反馈}\label{sec:manage}
+
+\subsection{原则六：定期 check in}\label{sec:checkin}
+
+Lauren 频繁向协调者要进度。项目刚启动时，她说：“Overlord，给我一个更新，我想知道发生了什么。”（00:17）之后又多次询问原型进展（00:25、00:31）。01:13 她让 Overlord 告诉僵尸料理项目在工作过程中给出进度更新。01:49 她再次说：“给我一个状态更新，我想知道发生了什么。”02:48 她说时间在流逝，要求“马上给我一份状态报告”。03:00 她问模型完成了多少、还剩多少，“给我们所有 agents 一份状态报告”。03:03 她还问能不能把进行中的工作截图发给她，这样她就不用一直按播放去看。
+
+check in 的作用有三层。第一，确认工作确实在进行。01:19--01:20 她发现僵尸料理项目没有写任何代码，于是催促它开始。第二，及时发现方向偏差。01:21 她看到 Juicer 在运行僵尸料理项目，指出她原本要 Juicer 负责土豆保龄球，随后 Juicer 被调回。第三，决定下一步优先做什么。03:28 她强调原型是第一优先：“我们需要优先做那个，那是最重要的事，第一重要的事。”
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_20_manager_status_report.jpg}
+\caption{agent 的状态汇报：“Understood. You'll hear from me more often from now on. Here's where everything stands”，并列出美术方向要求\vtag}
+\label{fig:status}
+\end{figure}
+\srcnote{03:54:45--03:55:00}
+
+\subsection{原则七：像经理一样 review}\label{sec:review}
+
+03:54 她直接提出了对汇报关系的要求：“我们需要一个状态更新。你一直没有跟我沟通，我很不满意。你需要把我当你的经理，放尊重一点。”紧接着画面上出现了上面这份状态汇报，agent 表示以后会更常汇报，并列出当前进展。
+
+她也用“绩效评估”的方式给负面反馈。03:48 她对一个模型说：“你到目前为止做得挺好，但我得给你一些负面反馈。这是你的绩效评估。”问题出在上班族角色的头发：第一版像头盔一样硬邦邦地扣在头上，她让它改好，结果回来的版本更糟。她随后让 agent 去调研游戏怎么做头发，而不是只要求“再改一次”。
+
+评审还包括对方案的横向比较。她要求美术方向给出很多变体，“给我很多种类，给我惊喜”（01:34），以及更多视觉概念方向的例子，“因为我想要更多例子，这样我才能选择”（04:00）。评审页把不同方案放在一起，方便比较。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_24_art_review_board.jpg}
+\caption{美术评审页：不同方案与模型三视图并排展示，便于比较和选择\vtag}
+\label{fig:reviewboard}
+\end{figure}
+\srcnote{04:14:45--04:15:00}
+
+04:16 她挑出赛璐璐风格和民俗画风格，要求做成游戏内的切换器，这样她能在游戏里切换不同版本试用。把评审结果变成可以实际比较的工具，是经理式 review 的延伸：不是只在图片上判断，而是在真实游戏画面里比较。
+
+经理式 review 还包括请对方给出诚实的评价。02:25 她让 agent 和她一起头脑风暴，诚实、批判地评价游戏循环好不好玩，同时又提醒“不要批评过度”，因为有时玩家对好玩的感觉更准。agent 给出 5/10 的评分，指出烹饪像苦差、隐藏食谱不再重要、战斗单薄，并认为“要打磨的循环是夜晚的贪婪”（02:26）。Lauren 认同这些判断，并要求原型聚焦于必须做好的核心循环，“我还不太在乎它长什么样”（02:27）。03:11 她又让 agent 直言不讳地评价游戏，不要太客气，也不要太苛刻。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_14_fun_critique.jpg}
+\caption{聊天中对核心循环乐趣的批评：5/10，烹饪像苦差、隐藏食谱失去意义、战斗单薄、要打磨的是夜晚的贪婪\vtag}
+\label{fig:critique}
+\end{figure}
+\srcnote{02:27:15--02:27:30}
+
+\subsection{原则八：坚定但不高声}\label{sec:firm}
+
+直播是娱乐节目，Lauren 经常故意大喊“swarm it”，还测试语音识别会不会因为她喊叫而加上感叹号（02:24）。但她在 04:11 给出了一个相反的说法。她看着一个不满意的模型说了一句很冲的话，随后解释：“这叫 calm rage，calm rage prompting。就像有人非常生你的气，但他不喊，而是用非常平静的语气说话。那时候你就知道自己真的有麻烦了。”她打的比方是妈妈叫你全名时语气却很正常。
+
+把这个说法和她的管理方式放在一起看：她的反馈通常很明确、不留余地，比如“这不是我想要的”、“你一直没有跟我沟通”，但重点在内容是否具体，而不在音量。她还会反过来要求 agent 对她诚实，同时“不要太客气，也不要太苛刻”（03:11）。坚定的态度配合具体的要求，比单纯提高语气更能让 agent 改对地方。
+
+\subsection{原则九：窄反馈或替换 agent}\label{sec:narrow}
+
+\textbf{窄反馈。} 04:13 她发现一个模型变差了：“之前的版本好多了。我只是想让你调整厚度，我没有让你把叶子整个换掉，因为现在看起来很糟……第一个版本那么好，你为什么要这样做？”这条反馈指出了两件事：改动范围被扩大了，原本好的部分被破坏了。窄反馈就是只指出要改的那一点，并说明哪些部分不要动。
+
+她之前也遇到过类似情况。让 Overlord 找头像时，她要的是搜索，结果 bot 生成了一张图，她纠正说：“我想让你搜索一张头像，我没想让你画一张。”（00:32）03:35 她看到一个模型和之前关于叶子的反馈有同样的问题，叶子太厚，随后又说也许是光照的原因，让对方再检查一下。
+
+\textbf{替换 agent。} 如果一个 agent 反复达不到要求，就换掉它。面试时 Hash Brown 表现不佳，她当场解雇，并要求找新的候选（00:23）。她在招聘时也说：“如果他们表现不好，我可能会解雇他们。”（00:50）Daisy 的概念图方向不对，她让 Overlord 解雇 Daisy 并暂时接手美术（01:26）。模型被改坏后，她说：“可惜我不能解雇他，但我可以解雇那个 agent。谁改了这个模型，就把那个 agent 解雇。”（04:14）
+
+\begin{table}[H]
+\centering
+\small
+\begin{tabular}{p{4.6cm}p{5cm}p{5cm}}
+\toprule
+情形 & 做法 & 直播例子 \\
+\midrule
+结果大体可用，只有一处不对 & 窄反馈：只改这一点，保留好的部分 & 只调叶片厚度（04:13） \\
+执行方式与要求不符 & 指出具体偏差 & 要搜索却生成了图片（00:32） \\
+方向持续不对或表现不佳 & 替换 agent，由其他 bot 接手 & 解雇 Hash Brown（00:23）、Daisy（01:26） \\
+多次返工仍变差 & 追责到具体执行者并替换 & 解雇改坏模型的 agent（04:14） \\
+\bottomrule
+\end{tabular}
+\caption{窄反馈与替换 agent 的适用情形}
+\label{tab:feedback}
+\end{table}
+
+\subsection{向 agent 提问，而不是只下命令}\label{sec:questions}
+
+03:39 前后，在讨论战斗参考游戏时，她说了一句：“善用 agents 的方式是向它们提问。不要只是冲它们喊，要问它们问题。”她随后和 agent、观众一起比较 Vermintide 和 Ghost of Tsushima，最后选择了 Vermintide 作为战斗参考（03:55）。提问让 agent 给出理由，也让她能比较不同选择。
+
+
+\subsection{评审美术：从模型到贴图}\label{sec:artreview}
+
+美术评审贯穿直播后半段，反馈的粒度也越来越细。
+
+\textbf{模型整体。} 02:30 她认为一个模型“其实挺不错”。02:31 她指出头顶的叶子太厚，不像叶子。02:33 她喜欢机器人背后的气罐和剪刀这类细节，但觉得浣熊像廉价的山寨货。02:14 她看到 Norm 做的鸭子模型，说挺好，随后要求把它改得更像僵尸鸭。
+
+\textbf{接入游戏。} 03:03 她要求 agents 在工作过程中发截图，这样她不必一直运行游戏来查看进度。她同时指出可玩角色的头发很糟，像乐高人物一样头发硬贴在头上。03:05 她追问完成的模型有没有接入游戏，是否已经绑定骨骼、贴图和动画。03:04 她还要求给出土豆武器完成时间的大致估计。
+
+\textbf{贴图。} 03:59 她说贴图普遍需要很多改进，模型看起来有些低多边形，这也许可以接受，也许能用引擎的技巧掩盖，但贴图分辨率太低，让画面显得质量不高。她建议生成贴图时也可以查真实物体作为灵感。04:01 她进一步说，模型的多边形数量很重要，但贴图的影响比想象中更大，并让 agent 教她游戏开发者节省多边形、提升画质的技巧。
+
+\textbf{风格统一。} 04:00 她说团队还没有在整体视觉方向上花很多时间，希望一批 agents 去探索多种视觉概念方向，给她更多例子来选择。04:06 她否决了一些太抽象的二维方向图，因为它们无法说明游戏实际看起来怎样。04:15 她觉得赛璐璐风格做得不错，但有些过度，不够独特。
+
+这些评审说明，反馈可以从整体逐步细化：先判断方向对不对，再看模型是否符合参考，再看是否接入游戏、贴图质量如何，最后看整体风格是否统一。每一层都可以给出具体的修改点。
+
+\subsection{状态汇报的内容}\label{sec:statuscontent}
+
+一次有用的状态汇报应该包含什么？直播中的几份汇报给出了参考。03:54 之后的汇报先说明原型的修复进度，再列出美术方向的要求，例如夜晚要更亮、参考某种游戏的氛围、城市中的植物、植物组合等（图 \ref{fig:status}）。04:00 前后的汇报列出了新的 swarm 说法、正在进行的工作项，例如僵尸尸体和掉落物、 harvesting、顾客动画、物品图标、食谱和揭晓卡片，以及已经做出的 swarm 决定（图 \ref{fig:parallel}）。
+
+对管理者来说，状态汇报的价值在于把“在做什么、做到哪一步、下一步是什么”放在一起，这样 check in 不必逐个询问每个 agent。Lauren 要求“给我们所有 agents 一份状态报告”（03:00），就是希望从一个地方看到整体进度。
+
+\subsection{本章小结}
+
+管理 agents 的方式接近管理团队：定期要状态，像经理一样评审，态度坚定但把力气放在具体要求上，反馈尽量窄，反复不达标就替换执行者。下一节讨论怎样让 agents 自己验证结果，减少人工检查的负担。
+
+\section{验证与迭代：playtesting、loops、graphs 与工具}\label{sec:verify}
+
+\subsection{原则十：把 playtesting 交给 agents}\label{sec:playtest}
+
+03:35 她看到一个测试 bot 在工作：“测试点能用了。它自己玩完了一个完整的夜晚和白天。”她接着说，做游戏很重要的一部分，就是利用 agents 做 playtesting，找 bug 也是。“所以你可以告诉你的 bot 或 agent：嘿，你自己去试玩这个游戏，找出 bug。”（03:36）
+
+她马上追问实现方式：“你能解释一下你是怎么做的吗？这是无头（headless）测试吗？你是在写测试吗？Unreal 有没有办法在没有画面的情况下确定性地运行游戏引擎，这样就能测试不同场景，也不用等真实的时钟？”（03:36）这些问题指向自动试玩的关键条件：能否不依赖画面运行，能否加速时间，能否稳定复现同一场景。直播没有给出完整答案，但她把“让 agent 自己玩并找 bug”列为做游戏的重要环节。
+
+在此之前，她已经提出过类似要求。03:08 她说要让 agents 自己测试游戏，帮忙找 bug，并且“经验性地证明”一些事情，而这是当时还没有在做的。Merv 的岗位就是 QA，团队分工里本来就有负责测试的角色（00:50）。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.86\textwidth]{figures/fig_22_shake_measurement_table.jpg}
+\caption{对画面震动的分析表，标题注明“Shake (interpretation; VTZ values not measured)”，逐项列出各片段的状态与测量值\vtag}
+\label{fig:shake}
+\end{figure}
+\srcnote{04:07:15--04:07:30}
+
+人工试玩仍然不可替代。她多次亲自玩原型，边玩边给反馈：UI 太繁杂，希望更简洁（02:52）；按住 E 捡菜不起作用，重力太高像在月球上，夜晚太黑看不清，小刀却能同时砍到所有敌人（03:29--03:30）；战斗太容易，所有东西一击就死，也缺少策略，她想知道玩家的技巧该体现在哪里（03:33）。她说：“反馈是做游戏最好的部分，因为你就是这样迭代的。”（02:52）
+
+\subsection{让 agent 造工具，缩短反馈回路}\label{sec:tools}
+
+03:08 她问：“我还缺什么？怎样优化迭代循环？因为这是做游戏最重要的部分，我们要尽快实现快速迭代。”后面她把这个问题交给了 agent。04:08 她引用观众 Jules 的建议，并重申 agent 是工作室的负责人、工作室快没钱了，然后要求：“我要你给自己造一些工具，也给我造一些工具，服务于未来游戏开发流程的迭代循环。我们可能需要哪些工具？给我一些（建议）。”
+
+之后出现了几个具体工具：
+\begin{itemize}
+  \item \textbf{战斗调试面板。} 她让 agent 做一个 debug panel，用来调整战斗的常数和数值，这样可以边玩边微调（03:56）。
+  \item \textbf{美术风格切换器。} 她挑出两种风格，要求做成游戏内切换器，在游戏里切换不同版本试用（04:16）。
+  \item \textbf{游戏内反馈按钮。} 04:20 她说：“这是个很酷的工具……这其实是个很好的技巧。告诉你的 agent，给你做一个游戏内反馈选项，这样你玩的时候按一下（按键），它就会截一张游戏画面”，然后据此提交反馈，你可以一直留在游戏里，边玩边调。
+\end{itemize}
+
+这些工具的共同点是缩短从“看到问题”到“反馈给 agent”再到“看到修改结果”的时间。对额度来说，反馈越准确、回路越短，返工就越少。
+
+\subsection{loops：让 agent 持续循环改进}\label{sec:loops}
+
+直播里的 loop 有两层意思。
+
+\textbf{游戏循环。} 僵尸料理的核心是昼夜循环：夜晚外出打僵尸、收集食材，白天做饭、卖给顾客换金币，再用金币买武器和升级武器（02:15、03:43--03:45）。她要求原型先做出完整的循环（02:00），并聚焦在必须做好的核心循环上（02:27）。
+
+\textbf{agent 的改进循环。} 放弃土豆保龄球时，她说要“像 xQc 那样”：她不再关心这个游戏，项目可以随意发挥、给她惊喜，“不断在这个游戏上循环，直到它变得好、变得好玩”，她则转向另一个想法（01:06）。之后她让 Juicer 对土豆保龄球的各种机制和画面做 gauntlet loop，并且 swarm（01:17）。Juicer 的作用就是把 xQc 风格的提示不断送进土豆保龄球的循环，“这样你就不用自己打字了”（01:10）。
+
+\begin{warningbox}{自动循环也要有边界}
+让 agent 自己循环改进可以省下人的时间，但直播也显示它需要边界：Juicer 一度跑去运行了错误的项目（01:21），循环的方向仍要靠 check in 来纠正。循环的目标也要明确，比如“直到好玩”，否则循环可能只是在不断改动。
+\end{warningbox}
+
+\subsection{graphs：用图表理解游戏循环}\label{sec:graphs}
+
+03:34 她要求：“能不能给我们一张核心游戏循环的表，加上 flow curve（流程曲线），这样我们就能把整个游戏的模型可视化。”03:36 图出来后，她很喜欢，并感谢观众 Dreamlam 的建议。她解释说，如果游戏太可预测，就会变得无聊，而这张图能看出游戏在不同阶段的张力（tension）和强度。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_18_day_night_curve.jpg}
+\caption{“one day-night cycle”：一个昼夜循环内的张力/强度曲线，标出黄昏准备、夜晚外出、贪婪高峰、黎明带回、白天做饭高峰、商店与升级等阶段\vtag}
+\label{fig:daynight}
+\end{figure}
+\srcnote{03:37:00--03:37:15}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_19_full_run_curve.jpg}
+\caption{“full run (nights 1 to 7)”：全程（full run，第 1 到 7 夜）的张力曲线，Boss 夜形成高峰，整体难度逐步上升\vtag}
+\label{fig:fullrun}
+\end{figure}
+\srcnote{03:37:15--03:37:30}
+
+她把这称为一个技巧：“这是可视化你的游戏的好方法……你可以让 agent 帮你做这种 artifact。这些 agents 很擅长做图表，也擅长做图片，它们能给你做音乐，什么都能做。”（03:37）图表把原本只能靠感觉判断的“节奏好不好”变成可以讨论的形状：哪里太平，哪里应该有高峰。前面的战斗帧时序图（图 \ref{fig:combat}）也是同一类用法：让 agent 把调研结果整理成图，帮助人做判断。
+
+\subsection{设计文档：唯一的事实来源}\label{sec:designdoc}
+
+多个 agents 同时工作时，需要一份共同依据。01:35 她让 bot 把她说过的内容整理成游戏设计文档。文档出来后，她逐段检查概念、核心循环、敌人、采集和烹饪，确认“它理解了”（01:40）。项目随后根据文档回答设计问题，并区分哪些可以由它决定，哪些属于必须由她决定的前提，例如第一人称还是第三人称、是否有顾客、喜剧化的直播友好基调（01:41--01:42）。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_09_design_document.jpg}
+\caption{ZOMBIE COOKING 游戏设计文档：概念、核心循环、敌人、采集与烹饪等章节\vtag}
+\label{fig:doc}
+\end{figure}
+\srcnote{01:41:15--01:41:30}
+
+她要求文档随工作进展保持更新，并放入图片（02:16）。02:19 她进一步规定了文档的性质：“在游戏设计文档里……我希望你列出已经做出的决定。你可以放在另一个文件里。但设计文档应该始终是最新的想法，它不是让你堆放所有杂物的地方。它是唯一的事实来源（source of truth）。”
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_10_decisions_log.jpg}
+\caption{设计文档中的“Decisions made for Lauren (2026-12-15)”决定列表，以及“From the original brief: confirm or strike”部分\vtag}
+\label{fig:decisions}
+\end{figure}
+\srcnote{02:12:00--02:12:15}
+
+文档里还记录了她委托给 agent 的决定。01:55 她说：“你能不能帮我做一些决定？因为我做不了。想想怎样最好玩，然后替我决定。”把决定写进文档，其他 agents 就能按同一套决定工作。
+
+\subsection{skills 与插件：把方法封装起来复用}\label{sec:skills}
+
+直播中出现了几种可复用的方法和工具：
+\begin{itemize}
+  \item \textbf{pstack 的 reframe 与 sharpen。} 她说自己在一个叫 pstack 的插件里安装了一些 skills，其中有 reframe 和 sharpen，让 Norm 用它们来充实土豆保龄球的想法（00:50）。后来她再次要求用 pstack 的 reframe skill，帮她描述想要的模型和视觉效果，并纠正了名字的读法：“pstack，字母 P 后面接 stack。”（02:55）
+  \item \textbf{spells。} Juicer 从 xQc 的视频中总结出的提示风格被称为 spells，01:37 提到 spell book 里有 20 个 spells。她也把 Kevin 的提示词称为 spells，要求用到自己的工作流里（00:52）。
+  \item \textbf{FAL 插件。} 朋友 Kevin 推荐的图像和 3D 生成服务，用来生成大量概念图。一次生成了 11 张，每种风格一张（00:51）。她后来向新观众介绍时特别感谢 Kevin 关于 FAL 的技巧（03:42）。
+  \item \textbf{ElevenLabs 插件。} 用于音效：先让 Clem 构思音效（00:51），后来又让一个云端 agent 用它做更好的音效（02:07）。
+  \item \textbf{git 仓库。} 她要求建立私有仓库，直接往 main 提交，“我不在乎代码质量，只要合进去，我要快”（02:10）。直播结束时，她让原型工作安全暂停，推到一个分支，并在某处写明停在哪里；做模型的 agents 可以继续工作并提交（04:22）。
+\end{itemize}
+
+\subsection{参考图与概念图：让生成结果有依据}\label{sec:refs}
+
+参考图是提高生成质量的重要手段。03:18 她批评植被做得不好，并要求：“以后我给你视觉方面的反馈时，你要真的去找一些真实的参考。参考很重要，因为它帮你把工作建立在真实的东西上，而不是这些垃圾上。去做吧。用你所有的 agents 和 token，好吧，不是全部，但用相当一部分去做调研。你有整个互联网可以用。”03:32 她看到找回来的真实大葱照片，说“看看这些参考，我们有真正的大葱”。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_17_real_references.jpg}
+\caption{agent 找来的真实大葱参考照片网格\vtag}
+\label{fig:refs}
+\end{figure}
+\srcnote{03:32:45--03:33:00}
+
+她把这比作游戏开发者的做法：开发者会去真实地点拍大量照片作为参考，互联网也能找到任何东西的参考（03:23）。她也提到另一种选择：购买现成素材包，但那样游戏会看起来和所有买了同一素材包的游戏一样（03:24）。03:47 她再次总结：“我给过的一个技巧是使用参考。找一批参考，这样你的 agents 才能做出好模型。”
+
+概念图则是建模的依据。她称赞角色设定图：“这是角色设定图（character sheet），真正的概念设计师就是这样产出的。”（02:17）
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.86\textwidth]{figures/fig_11_character_sheet.jpg}
+\caption{老奶奶角色设定三视图（正面、3/4、侧面）与配色\vtag}
+\label{fig:charsheet}
+\end{figure}
+\srcnote{02:16:45--02:17:00}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_12_potato_weapons_sheet.jpg}
+\caption{道具设定表“PROPS 04: POTATO WEAPONS”：土豆主题武器及其层级\vtag}
+\label{fig:weapons}
+\end{figure}
+\srcnote{02:18:30--02:18:45}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_15_mu_mother_attacks.jpg}
+\caption{Mu Mother 的攻击与掉落设定表，右侧是 Unreal 中的灰盒原型\vtag}
+\label{fig:mother}
+\end{figure}
+\srcnote{02:45:30--02:45:45}
+
+她对概念图的要求也在变化。Daisy 的图太像插画（01:26）；她要求原型不要只是一堆基本形状，但也“不想让你过度打磨”（01:30）；美术方向“不要太风格化”，因为太风格化看久了会无聊（01:35）。后期她又指出，二维插画式的方向图太抽象，不能说明游戏实际看起来怎样（04:06）。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_21_status_parallel_models.jpg}
+\caption{状态汇报与道具设定表“PROPS 02: TENT FURNITURE”；聊天中提到所有模型并行构建\vtag}
+\label{fig:parallel}
+\end{figure}
+\srcnote{04:00:30--04:00:45}
+
+\subsection{范围控制：不要过度扩张}\label{sec:scope}
+
+调研结果也可能带来范围扩张。03:19--03:20 agent 返回了一份“病毒式创意”文档，其中不少是多人玩法。她指出这是 scope creep（范围蔓延）：一开始只有一小批想做的功能，然后越加越多，“你就过度打磨，最后得到一个有一百个不同功能、但每个都很烂的垃圾游戏”。她还询问了 Unreal 和 Steam 的多人方案，最后决定这个游戏保持单人（03:21--03:22）。03:07 她也说过不想推进太多，因为如果她不喜欢这个游戏，可能会全部推倒重来。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_23_recipe_cards.jpg}
+\caption{食谱卡设计：吃掉可以获得次夜增益，卖出可以获得金币\vtag}
+\label{fig:recipes}
+\end{figure}
+\srcnote{04:11:45--04:12:00}
+
+\subsection{收尾：安全暂停并留下交接说明}\label{sec:wrap}
+
+直播结束前，她让项目安全暂停原型上的所有工作，推到一个分支，并写下停在哪里；做模型的 agents 可以继续（04:22）。她最后评价：“你今天做得还行，我们有顺利的时候，也有不顺利的时候。原型看起来还是很糟，还不好玩。但我觉得这个游戏概念有潜力。”（04:23）她还说自己本来打算最后再“rage prompt”一次，但并没有真的这么做，只是平静地做了这个评价。这和她前面提到的“calm rage prompting”形成对照：结束时的评价直接、具体，没有靠提高音量来表达不满。交接说明则让下次继续工作时，不必重新弄清每个 agent 停在哪里。
+
+
+\subsection{把生成结果放回游戏中检验}\label{sec:ingame}
+
+单独看模型或概念图，容易和游戏中的实际效果脱节。04:12 她说：“我们已经做了一批模型，把它们放进游戏里。你们还在等什么？直接放进去。”她希望能再次试玩。之后她看到对比图，发现修改后的模型比之前差（04:13）。
+
+她还要求把图片直接内嵌在评审页面里，这样不必逐个点开（04:15）。评审页面、游戏内切换器和游戏内反馈按钮，都是为了让检验发生在尽量接近真实游玩的环境里。
+
+\subsection{核心循环的乐趣从哪里来}\label{sec:funloop}
+
+02:25--02:27 的批评给出了一个判断：僵尸料理要打磨的核心循环是“夜晚的贪婪”，也就是在黑暗中多待一会儿，冒更大风险换更多收获。03:31 她在试玩时进一步设想风险与回报：僵尸涌来时，外出采集和留在基地之间应该有取舍；她也提到以后可以加入小摩托，外出时如果基地受到攻击就收到提醒，再赶回去。这样，走多远和是否守在基地之间就形成张力（03:32）。
+
+她把这种判断和自己玩过的游戏联系起来。她提到《合金装备 5》中在地图上收集士兵的乐趣，以及画面风格化但核心循环好玩的游戏（02:43--02:44）。她认为，一旦有了想法并开始迭代、试玩，就会产生更多想法；第一次玩的时候她并不清楚自己在做什么，之后才逐渐明白游戏的张力在哪里、想要它看起来怎样（02:45）。
+
+\begin{knowledgebox}{细节累积成手感}
+03:25 她以《GTA 6》为例，说它连阳光下路面上方的热浪效果都做了出来，有人会问这有什么意义，但确实有人会注意到，每一个小细节都会累积成游戏的感觉，而且往往是无意识的。她建议玩家回想自己觉得好玩的部分，例如射击手感还是竞技对抗，再思考构成好玩的不同因素（03:26）。这也解释了她为什么让 agent 逐帧研究战斗手感：手感由许多难以言说的细节组成，而这些细节可以通过观察和测量来理解。
+\end{knowledgebox}
+
+\subsection{原型优先与并行美术的分工}\label{sec:split}
+
+直播后期形成了一种分工：核心循环由少数 agents 负责，保证可以持续试玩；美术、模型和概念图由大量 agents 并行推进。02:27 她说原型应该聚焦于必须做好、必须好玩的核心循环，不太在乎外观，因为视觉部分已经在另外的流程和 swarm 中推进。03:12 agent 的反馈说“我们在检查地基之前就盖了房子”，她承认在美术上投入过多，但也解释说这是直播，需要屏幕上有东西可看。
+
+这种分工和额度管理一致：核心循环的每次修改都影响同一份代码，适合少量 agents 仔细迭代；美术资产彼此独立，适合并行生成，再由人挑选。
+
+\subsection{本章小结}
+
+验证和迭代构成一个闭环：agents 自己试玩并找 bug，人负责判断好不好玩；工具缩短反馈回路；图表把节奏变成可见的形状；设计文档让多个 agents 依据同一套决定工作；skills 和插件把有效的方法复用起来。范围控制则防止调研和并行带来不必要的扩张。
+
+\section{总结与延伸}\label{sec:summary}
+
+
+\subsection{把直播做法整理成一套工作顺序}\label{sec:workflow}
+
+如果把直播中分散出现的做法按时间顺序重新排列，可以得到一套可复用的工作顺序。下面的整理来自本讲义对直播的归纳，不是讲者列出的清单，但每一步都能在直播中找到对应做法。
+
+\begin{enumerate}
+  \item \textbf{先定协调者和团队。} 给主 bot 起名，让它负责转达；通过创建和面试确定各岗位的 bot（00:00、00:17--00:30）。
+  \item \textbf{先做便宜的原型。} 要求快速、粗糙、能玩的原型，尽早判断好不好玩（00:13--00:15、01:43）。
+  \item \textbf{说清需求并确认。} 口述想法后让 agent 写下来并复述确认，再整理成设计文档（01:25、01:35）。
+  \item \textbf{按岗位分派任务。} 设计、美术、音效、测试分别交给对应的 bot，需要时让它们协作（00:50--00:55）。
+  \item \textbf{决定算力。} 简单整理用 fast mode；独立任务才 swarm；核心循环只留少数 agents（01:36、03:02、03:46）。
+  \item \textbf{定期检查。} 要状态报告和截图，发现偏差就纠正，必要时调整优先级（01:21、03:00、03:03、03:28）。
+  \item \textbf{评审并给窄反馈。} 并排比较多个方案，只指出要改的地方；反复不达标就替换 agent（04:13--04:14、04:16）。
+  \item \textbf{让 agents 验证。} 让测试 bot 自己试玩并找 bug，再由人亲自试玩判断乐趣（03:35--03:36、02:52）。
+  \item \textbf{缩短迭代回路。} 让 agent 造调试面板、风格切换器和游戏内反馈按钮（03:56、04:16、04:20）。
+  \item \textbf{安全收尾。} 暂停工作、推到分支、写下停在哪里，让独立的建模任务继续（04:22）。
+\end{enumerate}
+
+\subsection{额度消耗的几个来源}\label{sec:limitsources}
+
+直播中提到的浪费主要来自以下几个方面：
+\begin{itemize}
+  \item \textbf{不必要的并行。} 对不独立的任务 swarm，会带来协调成本和 token 消耗（00:53、03:02）。
+  \item \textbf{过高的推理强度。} 对简单任务使用 max mode，会让模型思考过久（01:36）。
+  \item \textbf{方向错误后的返工。} 概念图方向不对、模型被改坏，都需要重新生成（01:26、04:13）。
+  \item \textbf{目标不清的并行产出。} 开场动画一次产出多个方案，但都没有达到要求，最后被搁置（02:37--02:48）。
+  \item \textbf{范围扩张。} 调研带来的多人玩法等新功能，会让项目越做越大（03:20）。
+\end{itemize}
+对应的节省方法分别是：只对独立任务 swarm，按难度选择推理强度，用复述和设计文档减少误解，在并行之前说清目标和评审标准，以及对新功能保持克制。
+
+\subsection{讲者的收束}
+
+Lauren 在直播中多次强调，用 AI 做 demo 很容易，做出好玩的游戏仍然需要时间、迭代和试玩（02:42--02:46）。她没有亲手写代码，而是通过具名 bot 组织分工，把调研、建模、试玩交给 agents，自己负责判断方向、挑选方案和给出反馈。直播结束时，她认为原型还不好玩，但游戏概念有潜力，值得继续迭代（04:23）。
+
+\subsection{十条原则的整理}
+
+本讲义根据直播内容，把转发帖概括的十条做法整理如下：
+\begin{enumerate}
+  \item \textbf{给每个 agent 明确名字和单一角色。} Overlord 负责协调，Daisy 负责概念美术，Norm 负责游戏设计，Clem 负责音效，Merv 负责 QA，Bev 负责社区。名字让指令能直接指向负责人，出问题时也能定位执行者。
+  \item \textbf{把任务交给专门的 agent。} 按岗位分派任务，例如概念图交给 Daisy，设计概念交给 Norm，音效交给 Clem；需要时让专职 bot 协作。
+  \item \textbf{让 agents 出去做调研。} 找参考图、研究别人的工作流、逐帧分析优秀游戏的战斗手感、查头发技术和画质技巧；并要求 agent 先调研，再向人提问。
+  \item \textbf{只在难任务上用 max mode。} 整理和写文档用 fast mode；max mode 会让简单任务想得过度；建模等难任务才用强模型或高强度推理。
+  \item \textbf{只在可并行时用 swarm。} swarm 很贵，什么都 swarm 会浪费额度；模型、概念图变体、独立原型适合 swarm；修改同一份代码的核心循环只留少数 agents，否则会争抢编辑器并产生合并冲突。
+  \item \textbf{定期 check in。} 多次索要状态更新，确认工作在进行、方向没有偏差，并据此调整优先级。
+  \item \textbf{像经理一样 review。} 要求 agent 把她当经理并主动汇报；用绩效评估的方式指出退步；把多个方案并排比较，再在游戏内切换试用。
+  \item \textbf{坚定但不高声。} 她用“calm rage prompting”形容平静但严厉的语气；反馈的力度来自内容是否明确，而不是音量。
+  \item \textbf{窄反馈或替换 agent。} 只指出要改的那一点，并说明不要动原本好的部分；反复不达标的 agent 则被解雇或替换。
+  \item \textbf{把 playtesting 交给 agents。} 测试 bot 自己玩完一个完整昼夜；她还追问是否使用无头、确定性的测试方式。
+\end{enumerate}
+
+
+\subsection{直播中的十条做法速查}\label{sec:cheatsheet}
+
+下表把十条做法各自对应的判断问题列出来，便于在实际使用 agents 时快速对照。问题是本讲义根据直播内容归纳的。
+
+\begin{table}[H]
+\centering
+\small
+\begin{tabular}{p{4.2cm}p{10.4cm}}
+\toprule
+做法 & 使用前可以问自己的问题 \\
+\midrule
+名字和单一角色 & 这个 bot 叫什么？它只负责哪一件事？出问题时我能说出是谁做的吗？ \\
+交给专门的 agent & 这件事属于哪个岗位？是否需要两个专职 bot 协作？ \\
+让 agents 调研 & 这件事需要查资料、找参考或分析别人的做法吗？能否让 agent 先调研再来问我？ \\
+max mode & 这个任务真的需要更多推理吗？整理、复述、写文档是否用 fast mode 就够？ \\
+swarm & 这些任务彼此独立吗？它们会不会争抢同一个编辑器或同一份代码？ \\
+定期 check in & 工作是否真的在进行？方向有没有偏？现在最优先的是什么？ \\
+像经理一样 review & 是否要求对方主动汇报？多个方案是否并排比较过？ \\
+坚定但不高声 & 要求是否明确？语气强烈是否掩盖了要求不清？ \\
+窄反馈或替换 & 反馈是否只指出要改的那一点？是否说明不要动原本好的部分？反复不达标是否该换 agent？ \\
+playtesting 交给 agents & 能否让 agent 自己试玩、找 bug？人是否仍然亲自试玩来判断好不好玩？ \\
+\bottomrule
+\end{tabular}
+\caption{十条做法对应的自检问题（本讲义归纳）}
+\label{tab:cheatsheet}
+\end{table}
+
+\subsection{名字、角色与上下文的关系}\label{sec:namecontext}
+
+具名角色还有一个间接作用：它让每次指令更短。直播中 Lauren 经常只说“让 Norm……”“告诉 Daisy……”“让 Clem……”，后面接具体任务（00:50--00:51、01:04）。如果每次都要重新描述由谁负责、负责什么，指令会更长，也更容易被误解。侧栏中的 bot 列表则让她随时看到团队里有哪些角色（图 \ref{fig:sidebar}）。
+
+角色也会随着项目变化而调整。Daisy 被解雇后，Overlord 暂时接手美术（01:26）；Juicer 被安排去驱动土豆保龄球的改进循环（01:10）。岗位保持稳定，担任岗位的执行者可以更换，这正是“窄反馈或替换 agent”能够执行的前提。
+
+\subsection{跨主题的联系}
+
+这十条做法相互支撑。名字和分工让任务有明确的负责人，负责人才谈得上考核和替换。表达清楚和复述确认，减少了并行时的误解。max mode 和 swarm 的使用规则决定额度花在哪里：难而不易拆分的任务提高推理强度，容易拆分的任务才增加并行数量。check in 和 review 让偏差尽早暴露，窄反馈让修正不破坏已有成果。调研、参考图、playtesting 和工具则把原本需要人亲自完成的查证工作交给 agents，人保留判断权。
+
+\subsection{边界与可以继续思考的问题}
+
+直播是一次带有娱乐性质的现场演示，许多 swarm 指令是为了节目效果，她自己也承认 50 个 workers “绝对是 overkill”（00:45）。因此，直播中的 swarm 次数不能直接当作推荐规模。她也说明自己不是游戏开发者，讲多边形预算时说这是多年玩游戏积累的了解（03:52）。关于 playtesting 的无头测试和确定性运行，她提出了问题，直播中没有展开实现细节。读者可以继续思考：在自己的项目里，哪些任务真正彼此独立、适合 swarm？哪些检查可以交给 agent 自动完成？设计文档怎样保持为唯一的事实来源，而不变成堆积杂物的地方？
+
+%% --- 正文内容结束 --- %%
+
+\end{document}
