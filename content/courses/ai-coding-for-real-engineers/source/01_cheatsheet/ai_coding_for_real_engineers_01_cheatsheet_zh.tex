@@ -257,7 +257,7 @@ User = 只能由你输入触发；Model = 你或 agent 都可以触发。
 \texttt{/\allowbreak{}improve-codebase-architecture} & User & 扫描可加深的模块，输出 HTML 报告，再对选中项 grilling \\
 \texttt{/\allowbreak{}triage} & User & 把外部进来的 issue 按 triage 角色流转 \\
 \texttt{/\allowbreak{}diagnosing-bugs} & Model & 疑难 bug 的诊断循环，先建立会失败的反馈回路 \\
-\texttt{/\allowbreak{}domain-modeling} & Model & 打磨领域语言，记录 ADR \\
+\texttt{/\allowbreak{}domain-modeling} & Model & 打磨领域语言，记录 ADR；同一上下文中泛称有歧义时加上所属概念来限定（如 Message Action，而不是 Action） \\
 \texttt{/\allowbreak{}codebase-design} & Model & deep module 词汇：module、interface、depth、seam、adapter、leverage、locality \\
 \texttt{/\allowbreak{}writing-for-agents} & Model & 写 skills、AGENTS.md 等给 agent 读的文档 \\
 \texttt{/\allowbreak{}wizard} & Model & 为只能由人完成的步骤生成交互式脚本 \\
@@ -312,7 +312,7 @@ User = 只能由你输入触发；Model = 你或 agent 都可以触发。
 
 \begin{enumerate}
 \item 读取 spec 或 ticket；传入 ticket 引用时从 tracker 取出并说出标题。
-\item 尽可能在事先确认的 seam 上调用 \texttt{/\allowbreak{}tdd}。
+\item 在改变行为之前调用 \texttt{/\allowbreak{}tdd}。
 \item 经常运行 typecheck 和单个测试文件，最后运行完整测试套件。
 \item 提交到当前分支。
 \item 调用 \texttt{/\allowbreak{}code-review} 审查本会话的提交，把修复提交在其上。

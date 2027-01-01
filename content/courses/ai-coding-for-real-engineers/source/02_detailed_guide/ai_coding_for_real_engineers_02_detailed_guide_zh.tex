@@ -831,6 +831,7 @@ Q: **Q1** - **<问题标题>**: <问题内容，可包含多个选项>
 \item \textbf{“XXX 到底是什么？”}：领域行话。\texttt{GLOSSARY.md} 是仓库根目录的共享术语表，只记录领域术语，不写实现细节。
 \item \textbf{“为什么这样做？”}：代码很难解释不寻常的取舍。\textbf{ADR（Architectural Decision Records）}是 \texttt{docs/\allowbreak{}adr/\allowbreak{}} 下的 markdown 文件，记录为什么做出某个决定、考虑过哪些替代方案。
 \item 只在三个条件同时满足时才写 ADR：难以逆转、缺少背景会让人意外、是真实取舍的结果。
+\item 限定泛称：当一个泛称（如 action、event、status、type）在同一上下文中可能指两种东西时，用拥有它的概念来\textbf{限定}它：写 \textbf{Message Action}，而不是 \textbf{Action}。跨上下文时保持原样，因为上下文本身已经起到了限定作用。
 \item 术语表让变量、函数和文件命名一致，代码库更易浏览，agent 也更省 token。
 \item 时机：在写 spec 之前就建立共享语言，否则 spec 和 ticket 会使用旧的领域语言。
 \end{itemize}
@@ -1049,7 +1050,7 @@ Tracer bullets comes from the Pragmatic Programmer. When building systems, you w
 
 \begin{enumerate}
 \item 实现用户在 spec 或 tickets 中描述的工作。传入 ticket 引用时，从 issue tracker 取出它（以及它的 spec），开始前说出标题；引用有歧义时询问。
-\item 尽可能在事先确认的 seam 上调用 \texttt{tdd}。
+\item 在改变行为之前调用 \texttt{tdd}。
 \item 经常运行 typecheck 和单个测试文件，最后运行一次完整测试套件。
 \item 完成后提交到当前分支。
 \item 调用 \texttt{code-review} 审查本会话的所有提交，把修复提交在其上。

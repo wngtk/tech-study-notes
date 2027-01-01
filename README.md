@@ -19,7 +19,7 @@ Open [http://127.0.0.1:8000/](http://127.0.0.1:8000/).
 Before a pull request is merged, preview that branch instead of `main`:
 
 ```bash
-git clone --branch cursor/unpublish-jascha-physics-ai-8c95 https://github.com/wngtk/tech-study-notes.git
+git clone --branch cursor/update-ai-coding-for-real-engineers-034a https://github.com/wngtk/tech-study-notes.git
 cd tech-study-notes
 python3 -m http.server 8000 --directory docs
 ```
@@ -269,7 +269,7 @@ This is a separate talk, not a FastAPI lecture and not a paper. The guest is 梁
 | Lectures | 2 |
 | Pages | 53 |
 | PDFs | `docs/pdfs/ai_coding_for_real_engineers_01_cheatsheet_zh.pdf`, `docs/pdfs/ai_coding_for_real_engineers_02_detailed_guide_zh.pdf` |
-| Thumbnails | `docs/thumbnails/202de4627ec8cee9.webp`, `docs/thumbnails/c9c09387410ec9c1.webp` |
+| Thumbnails | `docs/thumbnails/979f8041a6e86fc9.webp`, `docs/thumbnails/a9287db2a65a6910.webp` |
 | Source course record | `content/courses/ai-coding-for-real-engineers/course.json` |
 | Lecture sources | `content/courses/ai-coding-for-real-engineers/source/01_cheatsheet/ai_coding_for_real_engineers_01_cheatsheet_zh.tex`, `content/courses/ai-coding-for-real-engineers/source/02_detailed_guide/ai_coding_for_real_engineers_02_detailed_guide_zh.tex` |
 | Course | https://www.aihero.dev/cohorts/ai-coding-for-real-engineers-m0k0w |
