@@ -382,8 +382,8 @@
       "institution": "Matt Pocock（AI Hero）",
       "item_count": 2,
       "item_ids": [
-        "ai-coding-for-real-engineers-1-202de462",
-        "ai-coding-for-real-engineers-2-c9c09387"
+        "ai-coding-for-real-engineers-1-979f8041",
+        "ai-coding-for-real-engineers-2-a9287db2"
       ],
       "lecture_count": 2,
       "page_count": 53,
@@ -461,7 +461,7 @@
       "title": "Stanford CS329Z: Engineering AI Agents"
     }
   ],
-  "generated_at": "2026-12-28T02:38:33Z",
+  "generated_at": "2027-01-01T12:55:38Z",
   "items": [
     {
       "bytes": 3644763,
@@ -1684,11 +1684,11 @@
       "title_source": "first_page"
     },
     {
-      "bytes": 321413,
+      "bytes": 322080,
       "course_id": "ai-coding-for-real-engineers",
       "detected_title": "AI Coding for Real Engineers 速查手册",
       "duration_minutes": 0,
-      "id": "ai-coding-for-real-engineers-1-202de462",
+      "id": "ai-coding-for-real-engineers-1-979f8041",
       "instructor": "Matt Pocock",
       "kind": "lecture",
       "legacy_id": "",
@@ -1696,19 +1696,19 @@
       "order": 1,
       "pages": 13,
       "pdf": "pdfs/ai_coding_for_real_engineers_01_cheatsheet_zh.pdf",
-      "sha256": "202de4627ec8cee9da426fd0cca41fd8dc32ca87dae28327ea2adc15e1b3747c",
+      "sha256": "979f8041a6e86fc96fa1445f1ff230e6e4b56d2a41a81885a6557128a7c9a2de",
       "source_label": "AI Hero",
       "source_url": "https://www.aihero.dev/cohorts/ai-coding-for-real-engineers-m0k0w",
-      "thumbnail": "thumbnails/202de4627ec8cee9.webp",
+      "thumbnail": "thumbnails/979f8041a6e86fc9.webp",
       "title": "AI Coding for Real Engineers 速查手册",
       "title_source": "first_page"
     },
     {
-      "bytes": 589286,
+      "bytes": 590053,
       "course_id": "ai-coding-for-real-engineers",
       "detected_title": "AI Coding for Real Engineers 详细参考与学习指南",
       "duration_minutes": 0,
-      "id": "ai-coding-for-real-engineers-2-c9c09387",
+      "id": "ai-coding-for-real-engineers-2-a9287db2",
       "instructor": "Matt Pocock",
       "kind": "lecture",
       "legacy_id": "",
@@ -1716,10 +1716,10 @@
       "order": 2,
       "pages": 40,
       "pdf": "pdfs/ai_coding_for_real_engineers_02_detailed_guide_zh.pdf",
-      "sha256": "c9c09387410ec9c1531171699dc1e98670a456c744ba888b4f23846f8b3f1a11",
+      "sha256": "a9287db2a65a6910b11871007150ebb52745b149be70d9c0493dc5e9299b00e0",
       "source_label": "AI Hero",
       "source_url": "https://www.aihero.dev/cohorts/ai-coding-for-real-engineers-m0k0w",
-      "thumbnail": "thumbnails/c9c09387410ec9c1.webp",
+      "thumbnail": "thumbnails/a9287db2a65a6910.webp",
       "title": "AI Coding for Real Engineers 详细参考与学习指南",
       "title_source": "first_page"
     },
@@ -2131,6 +2131,6 @@
     "lecture_count": 83,
     "page_count": 2692,
     "paper_count": 0,
-    "pdf_bytes": 509956672
+    "pdf_bytes": 509958106
   }
 }
